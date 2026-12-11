@@ -1,0 +1,18 @@
+[Unit]
+Description=Pi-Ager Weboberfläche
+After=network.target pi-ager.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/pi-ager
+# Debian/Raspberry Pi OS: apt install python3-flask gunicorn
+ExecStart=/usr/bin/gunicorn --workers 2 --threads 4 --bind 0.0.0.0:80 --access-logfile - 'piager.web.app:erzeugen()'
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+UMask=0002
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

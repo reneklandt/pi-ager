@@ -74,3 +74,63 @@ immer aus. Relaistest nur bei gestoppter Regelung, höchstens 60 s. Abtauen nach
 Ein Fehler im Zyklus schaltet alle Relais ab, der Dienst läuft weiter.
 
 Test mit Simulation: `PIAGER_HARDWARE=sim PIAGER_TEMPO=60 PIAGER_ETC=/tmp/x/etc PIAGER_VAR=/tmp/x/var PIAGER_RUN=/tmp/x/run python3 -m piager.core.dienst`
+
+## Abtauen (neu in Etappe 2b)
+
+Das Original taut nach Zeit ab: alle 6 h Kompressor aus und Heizung an, bis Soll + 4 K erreicht sind. Das bleibt
+erhalten. Neu kommt dazu:
+
+- **Erkennung nachlassender Kühlleistung.** Je Kühlvorgang wird gerechnet: Abkühlrate im Lauf + Erwärmungsrate in der
+  Pause davor. Die Erwärmungsrate ist die Wärmelast von außen. Im Sommer bei 25 °C ist sie hoch und der Schrank
+  erwärmt sich nach jedem Kühlen schnell. Weil beide Raten addiert werden, bleibt die Kennzahl bei Hitze gleich. Sie
+  sinkt nur, wenn Eis den Verdampfer isoliert. Bezugswert sind die Vorgänge 2 bis 4 nach dem letzten Abtauen.
+- **Dauerlauf.** Schafft der Kompressor das Band nicht mehr (Laufzeit über dem Dreifachen des Bezugs, mindestens
+  45 min, und die Temperatur fällt in 20 min um weniger als 0,2 K), wird ebenfalls abgetaut.
+- Vorgänge mit offener Tür, Abluft oder Heizung zählen nicht.
+- Danach wird die Abtautemperatur gehalten (Standard 15 min), dann folgt eine Abtropfzeit von 3 min. `halten = 0`
+  entspricht dem Original.
+
+Das Schrankmodell (`sim/anlage.py`) bildet die Vereisung nach: Kondensat unter 0 °C friert an, Eis senkt die
+Kühlleistung, Abtauen braucht Wärme aus Luft und Heizung.
+
+## Ergebnisse Schrankmodell, 72 h, Modus 4, alt (4.1.3 mit Zeit-Abtauung) → neu
+
+| Lage (außen / Soll) | Temperatur im Band | Feuchte im Band | Be↔Ent-Wechsel | Kompressor-Laufzeit | Kühlleistung min. | Abtauvorgänge |
+|---|---|---|---|---|---|---|
+| 25 °C / 3 °C 80 % (Sommer, Fleisch) | 1,5 % → 98,8 % | 29 % → 79 % | 1 → 0 | 65 h → 29 h | 26 % → 72 % | 12 → 1 |
+| 20 °C / 3 °C 80 % | 54 % → 100 % | 44 % → 78 % | 65 → 2 | 60 h → 16 h | 55 % → 95 % | 12 → 0 |
+| 12 °C / 3 °C 80 % | 60 % → 99,7 % | 63 % → 84 % | 373 → 2 | 44 h → 9 h | 78 % → 99 % | 12 → 0 |
+| 20 °C / 12 °C 80 % | 59 % → 96 % | 58 % → 85 % | 843 → 12 | 24 h → 4 h | – | 0 → 0 |
+| 12 °C / 12 °C 80 % | 82 % → 98 % | 47 % → 74 % | 1371 → 2 | 4,5 h → 0,3 h | – | 0 → 0 |
+| 3 °C / 16 °C 85 % (Winter, heizen) | 31 % → 97 % | 46 % → 66 % | 1355 → 194 | – | – | – |
+| 28 °C / 14 °C 75 % | 40 % → 93 % | 67 % → 82 % | 344 → 2 | 43 h → 6 h | 60 % → 98 % | 0 → 0 |
+
+Hauptgründe für die kürzeren Laufzeiten im Modell:
+- Die alte Regelung ließ beim Entfeuchten die Abluft auch während des Befeuchtens laufen und holte so warme Außenluft
+  herein.
+- Ihre kurze Kompressorpause von 60 s führte zu vielen kurzen Läufen.
+- Bei 3 °C vereiste der Verdampfer schneller, als die Zeit-Abtauung (endet sofort bei Soll + 4 K) ihn freibekam.
+
+Neu hält die Mindestpause von 300 s den Verdampfer in jeder Pause etwas frei. Die Zahlen stammen aus einem Modell und
+sind keine Messung am echten Schrank.
+
+## Weboberfläche (Etappe 3)
+
+`piager/web` (Flask, ohne externe Bibliotheken im Browser, läuft offline):
+- **Seiten:**
+  - Übersicht
+  - Handy (`/handy`, eigene Seite mit Reitern unten)
+  - Diagramme
+  - Reifetabellen mit Editor und Start ab Schritt
+  - Einstellungen, aus dem Schema erzeugt
+  - System: Export und Import von `/etc/pi-ager` als ZIP, Messung der maximalen Feuchte, Relaistest,
+    Betriebsstunden, Gelerntes zurücksetzen, Passwort
+- **Hilfe:** Jede Einstellung hat dieselbe aufklappbare Hilfe (`makros.html: hilfe()`), der Text kommt aus dem Schema.
+- **Sicherheit:**
+  - Eigene Anmeldung, Passwort-Hash in `/etc/pi-ager/web.json`. Die Ersteinrichtung ist nur aus dem Heimnetz möglich.
+  - CSRF-Token bei jedem POST.
+  - CSP ohne Inline-Skripte.
+  - Sperre nach 8 Fehlversuchen.
+  - Übersicht ohne Anmeldung lesbar ist abschaltbar (`system.oeffentlich_lesen`).
+- **Betrieb:** `piager/system/pi-ager-web.service` (gunicorn, www-data).
+- **Entwicklung:** `python3 -m piager.web.app --port 8090`.

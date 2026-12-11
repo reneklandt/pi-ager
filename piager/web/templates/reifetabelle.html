@@ -1,0 +1,33 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block inhalt %}
+<div class="karte">
+  <h1>{{ 'Reifetabelle bearbeiten' if name else 'Neue Reifetabelle' }}</h1>
+  {% if fehler %}<div class="hinweis fehler">{{ fehler }}</div>{% endif %}
+  <form method="post" id="tabelle-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="daten" id="tabelle-daten">
+    <p><label>Name<br><input name="name" value="{{ name }}" required maxlength="40"></label></p>
+    <p><label>Beschreibung<br><input name="beschreibung" id="beschreibung" class="breit100" value="{{ tabelle.beschreibung }}"></label></p>
+    {{ hilfe('Leere Felder bedeuten: Wert aus dem vorigen Schritt (bzw. aus den Einstellungen) beibehalten. Umluft und Abluft in Minuten Laufzeit/Pause. Die Dauer eines Schritts in Stunden.', 'Wie fülle ich die Tabelle aus?') }}
+    <div class="tabelle-scroll">
+    <table id="schritte">
+      <thead><tr><th>#</th><th>Betriebsart</th><th>Temp. °C</th><th>Feuchte %</th><th>Umluft ein/aus</th><th>Abluft ein/aus</th><th>Dauer h</th><th>Notiz</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <div class="knopfreihe">
+      <button type="button" id="schritt-dazu">+ Schritt</button>
+      <button class="haupt">Speichern</button>
+    </div>
+  </form>
+  {% if name %}
+  <form method="post" action="{{ url_for('reifetabelle_loeschen', name=name) }}" class="knopfreihe" data-bestaetigen="Reifetabelle „{{ name }}“ wirklich löschen?">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Löschen</button>
+  </form>
+  {% endif %}
+</div>
+<script type="application/json" id="tabelle-json">{{ tabelle|tojson }}</script>
+<script type="application/json" id="modi-json">{{ MODI|tojson }}</script>
+{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='reifetabelle.js') }}"></script>{% endblock %}

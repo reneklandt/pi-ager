@@ -5,9 +5,15 @@ Vergleich alte (Pi-Ager 4.1.3) gegen neue Regelung am Schrankmodell.
   python3 -m piager.sim.vergleich [stunden] [aussen_mittel] [soll_t] [soll_rh] [modus]
 
 Kennzahlen: Schaltvorgaenge, Wechsel Kuehlen<->Heizen und Befeuchten<->Entfeuchten,
-Anteil der Zeit im Band, groesste Abweichung.
+Anteil der Zeit im Band, groesste Abweichung, Abtauvorgaenge, Vereisung.
+
+Die neue Regelung laeuft als kompletter Regeldienst (piager.core.dienst) gegen SimHardware - mit Kennlinien,
+Abtauen, Sperren und Lernen, genau wie auf dem Pi. Die alte Regelung ist mit der Abtauung des Originals
+(Standard: alle 6 h, bis Soll + 4 K, nur unter 8 °C) nachgebildet.
 """
+import os
 import sys
+import tempfile
 from dataclasses import dataclass
 
 from ..control.feuchte import FeuchteRegler, abs_feuchte
@@ -34,8 +40,24 @@ class AlteRegelung:
     ent: bool = False
     _k_aus: float = -1e9
     _k_seit_aus: float = -1e9
+    abtauen_aktiv: bool = True          # config_defrost Standard: active=1, 6 h, +4 K, unter 8 °C, Umluft
+    _abtau_start: float = 0.0
+    abtauen: bool = False
+    abtauvorgaenge: int = 0
 
     def schritt(self, jetzt, t, t_aussen, soll, rh, soll_rh, modus):
+        if self.abtauen_aktiv and soll < 8.0:
+            if not self.abtauen and jetzt - self._abtau_start >= 6 * 3600:
+                self.abtauen, self._abtau_start = True, jetzt
+                self.abtauvorgaenge += 1
+            if self.abtauen:
+                if t >= soll + 4.0:
+                    self.abtauen = False
+                else:
+                    if self.kuehlen:
+                        self._k_seit_aus = jetzt
+                    self.kuehlen, self.heizen = False, True
+                    return False, True, False, False, False
         if t_aussen is None or t_aussen > soll:
             k_ein, k_aus, h_ein, h_aus = self.h1 / 2, -self.h1 / 2, self.h2 / 2, -self.h2 / 2
         else:
@@ -88,9 +110,12 @@ class Statistik:
         self._vor = {k: False for k in self.starts}
         self._letzte_t = None
         self._letzte_f = None
+        self.eis_summe, self.eis_min = 0.0, 1.0
 
-    def erfasse(self, t, rh, zust):
+    def erfasse(self, t, rh, zust, eisfaktor=1.0):
         self.n += 1
+        self.eis_summe += eisfaktor
+        self.eis_min = min(self.eis_min, eisfaktor)
         abw = abs(t - self.soll)
         self.max_abw = max(self.max_abw, abw)
         self.im_band += abw <= self.band / 2 + 0.05
@@ -126,45 +151,95 @@ class Statistik:
             'max. Abweichung %': round(self.max_abw_rh, 1),
             'Laufzeit Kompressor h': round(self.laufzeit['kuehlen'], 1),
             'Laufzeit Heizung h': round(self.laufzeit['heizen'], 1),
+            'Kühlleistung Ø %': round(100 * self.eis_summe / max(1, self.n)),
+            'Kühlleistung min %': round(100 * self.eis_min),
         }
 
 
+START_ZEIT = 1798761600.0        # 1.1.2027 00:00 UTC - feste Modellzeit, damit Laeufe vergleichbar sind
+
+
 def simulieren(neu, stunden=48, aussen_mittel=20.0, soll=12.0, soll_rh=80.0, modus=4, amplitude=4.0,
-               einstellungen=None):
+               einstellungen=None, vereisung=True, verlauf=None):
+    """verlauf: Liste, in die alle 60 s (zeit_h, t, rh, kuehlen, heizen, befeuchten, eisfaktor) geschrieben wird"""
     e = einstellungen or standardwerte()
     pt, pf = dict(e['temperatur']), dict(e['feuchte'])
-    aussen = Aussen(mittel=aussen_mittel, amplitude=amplitude)
-    s = Schrank(t=soll + 1, t_masse=soll + 1, t_verdampfer=soll + 1, t_heizung=soll + 1, t_sensor=soll + 1)
-    s.ah = abs_feuchte(s.t, 80)
-    s.rh_sensor = s.rh()
     stat = Statistik(soll, pt['hysterese_primaer'], soll_rh, pf['hysterese_befeuchten'])
-    if neu:
-        tr, fr = TemperaturRegler(), FeuchteRegler()
-    else:
-        alt = AlteRegelung(h1=pt['hysterese_primaer'], h2=pt['hysterese_sekundaer'],
-                           hum_h=pf['hysterese_befeuchten'], ent_h=pf['hysterese_entfeuchten'],
-                           saettigung=pf['saettigung'], verzoegerung_min=pf['befeuchter_verzoegerung'])
-    t_mess, rh_mess = s.t_sensor, s.rh_sensor
     schritte = int(stunden * 3600 / DT)
     einschwingen = int(6 * 3600 / DT)           # erste 6 h nicht werten (Lernen/Einschwingen)
+    if neu:
+        return _simulieren_neu(e, stunden, aussen_mittel, soll, soll_rh, modus, amplitude, vereisung, verlauf,
+                               stat, schritte, einschwingen)
+    aussen = Aussen(mittel=aussen_mittel, amplitude=amplitude)
+    s = Schrank(t=soll + 1, t_masse=soll + 1, t_verdampfer=soll + 1, t_heizung=soll + 1, t_sensor=soll + 1,
+                vereisung=vereisung)
+    s.ah = abs_feuchte(s.t, 80)
+    s.rh_sensor = s.rh()
+    kl = [z['verzoegerung'] for z in pf['kennlinie_befeuchter']]
+    alt = AlteRegelung(h1=pt['hysterese_primaer'], h2=pt['hysterese_sekundaer'],
+                       hum_h=pf['hysterese_befeuchten'], ent_h=pf['hysterese_entfeuchten'],
+                       saettigung=pf['saettigung'], verzoegerung_min=sum(kl) / len(kl))
+    t_mess, rh_mess = s.t_sensor, s.rh_sensor
     for i in range(schritte):
-        jetzt = i * DT
-        ta = aussen.temperatur(jetzt)
-        if neu:
-            k, h = tr.schritt(jetzt, t_mess, ta, soll, pt, modus)
-            b, ab, en = fr.schritt(jetzt, rh_mess, t_mess, soll_rh, pf, modus, k, abs_feuchte(ta, aussen.rh),
-                                   pt['lern_intervall'], soll_t=soll, aussen_t=ta)
-        else:
-            k, h, b, ab, en = alt.schritt(jetzt, t_mess, ta, soll, rh_mess, soll_rh, modus)
+        jetzt = START_ZEIT + i * DT
+        ta = aussen.temperatur(jetzt % 86400)
+        k, h, b, ab, en = alt.schritt(jetzt, t_mess, ta, soll, rh_mess, soll_rh, modus)
         t_mess, rh_mess = s.schritt(DT, ta, aussen.rh, k, h, b, ab, en)
+        if verlauf is not None and i % 12 == 0:
+            verlauf.append((i * DT / 3600, t_mess, rh_mess, k, h, b, s.eisfaktor()))
         if i >= einschwingen:
             stat.erfasse(t_mess, rh_mess, {'kuehlen': k, 'heizen': h, 'befeuchten': b, 'abluft': ab,
-                                           'entfeuchter': en})
+                                           'entfeuchter': en}, s.eisfaktor())
     erg = stat.bericht(stunden - 6)
-    if neu:
-        erg['gelernt Temperatur'] = tr.gelernt
-        erg['gelernt Feuchte'] = fr.gelernt
+    erg['Abtauvorgänge'] = alt.abtauvorgaenge
     return erg
+
+
+def _simulieren_neu(e, stunden, aussen_mittel, soll, soll_rh, modus, amplitude, vereisung, verlauf, stat,
+                    schritte, einschwingen):
+    from ..core import dienst, hardware
+    from ..settings import store
+    alt_env = {k: os.environ.get(k) for k in ('PIAGER_ETC', 'PIAGER_VAR', 'PIAGER_RUN', 'PIAGER_HARDWARE')}
+    with tempfile.TemporaryDirectory() as tmp:
+        for k in ('ETC', 'VAR', 'RUN'):
+            os.environ['PIAGER_' + k] = os.path.join(tmp, k.lower())
+        os.environ['PIAGER_HARDWARE'] = 'sim'
+        try:
+            einst = {g: dict(v) for g, v in e.items() if isinstance(v, dict)}
+            einst['betrieb'].update(modus=modus, soll_temperatur=soll, soll_feuchte=soll_rh)
+            einst['sensoren'].update(aussen='sht3x_45')
+            store.speichern(einst)
+            hw = hardware.SimHardware(manuell=True, aussen_mittel=aussen_mittel, start_t=soll + 1,
+                                      start_zeit=START_ZEIT)
+            hw.aussen.amplitude = amplitude
+            hw.schrank.vereisung = vereisung
+            hw.schrank.ah = abs_feuchte(soll + 1, 80)
+            hw.schrank.rh_sensor = hw.schrank.rh()
+            d = dienst.Dienst(hw)
+            d.laeuft = True
+            for i in range(schritte):
+                hw.vorspulen(DT)
+                d.zyklus()
+                r = d.relais
+                t_mess, rh_mess = hw.schrank.t_sensor, hw.schrank.rh_sensor
+                if verlauf is not None and i % 12 == 0:
+                    verlauf.append((i * DT / 3600, t_mess, rh_mess, r['kuehlen'], r['heizung'], r['befeuchter'],
+                                    hw.schrank.eisfaktor()))
+                if i >= einschwingen:
+                    stat.erfasse(t_mess, rh_mess, {'kuehlen': r['kuehlen'], 'heizen': r['heizung'],
+                                                   'befeuchten': r['befeuchter'], 'abluft': r['abluft'],
+                                                   'entfeuchter': r['entfeuchter']}, hw.schrank.eisfaktor())
+            erg = stat.bericht(stunden - 6)
+            erg['Abtauvorgänge'] = d.abtau.anzahl
+            erg['gelernt Temperatur'] = d.temp.gelernt
+            erg['gelernt Feuchte'] = d.feuchte.gelernt
+            return erg
+        finally:
+            for k, v in alt_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 def main(argv):
@@ -176,8 +251,10 @@ def main(argv):
     breite = max(len(k) for k in a)
     print(f"{'':{breite}}  {'alt':>10}  {'neu':>10}")
     for k in a:
+        if k.startswith('gelernt'):
+            continue
         print(f'{k:{breite}}  {a[k]!s:>10}  {n[k]!s:>10}')
-    print('gelernt:', n['gelernt Temperatur'], n['gelernt Feuchte'])
+    print('gelernt:', n.get('gelernt Temperatur'), n.get('gelernt Feuchte'))
 
 
 if __name__ == '__main__':

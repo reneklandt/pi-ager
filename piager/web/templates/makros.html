@@ -1,0 +1,48 @@
+{# Einheitliche, aufklappbare Hilfe – überall dieselbe Darstellung #}
+{% macro hilfe(text, titel='Hilfe') -%}
+{% if text %}<details class="hilfe"><summary>{{ titel }}</summary><div class="hilfetext">{{ text }}</div></details>{% endif %}
+{%- endmacro %}
+
+{% macro bereich(f) -%}
+{% if f.min is not none and f.max is not none %}<span class="bereich">{{ '%g'|format(f.min) }} bis {{ '%g'|format(f.max) }} {{ f.einheit }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro feld(f, wert, fehler) -%}
+<div class="feld {{ 'experte' if f.experte }}">
+  <label class="name" for="f-{{ f.name }}">{{ f.label }}</label>
+  <div class="eingabe">
+    {% if f.typ == 'bool' %}
+      <input type="checkbox" id="f-{{ f.name }}" name="{{ f.name }}" {{ 'checked' if wert }}>
+      <span class="leise">{{ 'an' if wert else 'aus' }}</span>
+    {% elif f.typ == 'choice' %}
+      <select id="f-{{ f.name }}" name="{{ f.name }}">
+        {% for w, t in f.auswahl %}<option value="{{ w }}" {{ 'selected' if w|string == wert|string }}>{{ t }}</option>{% endfor %}
+      </select>
+    {% elif f.typ in ('int', 'float') %}
+      <input type="number" id="f-{{ f.name }}" name="{{ f.name }}" value="{{ wert }}"
+             step="{{ f.schritt or (1 if f.typ == 'int' else 0.1) }}"
+             {% if f.min is not none %}min="{{ f.min }}"{% endif %} {% if f.max is not none %}max="{{ f.max }}"{% endif %}>
+      <span class="einheit">{{ f.einheit }}</span> {{ bereich(f) }}
+    {% elif f.typ == 'time' %}
+      <input type="time" id="f-{{ f.name }}" name="{{ f.name }}" value="{{ wert }}">
+    {% elif f.typ == 'kennlinie' %}
+      <table class="kennlinie" data-feld="{{ f.name }}">
+        <thead><tr>{% for sp in f.spalten %}<th>{{ sp[1] }} <span class="leise">({{ sp[2] }})</span></th>{% endfor %}<th></th></tr></thead>
+        <tbody>
+        {% for i in range(12) %}{% set z = wert[i] if wert and i < wert|length else none %}
+          <tr {% if z is none %}hidden class="leer"{% endif %}>
+          {% for sp in f.spalten %}<td><input type="number" step="0.1" min="{{ sp[3] }}" max="{{ sp[4] }}"
+              name="{{ f.name }}__{{ i }}__{{ sp[0] }}" value="{{ z[sp[0]] if z is not none else '' }}"></td>{% endfor %}
+          <td><button type="button" class="zeile-weg klein" title="Stützpunkt entfernen">✕</button></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <button type="button" class="zeile-dazu klein">+ Stützpunkt</button>
+    {% else %}
+      <input type="text" id="f-{{ f.name }}" name="{{ f.name }}" value="{{ wert }}">
+    {% endif %}
+    {% if fehler %}<div class="fehler">{{ fehler }}</div>{% endif %}
+    {{ hilfe(f.hilfe) }}
+  </div>
+</div>
+{%- endmacro %}

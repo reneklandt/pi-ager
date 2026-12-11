@@ -10,6 +10,9 @@ Bewusst mit den Traegheiten, die im echten Kuehlschrank das "Nachlaufen" verursa
 - Feuchte als absolute Feuchte: Kuehlen erhoeht kurz die relative Feuchte, der Verdampfer
   kondensiert Wasser aus, das Fleisch gibt Wasser ab, der Befeuchter vernebelt mit Nachlauf,
   die Abluft tauscht mit der Aussenluft.
+- Vereisung: Was unter 0 °C am Verdampfer kondensiert, friert dort an. Eis isoliert, die Kuehlleistung sinkt
+  (Faktor 1 / (1 + eis / EIS_REF)). Abgetaut wird nur, wenn der Verdampfer waermer als 0 °C ist - die
+  Schmelzwaerme kuehlt dabei die Luft. Bei 2-4 °C Solltemperatur reichen die Kompressorpausen dafuer kaum.
 """
 import math
 from dataclasses import dataclass
@@ -43,6 +46,13 @@ class Schrank:
     rh_sensor: float = 80.0
     rh_max: float = 95.0             # mehr schafft der Befeuchter nicht (Verluste)
     leistung_befeuchter: float = 0.6  # g/m3 je Minute
+    eis: float = 0.0                 # Eis am Verdampfer (g/m3 Schrankvolumen)
+    vereisung: bool = True
+
+    EIS_REF = 60.0                  # ~1 Tag Kuehlbetrieb bei 3 °C bis zu einem Drittel weniger Leistung
+
+    def eisfaktor(self):
+        return 1.0 / (1.0 + self.eis / self.EIS_REF) if self.vereisung else 1.0
 
     def rh(self):
         return min(100.0, 100.0 * self.ah / saettigung_abs(self.t))
@@ -52,11 +62,24 @@ class Schrank:
         # Verdampfer / Heizelement (Traegheit)
         ziel_v = -8.0 if kuehlen else self.t
         self.t_verdampfer += (ziel_v - self.t_verdampfer) * min(1, m / (2.0 if kuehlen else 6.0))
+        f_eis = self.eisfaktor()
+        schmelzen = 0.0
+        if self.eis > 0 and not kuehlen and self.t_verdampfer > -0.5:
+            # Eis haelt den Verdampfer bei 0 °C, bis es geschmolzen ist. Die Waerme kommt aus der Luft (mit Umluft
+            # deutlich mehr) und von der Heizung, die im Pi-Ager nahe am Verdampfer sitzt.
+            q = 0.05 * max(0.0, self.t) * (1.0 if umluft else 0.1)
+            if heizen:
+                q += 0.02 * max(0.0, self.t_heizung)
+            schmelzen = min(self.eis, q * m)
+            self.eis -= schmelzen
+            if self.eis > 0.05:
+                self.t_verdampfer = min(self.t_verdampfer, 0.3)
         ziel_h = 70.0 if heizen else self.t
         self.t_heizung += (ziel_h - self.t_heizung) * min(1, m / (1.5 if heizen else 4.0))
         luefter = 1.0 if (umluft or kuehlen or heizen) else 0.4
         # Waermestroeme (K/min auf die Luft)
-        dT = (0.020 * (self.t_verdampfer - self.t) * luefter
+        dT = (0.020 * f_eis * (self.t_verdampfer - self.t) * luefter
+              - 0.05 * schmelzen / max(m, 1e-9)
               + 0.006 * (self.t_heizung - self.t) * luefter
               + 0.050 * (self.t_masse - self.t)
               + 0.004 * (aussen_t - self.t)
@@ -74,7 +97,11 @@ class Schrank:
         d_ah_neb = verdunstet / max(m, 1e-9)
         sat_v = saettigung_abs(self.t_verdampfer)
         if self.ah > sat_v:                             # Kondensation am kalten Verdampfer
-            d_ah -= 0.03 * (self.ah - sat_v) * luefter
+            kond = 0.03 * f_eis * (self.ah - sat_v) * luefter
+            d_ah -= kond
+            if self.t_verdampfer < 0 and self.vereisung:
+                self.eis += kond * m                    # friert an
+        d_ah += 0.05 * schmelzen / max(m, 1e-9)         # wenig Schmelzwasser verdunstet, der Rest laeuft ab
         if entfeuchter:
             d_ah -= 0.04 * self.ah
         if abluft:

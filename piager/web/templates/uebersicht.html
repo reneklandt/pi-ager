@@ -1,0 +1,66 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block inhalt %}
+<div class="raster" id="uebersicht">
+  <div class="karte">
+    <h2>Temperatur</h2>
+    <div class="wert"><span data-z="t">–</span> <small>°C</small></div>
+    <div class="soll">Soll <b data-z="soll_t">–</b> °C · <span data-z="richtung"></span></div>
+    <div class="band" data-band="t"><div class="ziel"></div><div class="marke-ist"></div></div>
+    <div class="band-text"><span data-z="t_ein"></span><span data-z="t_aus"></span></div>
+    {{ hilfe('Der grüne Bereich ist das Band, in dem die Regelung die Temperatur hält (Hysterese der Hauptrichtung). Die Schaltpunkte darunter sind die aktuell gelernten Ein- und Ausschaltpunkte – sie wandern so, dass das Band voll genutzt wird und der Kompressor lange Pausen bekommt.', 'Was bedeutet das Band?') }}
+  </div>
+  <div class="karte">
+    <h2>Luftfeuchte</h2>
+    <div class="wert"><span data-z="rh">–</span> <small>%</small></div>
+    <div class="soll">Soll <b data-z="soll_rh">–</b> % · absolut <span data-z="abs_innen">–</span> g/m³</div>
+    <div class="band" data-band="rh"><div class="ziel"></div><div class="marke-ist"></div></div>
+    <div class="band-text"><span data-z="bef"></span><span data-z="ent"></span></div>
+    {{ hilfe('Befeuchter und Entfeuchtung haben getrennte Bänder mit einer Totzone dazwischen – so arbeiten sie nie gegeneinander. Die maximal erreichbare Feuchte begrenzt den Befeuchter nach oben.', 'Wie wird die Feuchte geregelt?') }}
+  </div>
+  <div class="karte">
+    <h2>Außen</h2>
+    <div class="wert"><span data-z="t_aussen">–</span> <small>°C</small></div>
+    <div class="soll"><span data-z="rh_aussen">–</span> % · absolut <span data-z="abs_aussen">–</span> g/m³</div>
+    {{ hilfe('Mit Außensensor entscheidet der Pi-Ager, ob überwiegend gekühlt oder geheizt werden muss, und lässt die Abluft nur laufen, wenn die Außenluft trockener ist (Taupunktprüfung).') }}
+  </div>
+  <div class="karte">
+    <h2>Betrieb</h2>
+    <p><span class="status-punkt" data-z="laeuft-punkt"></span><b data-z="laeuft">–</b> · <span data-z="modus"></span></p>
+    <div class="chips" id="geraete">
+      {% for g, text in GERAETE %}<span class="chip {{ g }}" data-geraet="{{ g }}">{{ text }}</span>{% endfor %}
+    </div>
+    {% if angemeldet %}
+    <div class="knopfreihe">
+      <button class="haupt" data-aktion="start">Start</button>
+      <button data-aktion="stop">Stopp</button>
+      <button data-aktion="licht" data-werte='{"an": true, "minuten": 10}'>Licht 10 min</button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="karte">
+    <h2>Abtauen</h2>
+    <p><b data-z="abtau-phase">–</b> <span class="leise" data-z="abtau-grund"></span></p>
+    <p>Kühlleistung: <b data-z="abtau-leistung">–</b> <span class="leise" data-z="abtau-info"></span></p>
+    {{ hilfe('Der Pi-Ager misst bei jedem Kühlvorgang, wie schnell die Temperatur fällt, und rechnet die Erwärmung in der Pause davor dazu (Wärme von außen). Sinkt dieser Wert gegenüber den ersten Kühlvorgängen nach dem letzten Abtauen deutlich, sitzt Eis am Verdampfer – dann wird abgetaut. Kühlvorgänge mit offener Tür oder laufender Abluft zählen nicht.') }}
+  </div>
+  <div class="karte">
+    <h2>Reifetabelle</h2>
+    <div data-z="tabelle">keine Reifetabelle aktiv</div>
+    <div class="fortschritt" hidden><div></div></div>
+    {% if angemeldet %}
+    <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="name">{% for n in tabellen %}<option>{{ n }}</option>{% endfor %}</select>
+      <button>Starten</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="karte breit">
+    <h2>Meldungen</h2>
+    <div class="chips" id="aktive-meldungen"></div>
+    <ul class="liste-meldungen" id="meldungen"><li class="leise">keine</li></ul>
+  </div>
+</div>
+{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='uebersicht.js') }}"></script>{% endblock %}

@@ -96,14 +96,17 @@ class TemperaturRegler:
         mindest = max(0.3, 0.3 * h1)
         s = {'kuehlen_ein': None, 'kuehlen_aus': None, 'heizen_ein': None, 'heizen_aus': None}
 
+        # Versatz aus der Kennlinie (wie im Original: verschiebt Ein- und Ausschaltpunkt gemeinsam)
+        vk, vh = p.get('offset_kuehlen', 0.0), p.get('offset_heizen', 0.0)
+
         def haupt_kuehlen():
-            ein = oben - self._lern(st, 'kuehlen_ein')
-            aus = unten + self._lern(st, 'kuehlen_aus') + p['offset_kuehlen']
+            ein = oben - self._lern(st, 'kuehlen_ein') + vk
+            aus = unten + self._lern(st, 'kuehlen_aus') + vk
             return ein, min(aus, ein - mindest)
 
         def haupt_heizen():
-            ein = unten + self._lern(st, 'heizen_ein')
-            aus = oben - self._lern(st, 'heizen_aus') + p['offset_heizen']
+            ein = unten + self._lern(st, 'heizen_ein') + vh
+            aus = oben - self._lern(st, 'heizen_aus') + vh
             return ein, max(aus, ein + mindest)
 
         if modus in (0, 1):
@@ -113,12 +116,12 @@ class TemperaturRegler:
         else:
             if self.richtung == KUEHLEN:
                 s['kuehlen_ein'], s['kuehlen_aus'] = haupt_kuehlen()
-                s['heizen_ein'] = soll - h2 / 2.0
-                s['heizen_aus'] = max(unten, s['heizen_ein'] + mindest)
+                s['heizen_ein'] = soll - h2 / 2.0 + vh
+                s['heizen_aus'] = max(unten + vh, s['heizen_ein'] + mindest)
             else:
                 s['heizen_ein'], s['heizen_aus'] = haupt_heizen()
-                s['kuehlen_ein'] = soll + h2 / 2.0
-                s['kuehlen_aus'] = min(oben, s['kuehlen_ein'] - mindest)
+                s['kuehlen_ein'] = soll + h2 / 2.0 + vk
+                s['kuehlen_aus'] = min(oben + vk, s['kuehlen_ein'] - mindest)
         return s
 
     # ---------------------------------------------------------------- Lernen
@@ -173,11 +176,24 @@ class TemperaturRegler:
         self._beob.append(Beobachtung('ein' if an else 'aus', geraet, ziel, t, st, jetzt))
 
     # ---------------------------------------------------------------- Zyklus
-    def schritt(self, jetzt, t, t_aussen, soll, p, modus):
+    def schritt(self, jetzt, t, t_aussen, soll, p, modus, gesperrt=False):
         """
         jetzt: Sekunden (monoton), t: Innentemperatur, t_aussen: Aussentemperatur oder None,
         p: Gruppe 'temperatur' der Einstellungen, modus 0..4. Liefert (kuehlen, heizen).
+        gesperrt: beide Geraete aus und nichts lernen (Abtauen, Tuer offen) - Pausen/Sperren laufen weiter.
         """
+        if gesperrt:
+            p = dict(p, lernen=False)
+            self._beob = []
+            if self.kuehlen:
+                self._geschaltet(jetzt, KUEHLEN, False, t, soll, t_aussen, p, False)
+            if self.heizen:
+                self._geschaltet(jetzt, HEIZEN, False, t, soll, t_aussen, p, False)
+            self.kuehlen = self.heizen = False
+            self._letzt = None
+            self.info = {'richtung': self.richtung, 'schwellen': self.schwellen(soll, t_aussen, p, modus),
+                         'stufe': self.stufe(t_aussen, soll), 'gesperrt': True}
+            return False, False
         if self._naechste_anpassung is None:
             self._naechste_anpassung = jetzt + p['lern_intervall'] * 60
         if modus in (3, 4):

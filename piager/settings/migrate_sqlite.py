@@ -31,6 +31,8 @@ def einstellungen_aus(db):
     neu = {}
     meldungen = []
     for g, f in schema.alle_felder():
+        if f.legacy and f.legacy.startswith('@'):
+            continue                      # aus eigenen Tabellen, siehe unten
         if f.legacy and alt.get(f.legacy) is not None:
             wert = alt[f.legacy]
             if f.typ in ('int', 'float'):
@@ -55,8 +57,61 @@ def einstellungen_aus(db):
     from ..core.sensoren import ALT_NUMMERN
     neu['sensoren'] = {'innen': ALT_NUMMERN.get(z('sensortype', 5), 'sht3x'),
                        'aussen': ALT_NUMMERN.get(z('secondsensortype', 0), 'aus')}
-    # alte Mindestpause in Sekunden war 0..120; neuer Mindestwert 60
+    sensortypen = {'innen': z('sensortype', 5), 'aussen': z('secondsensortype', 0)}
+    _tabellen_uebernehmen(db, neu, sensortypen, meldungen)
     return neu, meldungen
+
+
+# Spaltennamen der Tabelle humidity_offset je alter Sensornummer
+OFFSET_SPALTE = {1: 'DHT11', 2: 'DHT22', 3: 'SHT75', 4: 'SHT85', 5: 'SHT3x', 6: 'SHT3x-mod', 7: 'AHT1x',
+                 8: 'AHT1x-mod', 9: 'AHT2x', 10: 'AHT30', 11: 'SHT4x-A', 12: 'SHT4x-B', 13: 'SHT4x-C',
+                 14: 'MiThermometer'}
+
+
+def _zeilen(db, tabelle):
+    try:
+        cur = db.execute(f'SELECT * FROM "{tabelle}" ORDER BY id')
+    except sqlite3.Error:
+        return []
+    spalten = [d[0] for d in cur.description]
+    return [dict(zip(spalten, z)) for z in cur.fetchall()]
+
+
+def _tabellen_uebernehmen(db, neu, sensortypen, meldungen):
+    """Abtauen, Kennlinien und Feuchtekorrektur stehen im Original in eigenen Tabellen"""
+    d = _zeilen(db, 'config_defrost')
+    if d:
+        d = d[0]
+        neu['abtauen'] = {'zyklus': bool(d.get('active')), 'zyklus_stunden': int(d.get('cycle_hours') or 6),
+                          'temperatur': float(d.get('temperature') or 4), 'grenze': float(d.get('temp_limit') or 8),
+                          'umluft': bool(d.get('circulate_air', 1))}
+    def kennlinie(tabelle, abb):
+        zeilen = []
+        for r in _zeilen(db, tabelle):
+            try:
+                zeilen.append({neu_n: float(r[alt_n]) for neu_n, alt_n in abb})
+            except (KeyError, TypeError, ValueError):
+                pass
+        return zeilen if len(zeilen) >= 2 else None
+    k = kennlinie('temperature_control_params', (('soll', 'setpoint_temp'), ('kuehlen', 'cooler_offset'),
+                                                  ('heizen', 'heater_offset')))
+    if k:
+        neu.setdefault('temperatur', {})['kennlinie'] = k
+    k = kennlinie('humidifier_params', (('soll', 'setpoint_temp'), ('verzoegerung', 'delay_humidifier'),
+                                         ('versatz', 'offset_humidifier')))
+    if k:
+        neu.setdefault('feuchte', {})['kennlinie_befeuchter'] = k
+    k = kennlinie('dehumidifier_params', (('soll', 'setpoint_temp'), ('verzoegerung', 'delay_dehumidifier'),
+                                           ('versatz', 'offset_dehumidifier')))
+    if k:
+        neu.setdefault('feuchte', {})['kennlinie_entfeuchter'] = k
+    off = _zeilen(db, 'humidity_offset')
+    if off:
+        for wo, nr in sensortypen.items():
+            spalte = OFFSET_SPALTE.get(nr)
+            if spalte and off[0].get(spalte) is not None:
+                neu.setdefault('sensoren', {})[f'feuchte_versatz_{wo}'] = float(off[0][spalte])
+    meldungen.append('Kennlinien, Abtauen und Feuchtekorrektur aus den Tabellen des Originals übernommen')
 
 
 def reifetabellen_aus(db):

@@ -1,0 +1,18 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block inhalt %}
+<div class="karte">
+  <h1>Diagramme</h1>
+  <div class="knopfreihe" id="zeitraum">
+    {% for h, t in ((6,'6 h'),(24,'1 Tag'),(72,'3 Tage'),(168,'1 Woche'),(720,'1 Monat')) %}<button data-stunden="{{ h }}" class="{{ 'haupt' if h == 24 }}">{{ t }}</button>{% endfor %}
+  </div>
+  <h2 class="abstand-oben">Temperatur</h2>
+  <canvas class="diagramm" id="diagramm-t"></canvas>
+  <div class="legende"><span><i class="farbe-t"></i>innen</span><span><i class="farbe-a"></i>außen</span><span><i class="farbe-k"></i>Kühlung</span><span><i class="farbe-h"></i>Heizung</span></div>
+  <h2 class="abstand-oben">Luftfeuchte</h2>
+  <canvas class="diagramm" id="diagramm-rh"></canvas>
+  <div class="legende"><span><i class="farbe-rh"></i>innen</span><span><i class="farbe-a"></i>außen</span><span><i class="farbe-b"></i>Befeuchter</span></div>
+  {{ hilfe('Die Linien zeigen die gespeicherten Messwerte (Abstand unter Einstellungen → System). Die farbigen Streifen am unteren Rand zeigen, wann Kühlung, Heizung und Befeuchter liefen. Gestrichelt: Sollwert.') }}
+</div>
+{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='diagramm.js') }}"></script><script src="{{ url_for('static', filename='diagramme.js') }}"></script>{% endblock %}

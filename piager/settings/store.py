@@ -100,6 +100,28 @@ def pruefe_wert(f, wert):
         if not m:
             raise ValueError('Uhrzeit hh:mm')
         return f'{int(m.group(1)):02d}:{m.group(2)}'
+    if f.typ == 'kennlinie':
+        if not isinstance(wert, list) or not 2 <= len(wert) <= 12:
+            raise ValueError('2 bis 12 Stützpunkte')
+        zeilen = []
+        for z in wert:
+            if not isinstance(z, dict):
+                raise ValueError('ungültige Zeile')
+            neu = {}
+            for name, text, einheit, lo, hi in f.spalten:
+                try:
+                    x = float(str(z.get(name)).replace(',', '.'))
+                except (TypeError, ValueError):
+                    raise ValueError(f'{text}: keine Zahl')
+                if not lo <= x <= hi:
+                    raise ValueError(f'{text}: {lo:g} bis {hi:g} {einheit}')
+                neu[name] = round(x, 2)
+            zeilen.append(neu)
+        zeilen.sort(key=lambda z: z[f.spalten[0][0]])
+        erste = [z[f.spalten[0][0]] for z in zeilen]
+        if len(set(erste)) != len(erste):
+            raise ValueError('Solltemperaturen doppelt')
+        return zeilen
     if f.typ in ('str', 'secret'):
         text = str(wert)
         if len(text) > 500:

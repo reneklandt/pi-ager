@@ -29,16 +29,17 @@ def abs_feuchte(t, rh):
     return 216.7 * (rh / 100.0 * sdd) / (273.15 + t)
 
 
-def schwellen(soll, h, d, saettigung, modus, lern_aus=0.0, lern_ent_aus=0.0):
-    """Schaltpunkte {bef_ein, bef_aus, ent_ein, ent_aus}"""
+def schwellen(soll, h, d, saettigung, modus, lern_aus=0.0, lern_ent_aus=0.0, versatz_bef=0.0, versatz_ent=0.0):
+    """Schaltpunkte {bef_ein, bef_aus, ent_ein, ent_aus}; versatz_* aus den Kennlinien (wie im Original)"""
     top = float(saettigung) - 1.0
-    bef_ein = max(0.0, soll - h / 2.0)
-    bef_aus = min(soll + h / 2.0, top) - lern_aus
+    soll_b, soll_e = soll + versatz_bef, soll + versatz_ent
+    bef_ein = max(0.0, soll_b - h / 2.0)
+    bef_aus = min(soll_b + h / 2.0, top) - lern_aus
     band = max(MIN_BAND, h / 2.0)
     if bef_aus - bef_ein < band:
         bef_ein = max(0.0, bef_aus - band)
-    ent_ein = min(soll + d / 2.0, top)
-    ent_aus = max(0.0, soll - d / 2.0) + lern_ent_aus
+    ent_ein = min(soll_e + d / 2.0, top)
+    ent_aus = max(0.0, soll_e - d / 2.0) + lern_ent_aus
     band = max(MIN_BAND, d / 2.0)
     if ent_ein - ent_aus < band:
         ent_aus = max(0.0, ent_ein - band)
@@ -72,6 +73,7 @@ class FeuchteRegler:
     _fehler: list = field(default_factory=list)
     _naechste_anpassung: float = None
     _zu_feucht_seit: float = None
+    _abluft_gesperrt: bool = False
     info: dict = field(default_factory=dict)
 
     def schritt(self, jetzt, rh, t, soll, p, modus, kompressor, aussen_abs=None, lern_intervall=30,
@@ -96,7 +98,8 @@ class FeuchteRegler:
             self._nur_kompressor = jetzt
         s = schwellen(soll, p['hysterese_befeuchten'], p['hysterese_entfeuchten'], p['saettigung'], modus,
                       self.gelernt.get('bef_aus', 0.0) if p['lernen'] else 0.0,
-                      self.gelernt.get('ent_aus', 0.0) if p['lernen'] else 0.0)
+                      self.gelernt.get('ent_aus', 0.0) if p['lernen'] else 0.0,
+                      p.get('versatz_befeuchten', 0.0), p.get('versatz_entfeuchten', 0.0))
         weit = max(MIN_BAND, p['hysterese_befeuchten'])     # ausserhalb davon gilt keine Wechselsperre
 
         if kalibrierung:
@@ -113,7 +116,7 @@ class FeuchteRegler:
                 bef = False
             elif rh <= s['bef_ein']:
                 bef = True
-        sperre = jetzt - self._kompressor_aus < p['befeuchter_verzoegerung'] * 60
+        sperre = jetzt - self._kompressor_aus < p.get('befeuchter_verzoegerung', 5) * 60
         # Wechselsperre: nach dem Entfeuchten erst befeuchten, wenn die Feuchte nach dem Nachlauf
         # wirklich zu niedrig bleibt (und umgekehrt)
         if bef and not self.befeuchten and jetzt - self._ent_aus_zeit < WECHSELSPERRE and rh > s['bef_ein'] - weit:
@@ -123,7 +126,7 @@ class FeuchteRegler:
         ent = self.entfeuchten
         if modus == 4:
             # waehrend der Kompressor laeuft, entfeuchtet er selbst - Abluft/Entfeuchter erst danach
-            if rh >= s['ent_ein'] and jetzt - self._nur_kompressor > 60 and (self.entfeuchten or jetzt - self._bef_aus_zeit >= WECHSELSPERRE
+            if rh >= s['ent_ein'] and jetzt - self._nur_kompressor > max(60, p.get('entfeuchten_verzoegerung', 1) * 60) and (self.entfeuchten or jetzt - self._bef_aus_zeit >= WECHSELSPERRE
                                        or rh > s['ent_ein'] + weit):
                 ent = True
             elif rh <= s['ent_aus']:
@@ -178,9 +181,16 @@ class FeuchteRegler:
             self._ent_aus_zeit = jetzt
 
         # Entfeuchtung umsetzen (nur vorhandene Geraete)
-        abluft_ok = True
+        # Taupunktpruefung wie im Original: aus, sobald aussen >= innen; wieder frei bei aussen <= innen - Hysterese
         if p['abs_feuchte_pruefen'] and aussen_abs is not None:
-            abluft_ok = aussen_abs < abs_feuchte(t, rh_gemessen) - 0.2
+            innen_abs = abs_feuchte(t, rh_gemessen)
+            if aussen_abs >= innen_abs:
+                self._abluft_gesperrt = True
+            elif aussen_abs <= innen_abs - p.get('abs_feuchte_hysterese', 0.2):
+                self._abluft_gesperrt = False
+        else:
+            self._abluft_gesperrt = False
+        abluft_ok = not self._abluft_gesperrt
         abluft = ent and mit in ('abluft', 'abluft_entfeuchter') and abluft_ok
         # Ist die Aussenluft viel kaelter/waermer, bringt Dauer-Abluft die Temperatur aus dem Band und die
         # Feuchte faellt schlagartig - dann nur kurze Stoesse (1 min ein, 4 min Pause).
@@ -209,5 +219,6 @@ class FeuchteRegler:
             self._zu_feucht_seit = jetzt
         self.info = {'schwellen': s, 'sperre': sperre, 'befeuchten_angefordert': bef, 'feuchte_geregelt': round(rh, 1),
                      'entfeuchtung_vorhanden': not ohne_entfeuchtung,
+                     'abluft_taupunkt_gesperrt': self._abluft_gesperrt,
                      'zu_feucht_min': round((jetzt - self._zu_feucht_seit) / 60) if self._zu_feucht_seit else 0}
         return bef_wirksam, abluft, entfeuchter

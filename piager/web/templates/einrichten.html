@@ -1,0 +1,17 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block titel %}Einrichten – Pi-Ager{% endblock %}
+{% block kopf %}{% endblock %}
+{% block inhalt %}
+<div class="karte anmelden">
+  <h1>Willkommen</h1>
+  <p>Lege ein Passwort für die Weboberfläche fest.</p>
+  {{ hilfe('Ohne Passwort kann nur aus dem Heimnetz eingerichtet werden. Das Passwort liegt als Hash in /etc/pi-ager/web.json und wird mit den Einstellungen gesichert.') }}
+  {% if fehler %}<div class="hinweis fehler">{{ fehler }}</div>{% endif %}
+  <form method="post">
+    <p><label>Passwort (mindestens 8 Zeichen)<br><input type="password" name="passwort" autocomplete="new-password" class="breit100"></label></p>
+    <p><label>Wiederholen<br><input type="password" name="passwort2" autocomplete="new-password" class="breit100"></label></p>
+    <button class="haupt">Speichern</button>
+  </form>
+</div>
+{% endblock %}

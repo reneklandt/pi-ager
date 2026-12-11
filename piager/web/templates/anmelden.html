@@ -1,0 +1,13 @@
+{% extends 'basis.html' %}
+{% block titel %}Anmelden – Pi-Ager{% endblock %}
+{% block inhalt %}
+<div class="karte anmelden">
+  <h1>Anmelden</h1>
+  {% if fehler %}<div class="hinweis fehler">{{ fehler }}</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="weiter" value="{{ weiter }}">
+    <p><label for="pw">Passwort</label><br><input id="pw" type="password" name="passwort" autofocus autocomplete="current-password" class="breit100"></p>
+    <button class="haupt">Anmelden</button>
+  </form>
+</div>
+{% endblock %}

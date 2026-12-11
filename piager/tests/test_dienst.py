@@ -10,9 +10,9 @@ class DienstTest(unittest.TestCase):
         for k in ('ETC', 'VAR', 'RUN'):
             os.environ['PIAGER_' + k] = os.path.join(self.tmp.name, k.lower())
         os.environ['PIAGER_HARDWARE'] = 'sim'
-        from piager.core import austausch, dienst
+        from piager.core import austausch, dienst, hardware
         self.austausch = austausch
-        self.d = dienst.Dienst()
+        self.d = dienst.Dienst(hardware.SimHardware(manuell=True, start_zeit=1.8e9))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -20,7 +20,7 @@ class DienstTest(unittest.TestCase):
 
     def lauf(self, n=1):
         for _ in range(n):
-            self.d.hw._echt -= 5
+            self.d.hw.vorspulen(5)
             self.d.zyklus()
         return self.austausch.zustand_lesen()
 
@@ -45,11 +45,14 @@ class DienstTest(unittest.TestCase):
         self.assertFalse(z['relais']['licht'])
 
     def test_tuer_sperrt_uv(self):
+        from piager.settings import store
+        store.aendern({'licht': {'schalter_uv': 1, 'schalter_licht': 1}})
         self.austausch.befehl_senden('uv', an=True, minuten=10)
         self.assertTrue(self.lauf()['relais']['uv'])
-        self.d.hw.ueberschreiben['tuer_zu'] = False
+        self.d.hw.ueberschreiben['schalter_zu'] = False
         z = self.lauf()
         self.assertFalse(z['relais']['uv'])
+        self.assertTrue(z['relais']['licht'])
         self.assertIn('tuer', z['aktive_meldungen'])
 
     def test_sensorausfall_schaltet_ab(self):

@@ -31,6 +31,7 @@ class Feld:
     legacy: Optional[str] = None  # Schluessel in der alten Tabelle config
     legacy_faktor: float = 1.0    # alter Wert * Faktor = neuer Wert (z. B. Sekunden -> Minuten)
     experte: bool = False         # nur in der erweiterten Ansicht
+    spalten: tuple = ()           # typ 'kennlinie': ((name, beschriftung, einheit, min, max), ...)
 
 
 @dataclass(frozen=True)
@@ -90,12 +91,13 @@ GRUPPEN = (
                Feld('lern_intervall', 'int', 30, 'Anpassung alle', min=10, max=240, einheit='min', experte=True,
                     hilfe='Zeitraum, über den Nachlauf und Zykluslängen gemittelt werden, bevor die Schaltpunkte '
                           'um höchstens 0,1 K verschoben werden.'),
-               Feld('offset_kuehlen', 'float', 0.0, 'Fester Versatz Kühlen', min=-3, max=3, schritt=0.1, einheit='K',
-                    legacy='cooling_hysteresis_offset', experte=True,
-                    hilfe='Verschiebt die Abschaltung der Kühlung zusätzlich zum Gelernten. Normalerweise 0 lassen.'),
-               Feld('offset_heizen', 'float', 0.0, 'Fester Versatz Heizen', min=-3, max=3, schritt=0.1, einheit='K',
-                    legacy='heating_hysteresis_offset', experte=True,
-                    hilfe='Verschiebt die Abschaltung der Heizung zusätzlich zum Gelernten. Normalerweise 0 lassen.'),
+               Feld('kennlinie', 'kennlinie', [{'soll': t, 'kuehlen': 0.0, 'heizen': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Versatz nach Solltemperatur',
+                    spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('kuehlen', 'Versatz Kühlen', 'K', -3, 3), ('heizen', 'Versatz Heizen', 'K', -3, 3)),
+                    legacy='@temperature_control_params', experte=True,
+                    hilfe='Wie im Original: Je nach Solltemperatur werden Ein- und Ausschaltpunkt von Kühlung und '
+                          'Heizung gemeinsam verschoben (zwischen den Stützpunkten linear gemittelt). Der lernende '
+                          'Teil arbeitet zusätzlich. Neu: Standard ist 0 K, weil das Lernen den Nachlauf ausgleicht; '
+                          'übernommene Werte aus der alten Datenbank bleiben erhalten.'),
                Feld('kompressor_pause', 'int', 300, 'Mindestpause Kompressor', min=60, max=1800, einheit='s',
                     legacy='delay_cooler',
                     hilfe='So lange bleibt der Kompressor nach dem Abschalten mindestens aus. Schützt den '
@@ -108,12 +110,6 @@ GRUPPEN = (
                     experte=True,
                     hilfe='Nach dem Kühlen darf so lange nicht geheizt werden (und umgekehrt), solange die '
                           'Temperatur innerhalb der Hysterese der Gegenrichtung bleibt.'),
-               Feld('abtauen_nach', 'int', 0, 'Abtauen nach Dauerlauf', min=0, max=720, einheit='min', experte=True,
-                    hilfe='Läuft der Kompressor länger als diese Zeit ohne Pause, macht er eine Abtaupause, damit der '
-                          'Verdampfer nicht vereist. 0 = aus.'),
-               Feld('abtauen_dauer', 'int', 15, 'Dauer der Abtaupause', min=5, max=60, einheit='min', experte=True,
-                    hilfe='So lange bleibt der Kompressor beim Abtauen aus. Steigt die Temperatur dabei weit über '
-                          'den Sollwert, wird die Pause vorzeitig beendet.'),
            )),
     Gruppe('feuchte', 'Feuchteregelung',
            'Befeuchter und Entfeuchter arbeiten in getrennten Bändern mit einer Totzone dazwischen, sodass sie '
@@ -130,11 +126,20 @@ GRUPPEN = (
                     hilfe='Mehr Feuchte schafft der Befeuchter in diesem Schrank nicht. Der Befeuchter schaltet '
                           'spätestens 1 % darunter ab. Mit „Maximale Feuchte messen“ wird der Wert automatisch '
                           'ermittelt.'),
-               Feld('befeuchter_verzoegerung', 'int', 5, 'Befeuchter-Sperre nach Kühlen', min=0, max=60, einheit='min',
-                    legacy='delay_humidify',
-                    hilfe='Während der Kompressor läuft und so lange danach bleibt der Befeuchter aus. Beim Kühlen '
-                          'fällt die Feuchte kurz ab und steigt danach von selbst wieder – ohne Sperre käme zu '
-                          'viel Wasser in den Schrank. Empfehlung 5 bis 10 min.'),
+               Feld('kennlinie_befeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': v, 'versatz': 0.0} for t, v in ((2, 0), (6, 0), (10, 0), (14, 3), (18, 4), (22, 5))], 'Befeuchter nach Solltemperatur',
+                    spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('verzoegerung', 'Sperre nach Kühlen', 'min', 0, 60),
+                             ('versatz', 'Versatz', '%', -20, 20)),
+                    legacy='@humidifier_params',
+                    hilfe='Wie im Original: Sperre und Versatz des Befeuchters je nach Solltemperatur. Während der '
+                          'Kompressor läuft und so lange danach bleibt der Befeuchter aus – beim Kühlen fällt die '
+                          'Feuchte kurz ab und steigt danach von selbst wieder. Der Versatz verschiebt Ein- und '
+                          'Ausschaltpunkt gemeinsam.'),
+               Feld('kennlinie_entfeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': 1, 'versatz': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Entfeuchtung nach Solltemperatur',
+                    spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('verzoegerung', 'Sperre nach Kühlen', 'min', 0, 60),
+                             ('versatz', 'Versatz', '%', -20, 20)), experte=True,
+                    legacy='@dehumidifier_params',
+                    hilfe='Wie beim Befeuchter: Abluft und Entfeuchter warten nach dem Kühlen so lange (der '
+                          'Kompressor entfeuchtet selbst), der Versatz verschiebt beide Schaltpunkte.'),
                Feld('entfeuchter_nachlauf', 'int', 0, 'Nachlauf Entfeuchter', min=0, max=60, einheit='min',
                     legacy='dehumidifier_turn_off_delay', experte=True,
                     hilfe='Der Entfeuchter läuft so lange nach, damit er beim kurzen Feuchteabfall durch das '
@@ -148,8 +153,12 @@ GRUPPEN = (
                           'Betriebsart „mit Be- und Entfeuchten“ regelt dann wie „mit Befeuchten“ und meldet nur, '
                           'wenn die Feuchte länger zu hoch bleibt. Nicht vorhandene Geräte werden nie geschaltet.'),
                Feld('abs_feuchte_pruefen', 'bool', True, 'Abluft nur bei trockenerer Außenluft',
-                    hilfe='Mit Außensensor: Ist die absolute Feuchte draußen höher als drinnen, bleibt die Abluft '
-                          'beim Entfeuchten aus.'),
+                    legacy='dewpoint_check',
+                    hilfe='Taupunktprüfung wie im Original: Mit Außensensor bleibt die Abluft aus, sobald die '
+                          'absolute Feuchte draußen mindestens so hoch ist wie drinnen. Erst wenn sie um die '
+                          'Hysterese darunter liegt, darf die Abluft wieder laufen.'),
+               Feld('abs_feuchte_hysterese', 'float', 0.2, 'Hysterese Taupunktprüfung', min=0, max=5, schritt=0.1,
+                    einheit='g/m³', legacy='humidity_check_hysteresis', experte=True),
                Feld('auf_solltemperatur', 'bool', False, 'Feuchte auf Solltemperatur beziehen',
                     hilfe='Wenn die Temperatur im Band pendelt, schwankt die relative Feuchte mit (etwa 6 % je Kelvin), '
                           'obwohl die Wassermenge in der Luft gleich bleibt. Mit dieser Option regelt der Pi-Ager die '
@@ -175,9 +184,12 @@ GRUPPEN = (
                Feld('abluft_aus', 'int', 0, 'Abluft Pause', min=0, max=1440, einheit='min',
                     legacy='exhaust_air_period', legacy_faktor=1 / 60,
                     hilfe='Pause zwischen zwei Läufen. 0 bei Laufzeit > 0 = Abluft dauernd ein.'),
+               Feld('uv_umluft', 'bool', False, 'Umluft während UV', legacy='uv_check',
+                    hilfe='Wie im Original: Solange die UV-Lampe leuchtet, läuft die Umluft mit.'),
            )),
     Gruppe('licht', 'Licht und UV',
-           'Zeitsteuerung von Licht und UV-Lampe. UV schaltet bei offener Tür automatisch ab.',
+           'Zeitsteuerung von Licht und UV-Lampe, Licht per Hand für 10 min, und wie im Original die Kopplung an den '
+           'Schalter an GPIO 22 (meist ein Türkontakt).',
            (
                Feld('licht_modus', 'choice', 'aus', 'Licht', auswahl=(('aus', 'aus'), ('zyklus', 'im Zyklus'),
                                                                       ('uhrzeit', 'ab Uhrzeit')),
@@ -196,6 +208,53 @@ GRUPPEN = (
                Feld('uv_aus', 'int', 1440, 'UV Pause', min=0, max=1440, einheit='min',
                     legacy='uv_period', legacy_faktor=1 / 60),
                Feld('uv_start', 'time', '11:30', 'UV Startzeit'),
+               Feld('schalter_uv', 'choice', 0, 'UV und Schalter', legacy='switch_control_uv_light',
+                    auswahl=((0, 'unabhängig vom Schalter'), (1, 'UV aus, wenn Schalter offen'),
+                             (2, 'UV aus, wenn Schalter geschlossen')),
+                    hilfe='Wie im Original: Ist der Schalter ein Türkontakt, geht UV beim Öffnen der Tür aus. '
+                          'Neu: Solange dieser Zustand („Tür offen“) anliegt, pausieren Kühlen und Heizen nicht, '
+                          'aber Kühlvorgänge zählen weder fürs Lernen noch für die Abtauerkennung.'),
+               Feld('schalter_licht', 'choice', 0, 'Licht und Schalter', legacy='switch_control_light',
+                    auswahl=((0, 'unabhängig vom Schalter'), (1, 'Licht an, wenn Schalter offen'),
+                             (2, 'Licht an, wenn Schalter geschlossen')),
+                    hilfe='Wie im Original: Licht an, solange die Tür offen ist.'),
+           )),
+    Gruppe('abtauen', 'Abtauen',
+           'Am kalten Verdampfer friert Kondenswasser an. Das Eis isoliert, die Kühlleistung sinkt, der Kompressor '
+           'läuft immer länger. Beim Abtauen bleibt der Kompressor aus, die Heizung wärmt den Schrank etwas an und '
+           'die Umluft taut das Eis ab. Wie im Original nach festen Zeitabständen – neu zusätzlich automatisch, '
+           'sobald die Kühlleistung messbar nachlässt.',
+           (
+               Feld('zyklus', 'bool', False, 'Abtauen nach Zeit', legacy='@config_defrost.active',
+                    hilfe='Wie im Original: Abtauen in festen Abständen.'),
+               Feld('zyklus_stunden', 'int', 6, 'Abstand', min=1, max=72, einheit='h',
+                    legacy='@config_defrost.cycle_hours'),
+               Feld('automatisch', 'bool', True, 'Abtauen bei nachlassender Kühlleistung',
+                    hilfe='Neu: Der Pi-Ager misst bei jedem Kühlvorgang, wie schnell die Temperatur fällt (K/min), '
+                          'und vergleicht das mit den ersten Kühlvorgängen nach dem letzten Abtauen bei ähnlicher '
+                          'Außentemperatur. Fällt die Kühlleistung über mehrere Vorgänge um mehr als den '
+                          'eingestellten Anteil, wird abgetaut. Kühlvorgänge mit offener Tür, laufender Abluft '
+                          'oder Heizung zählen nicht mit.'),
+               Feld('leistungsabfall', 'int', 30, 'Abtauen ab Leistungsabfall', min=10, max=70, einheit='%',
+                    hilfe='Um so viel muss die Kühlleistung gegenüber dem sauberen Verdampfer gesunken sein.'),
+               Feld('mindestabstand', 'int', 4, 'Frühestens wieder nach', min=1, max=48, einheit='h', experte=True,
+                    hilfe='Schützt vor zu häufigem Abtauen, wenn sich die Kühlleistung aus anderen Gründen ändert.'),
+               Feld('temperatur', 'float', 4.0, 'Abtautemperatur über Soll', min=1, max=10, schritt=0.5, einheit='K',
+                    legacy='@config_defrost.temperature',
+                    hilfe='Die Heizung wärmt den Schrank bis Solltemperatur + diesen Wert.'),
+               Feld('halten', 'int', 15, 'Temperatur halten', min=0, max=60, einheit='min',
+                    hilfe='Neu: So lange wird die Abtautemperatur gehalten, damit das Eis wirklich schmilzt. 0 = wie '
+                          'im Original sofort beenden, sobald die Abtautemperatur erreicht ist (taut bei dickem Eis '
+                          'oft nicht vollständig ab).'),
+               Feld('grenze', 'float', 8.0, 'Nur bei Solltemperatur unter', min=0, max=30, schritt=0.5, einheit='°C',
+                    legacy='@config_defrost.temp_limit',
+                    hilfe='Darüber vereist der Verdampfer kaum, es wird nicht abgetaut.'),
+               Feld('umluft', 'bool', True, 'Umluft beim Abtauen', legacy='@config_defrost.circulate_air'),
+               Feld('hoechstdauer', 'int', 90, 'Höchstdauer', min=10, max=240, einheit='min', experte=True,
+                    hilfe='Sicherheitsgrenze: Danach endet das Abtauen in jedem Fall.'),
+               Feld('abtropfen', 'int', 3, 'Abtropfzeit', min=0, max=30, einheit='min', experte=True,
+                    hilfe='Nach dem Abtauen bleibt der Kompressor so lange aus, damit das Schmelzwasser abläuft und '
+                          'nicht sofort wieder anfriert.'),
            )),
     Gruppe('grenzen', 'Grenzwerte und Überwachung',
            'Meldungen bei Grenzwertverletzungen und Geräteausfällen.',
@@ -204,6 +263,15 @@ GRUPPEN = (
                     legacy='internal_temperature_low_limit', hilfe='Darunter wird eine Meldung verschickt.'),
                Feld('temp_max', 'float', 25.0, 'Obere Temperaturgrenze', min=0, max=50, schritt=0.5, einheit='°C',
                     legacy='internal_temperature_high_limit', hilfe='Darüber wird eine Meldung verschickt.'),
+               Feld('grenzen_hysterese', 'float', 3.0, 'Hysterese Grenzwertmeldung', min=0.5, max=10, schritt=0.5,
+                    einheit='K', legacy='internal_temperature_hysteresis', experte=True,
+                    hilfe='Die Meldung gilt erst als behoben, wenn die Temperatur um diesen Wert zurückgekehrt ist.'),
+               Feld('tabelle_abweichung_t', 'float', 10.0, 'Reifetabelle: zulässige Abweichung Temperatur',
+                    min=0.5, max=30, schritt=0.5, einheit='K', legacy='failure_temperature_delta', experte=True,
+                    hilfe='Weicht die gemessene Temperatur weiter vom Sollwert des laufenden Schritts ab, gibt es '
+                          'eine Meldung.'),
+               Feld('tabelle_abweichung_rh', 'float', 4.0, 'Reifetabelle: zulässige Abweichung Feuchte',
+                    min=1, max=50, schritt=1, einheit='%', legacy='failure_humidity_delta', experte=True),
                Feld('befeuchter_ueberwachung', 'bool', False, 'Befeuchter überwachen',
                     legacy='check_monitoring_humidifier',
                     hilfe='Meldet, wenn die Feuchte trotz laufendem Befeuchter zu lange zu niedrig bleibt '
@@ -225,10 +293,23 @@ GRUPPEN = (
                     hilfe='Bauart des Klimasensors im Schrank. I²C-Sensoren (SHT, AHT) sind am genauesten.'),
                Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
                     hilfe='Zweiter Sensor außerhalb des Schranks (anderer I²C-Adresse als der innere).'),
+               Feld('feuchte_versatz_innen', 'float', 0.0, 'Feuchtekorrektur innen', min=-20, max=20, schritt=0.1,
+                    einheit='%', legacy='@humidity_offset.innen',
+                    hilfe='Wird zur gemessenen Feuchte addiert (Abgleich, z. B. mit Salztest 75 %).'),
+               Feld('feuchte_versatz_aussen', 'float', 0.0, 'Feuchtekorrektur außen', min=-20, max=20, schritt=0.1,
+                    einheit='%', legacy='@humidity_offset.aussen', experte=True),
+               Feld('mittelung', 'int', 40, 'Mittelwert über', min=1, max=200, einheit='Messungen',
+                    legacy='temp_avg_maxlen', experte=True,
+                    hilfe='Gleitender Mittelwert für Grenzwertmeldungen und die Abweichung von der Reifetabelle '
+                          '(wie im Original). Die Regelung selbst arbeitet mit dem aktuellen Messwert.'),
            )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',
            (
+               Feld('oeffentlich_lesen', 'bool', True, 'Übersicht ohne Anmeldung',
+                    hilfe='Übersicht, Handyseite und Diagramme sind ohne Passwort lesbar (nur anzeigen). Alles, '
+                          'was etwas verändert, verlangt immer die Anmeldung. Ist der Pi-Ager aus dem Internet '
+                          'erreichbar, besser ausschalten.'),
                Feld('sprache', 'choice', 'de', 'Sprache', auswahl=(('de', 'Deutsch'), ('en', 'English'))),
                Feld('messintervall', 'int', 5, 'Regelzyklus', min=2, max=30, einheit='s', experte=True,
                     hilfe='Abstand zwischen zwei Messungen und Regelentscheidungen.'),

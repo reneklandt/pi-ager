@@ -1,0 +1,48 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block inhalt %}
+<div class="raster">
+  <div class="karte">
+    <h2>Einstellungen sichern</h2>
+    <p>Alle Einstellungen und Reifetabellen als ZIP – nach einem Update oder auf einem neuen Pi wieder einspielen.</p>
+    {{ hilfe('Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält kein Passwort.') }}
+    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('export') }}">Herunterladen</a></div>
+    <form method="post" action="{{ url_for('import_') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Aktuelle Einstellungen durch das Archiv ersetzen?">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="file" name="datei" accept=".zip" required><button>Einspielen</button>
+    </form>
+  </div>
+  <div class="karte">
+    <h2>Maximale Feuchte messen</h2>
+    <p>Status: <b>{{ 'läuft seit %s min'|format(zustand.kalibrierung.seit_min) if zustand.kalibrierung and zustand.kalibrierung.aktiv else 'bereit' }}</b></p>
+    {% if zustand.kalibrierung and zustand.kalibrierung.ergebnis %}<p class="leise">Letztes Ergebnis: {{ zustand.kalibrierung.ergebnis.status }}{% if zustand.kalibrierung.ergebnis.neu %}, {{ zustand.kalibrierung.ergebnis.feuchte }} % bei {{ zustand.kalibrierung.ergebnis.temperatur }} °C → übernommen {{ zustand.kalibrierung.ergebnis.neu }} %{% endif %}</p>{% endif %}
+    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen; Entfeuchtung ist währenddessen aus.') }}
+    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt">Messung starten</button><button data-aktion="kalibrierung_abbruch">Abbrechen</button></div>
+  </div>
+  <div class="karte">
+    <h2>Relaistest</h2>
+    <p class="leise">Nur bei gestoppter Regelung. Schaltet ein Relais für 10 Sekunden ein.</p>
+    <div class="chips">{% for g, text in GERAETE %}<button class="klein" data-aktion="relaistest" data-werte='{"geraet": "{{ g }}", "sekunden": 10}'>{{ text }}</button>{% endfor %}</div>
+  </div>
+  <div class="karte">
+    <h2>Betriebsstunden</h2>
+    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td>{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td></tr>{% endfor %}
+      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td></tr></table>
+  </div>
+  <div class="karte">
+    <h2>Gelerntes zurücksetzen</h2>
+    {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
+    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
+  </div>
+  <div class="karte">
+    <h2>Passwort ändern</h2>
+    <form method="post" action="{{ url_for('passwort') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p><input type="password" name="alt" placeholder="bisheriges Passwort" autocomplete="current-password" class="breit100"></p>
+      <p><input type="password" name="neu" placeholder="neues Passwort (mind. 8 Zeichen)" autocomplete="new-password" class="breit100"></p>
+      <p><input type="password" name="neu2" placeholder="wiederholen" autocomplete="new-password" class="breit100"></p>
+      <button>Ändern</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

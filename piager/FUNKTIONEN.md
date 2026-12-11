@@ -1,0 +1,62 @@
+# Funktionsabgleich Original (Pi-Ager 4.1.3) → Neufassung
+
+Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu. Die Spalte „Quelle“ nennt den
+Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
+Datenbank.
+
+Stand: Etappe 2 (Regeldienst). ✔ = umgesetzt, ◐ = Grundlage da, Oberfläche folgt (Etappe 3), ○ = folgt (Etappe 4).
+
+## Regelung
+
+| Funktion im Original | Quelle | Neufassung | Stand |
+|---|---|---|---|
+| Betriebsarten 0–4 (Kühlen … Automatik mit Be- und Entfeuchten) | `modus` | `betrieb.modus`, unverändert | ✔ |
+| Kühl-/Heizhysterese, Kompressorpause | `cooling_hysteresis`, `heating_hysteresis`, `delay_cooler` | `temperatur.*`; neu: lernende Schaltpunkte, Hauptrichtung nach Außentemperatur, Mindestlaufzeit, Wechselsperre | ✔ |
+| Versatz Kühlen/Heizen je Solltemperatur (Kennlinie, linear) | `temperature_control_params` | `temperatur.kennlinie`, verschiebt wie im Original beide Schaltpunkte | ✔ |
+| Befeuchter: Hysterese, Versatz, Sperre nach Kühlen je Solltemperatur | `humidifier_hysteresis`, `humidifier_params` | `feuchte.hysterese_befeuchten`, `feuchte.kennlinie_befeuchter` | ✔ |
+| Entfeuchtung: Hysterese, Versatz, Sperre je Solltemperatur | `dehumidifier_hysteresis`, `dehumidifier_params` | `feuchte.hysterese_entfeuchten`, `feuchte.kennlinie_entfeuchter`; neu: Totzone zum Befeuchter | ✔ |
+| Entfeuchten mit Abluft / Abluft+Entfeuchter / Entfeuchter, Nachlauf | `dehumidifier_modus`, `dehumidifier_turn_off_delay` | `feuchte.entfeuchten_mit`, neu zusätzlich „nichts davon vorhanden“ | ✔ |
+| Taupunktprüfung (Abluft aus bei feuchterer Außenluft, Hysterese) | `dewpoint_check`, `humidity_check_hysteresis` | `feuchte.abs_feuchte_pruefen`, `feuchte.abs_feuchte_hysterese` | ✔ |
+| Maximal erreichbare Feuchte (Sättigung) | `saturation_point` | `feuchte.saettigung`, neu: automatische Messung | ✔ |
+| Umluft/Abluft nach Zeit, Umluft läuft mit Kühlen/Heizen/Befeuchten | `circulation_air_*`, `exhaust_air_*` | `luft.*` (Minuten statt Sekunden) | ✔ |
+| Umluft während UV | `uv_check` | `luft.uv_umluft` | ✔ |
+| Licht und UV nach Zyklus oder Uhrzeit | `light_*`, `uv_*` | `licht.*` | ✔ |
+| Licht per Hand (10 min) | `status_light_manual` | Befehl `licht`/`uv` mit Minuten | ✔ |
+| Schalter an GPIO 22 steuert UV aus / Licht an | `switch_control_uv_light`, `switch_control_light` | `licht.schalter_uv`, `licht.schalter_licht`; neu: „Tür offen“ sperrt Lernen und Abtauerkennung | ✔ |
+| Abtauen nach Zeit: Heizung an, Kompressor aus, bis Soll + x, nur unter Grenze, Umluft wählbar | `config_defrost` | `abtauen.zyklus*`, `temperatur`, `grenze`, `umluft`. Neu: Abtauen bei nachlassender Kühlleistung oder Dauerlauf, Temperatur halten, Abtropfzeit, Höchstdauer | ✔ |
+| Reifetabellen mit Start ab Schritt/Stunde, Fortschritt übersteht Neustart | `agingtable_*` | Dateien in `/etc/pi-ager/reifetabellen/`, Fortschritt in `/var/lib/pi-ager` | ✔ (Editor ◐) |
+| Meldung bei Abweichung von der Reifetabelle | `failure_temperature_delta`, `failure_humidity_delta` | `grenzen.tabelle_abweichung_*` | ✔ |
+| Grenzwerte innen mit Hysterese, gleitender Mittelwert | `internal_temperature_*`, `temp_avg_maxlen` | `grenzen.*`, `sensoren.mittelung` | ✔ |
+| Befeuchterüberwachung | `*_monitoring_humidifier` | `grenzen.befeuchter_*` | ✔ |
+| USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow` | Meldungen, `grenzen.akku_abschalten` | ✔ |
+| Sensoren: DHT11/22, SHT75, SHT85, SHT3x(-mod), AHT1x(-mod), AHT2x, AHT30, SHT4x A/B/C, MiThermometer | `sensortype`, `secondsensortype` | `sensoren.innen/aussen` | ✔ (MiThermometer-BLE-Empfang ○) |
+| Feuchtekorrektur je Sensor | `humidity_offset` | `sensoren.feuchte_versatz_innen/aussen` | ✔ |
+| Betriebsstundenzähler UV und Pi-Ager | `time_meter` | `/var/lib/pi-ager/betriebsstunden.json`, neu für alle Relais | ✔ |
+| Messwertverlauf | `all_sensors` | `/var/lib/pi-ager/verlauf.sqlite3` | ✔ (Diagramme ◐) |
+| Relais-/Summer-Test | Admin-Seite | Befehl `relaistest`, Summer quittieren | ✔ |
+
+## Zubehör und System
+
+| Funktion im Original | Neufassung | Stand |
+|---|---|---|
+| Waagen (HX711, Kalibrierung, Tara, Assistent) | Etappe 4 | ○ |
+| Fleischfühler (MCP3204, 19 Fühlertypen) | Etappe 4 | ○ |
+| Kompressor-Stromüberwachung (LEM-Stromsensor an Fühler 4) | Etappe 4, liefert dann zusätzlich ein Signal für die Abtauerkennung | ○ |
+| Nextion-Display und Firmware-Upload | Etappe 4 | ○ |
+| Messenger: E-Mail, Pushover, Telegram, Alarmmuster am Summer; Ereignisse und Ausnahmen einzeln schaltbar | Etappe 4. Bis dahin stehen Meldungen in der Oberfläche, der Summer läuft bei Alarmen | ○ |
+| MQTT | Etappe 4 | ○ |
+| NFS-Sicherung | Etappe 4. Für Einstellungen reicht die Sicherung von `/etc/pi-ager` | ○ |
+| Webcam | Etappe 3/4 | ○ |
+| Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Netzwerk), Changelog | Etappe 3 | ◐ |
+| phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
+| Sprachen | Deutsch jetzt, Englisch folgt | ◐ |
+| Debug: Messintervall, Reifetabellenstunde in Sekunden | `PIAGER_TEMPO` (Zeitraffer) und Simulation | ✔ |
+
+## Bewusste Abweichungen
+
+- Die Kennlinien-Versätze stehen in der Neufassung standardmäßig auf 0, weil das Lernen den Nachlauf ausgleicht.
+  Übernommene Werte bleiben unverändert.
+- Außerhalb der Stützpunkte gilt der Randwert. Das Original rechnet die Gerade weiter und kam bei 0 °C Soll auf über
+  10 % Befeuchterversatz.
+- Abtauen endet im Original sofort bei Soll + x. Im Schrankmodell bleibt dabei ein großer Teil des Eises am Verdampfer.
+  Neu wird die Abtautemperatur gehalten, Standard 15 min. Mit `halten = 0` verhält es sich wie im Original.

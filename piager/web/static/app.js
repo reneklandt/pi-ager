@@ -1,0 +1,52 @@
+// Gemeinsame Funktionen: Befehle senden, Rückfragen, Kennlinien-Zeilen, Experten-Umschalter
+'use strict';
+const CSRF = document.querySelector('meta[name=csrf]').content;
+
+async function sende(url, werte) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': CSRF},
+                             body: JSON.stringify(werte || {})});
+  if (r.status === 401) { location.href = '/anmelden?weiter=' + encodeURIComponent(location.pathname); return null; }
+  return r.json().catch(() => ({ok: r.ok}));
+}
+
+function meldung(text, fehler) {
+  const d = document.createElement('div');
+  d.className = 'hinweis' + (fehler ? ' fehler' : '');
+  d.textContent = text;
+  document.querySelector('main').prepend(d);
+  setTimeout(() => d.remove(), 4000);
+}
+
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-aktion]');
+  if (!b) return;
+  if (b.dataset.bestaetigen && !confirm(b.dataset.bestaetigen)) return;
+  b.disabled = true;
+  const r = await sende('/aktion/' + b.dataset.aktion, b.dataset.werte ? JSON.parse(b.dataset.werte) : {});
+  b.disabled = false;
+  if (r) meldung(r.ok ? 'Befehl gesendet: ' + b.textContent.trim() : 'Fehler', !r.ok);
+});
+
+document.addEventListener('submit', ev => {
+  const f = ev.target;
+  if (f.dataset.bestaetigen && !confirm(f.dataset.bestaetigen)) ev.preventDefault();
+});
+
+// Kennlinien: Stützpunkte ein-/ausblenden
+document.querySelectorAll('table.kennlinie').forEach(t => {
+  const knopf = t.nextElementSibling;
+  knopf.addEventListener('click', () => {
+    const leer = t.querySelector('tr.leer[hidden]');
+    if (leer) { leer.hidden = false; leer.classList.remove('leer'); }
+  });
+  t.addEventListener('click', ev => {
+    if (!ev.target.classList.contains('zeile-weg')) return;
+    const tr = ev.target.closest('tr');
+    tr.querySelectorAll('input').forEach(i => i.value = '');
+    tr.hidden = true; tr.classList.add('leer');
+  });
+});
+
+// Experten-Ansicht merken
+const ex = document.getElementById('experte-umschalten');
+if (ex) ex.addEventListener('click', () => { document.cookie = 'experte=' + ex.dataset.alle + '; path=/; max-age=31536000; SameSite=Lax'; });

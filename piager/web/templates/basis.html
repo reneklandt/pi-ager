@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>{% block titel %}Pi-Ager{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
+<link rel="icon" href="data:,">
+</head>
+<body class="{% block koerper %}{% endblock %}">
+{% block kopf %}
+<header class="kopf"><div class="kopf-innen">
+  <a class="marke" href="{{ url_for('uebersicht') }}">Pi-Ager <span>Reifeschrank</span></a>
+  <nav class="reiter">
+    {% for name, text in SEITEN %}
+    <a href="{{ url_for(name) if name != 'einstellungen' else url_for('einstellungen_start') }}"
+       class="{{ 'aktiv' if seite == name }}">{{ text }}</a>
+    {% endfor %}
+    <a href="{{ url_for('handy') }}">Handy</a>
+  </nav>
+  <div class="kopf-rechts">
+    {% if angemeldet %}
+    <form method="post" action="{{ url_for('abmelden') }}"><button class="klein">Abmelden</button></form>
+    {% else %}
+    <a class="knopf klein" href="{{ url_for('anmelden', weiter=request.path) }}">Anmelden</a>
+    {% endif %}
+  </div>
+</div></header>
+{% endblock %}
+<main>
+{% with nachrichten = get_flashed_messages(with_categories=true) %}
+  {% for art, text in nachrichten %}<div class="hinweis {{ 'fehler' if art == 'fehler' }}">{{ text }}</div>{% endfor %}
+{% endwith %}
+{% block inhalt %}{% endblock %}
+</main>
+{% block unten %}{% endblock %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block skript %}{% endblock %}
+</body>
+</html>
