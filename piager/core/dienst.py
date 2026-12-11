@@ -66,6 +66,12 @@ class Dienst:
         self.schalter_zu = None
         self.kalib = kalibrierung.Kalibrierung()
         self.verlauf = verlauf.Verlauf()
+        if self.sim and not self.hw.manuell:
+            # Emulator im Zeitraffer: die Modellzeit laeuft der Uhr voraus. Nach einem Neustart dort weitermachen,
+            # sonst landen neue Messwerte zwischen den alten.
+            letzte = self.verlauf.letzte_zeit()
+            if letzte and letzte > self.hw.jetzt():
+                self.hw.zeit_setzen(letzte + 60)
         betrieb = _json_laden(self.p_betrieb, {'laeuft': False})
         self.laeuft = bool(betrieb.get('laeuft'))
         self.start = self.uhr()

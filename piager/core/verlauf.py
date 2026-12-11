@@ -63,6 +63,11 @@ class Verlauf:
             aus.insert(0, [int(von), vorher[1]])
         return aus
 
+    def letzte_zeit(self):
+        with self._db() as db:
+            z = db.execute('SELECT max(zeit) FROM messwerte').fetchone()[0]
+        return z
+
     def aufraeumen(self, aelter_als):
         with self._db() as db:
             db.execute('DELETE FROM messwerte WHERE zeit < ?', (int(aelter_als),))

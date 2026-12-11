@@ -82,6 +82,12 @@ class SimHardware:
         with self._lock:
             return self._sim_zeit
 
+    def zeit_setzen(self, zeit):
+        """Modellzeit vorstellen (Emulator-Neustart): ohne das Schrankmodell durchzurechnen"""
+        with self._lock:
+            self._sim_zeit = float(zeit)
+            self._echt = time.monotonic()
+
     def fortschreiben(self):
         if self.manuell:
             return
