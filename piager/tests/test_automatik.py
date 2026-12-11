@@ -114,6 +114,32 @@ class AbluftZeitTest(unittest.TestCase):
         self.assertEqual(e['feuchte']['auf_solltemperatur'], 'aus')
 
 
+class FeuchteLernenTest(unittest.TestCase):
+    def test_keine_rueckkopplung_und_stufen(self):
+        """Lernziel haengt nicht vom eigenen Gelernten ab; Werte je Stufe der Solltemperatur"""
+        from piager.control.feuchte import FeuchteRegler
+        from piager.settings.schema import standardwerte
+        p = dict(standardwerte()['feuchte'], versatz_befeuchten=0.0, versatz_entfeuchten=0.0)
+        f = FeuchteRegler()
+        jetzt = 0.0
+        # Befeuchter laeuft, schaltet bei bef_aus ab, Spitze genau am Ziel (soll + h/2 = 81,5): nichts zu lernen
+        for rh in [78, 79, 80, 81.0, 81.5, 81.5, 81.0, 80.5]:
+            jetzt += 60
+            f.schritt(jetzt, rh, 12.0, 80, p, 4, False, soll_t=12.0)
+        jetzt += 31 * 60
+        f.schritt(jetzt, 80.5, 12.0, 80, p, 4, False, soll_t=12.0)
+        self.assertLessEqual(abs(f.gelernt.get('bef_aus@10', 0.0)), 0.3, f.gelernt)
+        self.assertNotIn('bef_aus', f.gelernt)
+
+    def test_temperaturabfall_ist_kein_nachlauf(self):
+        from piager.control.feuchte import _auf_temperatur
+        # gleiche Wassermenge: kuehlt der Schrank von 16,5 auf 15 °C ab, steigt die relative Feuchte um mehrere
+        # Prozent - auf die Abschalttemperatur umgerechnet bleibt sie gleich
+        rh_kalt = _auf_temperatur(16.5, 85.0, 15.0)
+        self.assertGreater(rh_kalt, 92)
+        self.assertAlmostEqual(_auf_temperatur(15.0, rh_kalt, 16.5), 85.0, places=6)
+
+
 class FeuchteBaenderTest(unittest.TestCase):
     def test_nie_ueberlappend(self):
         for soll in (70, 80, 85, 90):

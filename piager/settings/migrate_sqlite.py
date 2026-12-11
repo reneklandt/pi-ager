@@ -59,6 +59,7 @@ def einstellungen_aus(db):
                        'aussen': ALT_NUMMERN.get(z('secondsensortype', 0), 'aus')}
     sensortypen = {'innen': z('sensortype', 5), 'aussen': z('secondsensortype', 0)}
     _tabellen_uebernehmen(db, neu, sensortypen, meldungen)
+    _benachrichtigung_uebernehmen(db, neu, meldungen)
     return neu, meldungen
 
 
@@ -121,6 +122,71 @@ def _tabellen_uebernehmen(db, neu, sensortypen, meldungen):
             if spalte and off[0].get(spalte) is not None:
                 neu.setdefault('sensoren', {})[f'feuchte_versatz_{wo}'] = float(off[0][spalte])
     meldungen.append('Kennlinien, Abtauen und Feuchtekorrektur aus den Tabellen des Originals übernommen')
+
+
+# Original-Ereignis bzw. -Exception -> Ereignis der Neufassung
+EREIGNIS_ALT = {'Pi-Ager_started': 'start', 'Pi-Ager_offline': 'ende', 'Int_Temp_Low_Limit': 'temp_min',
+                'Int_Temp_High_Limit': 'temp_max', 'ups_bat_low': 'akku', 'ups_bat_ok': 'akku',
+                'powerfail': 'netz', 'powergood': 'netz', 'switch_on': 'schalter', 'switch_off': 'schalter',
+                'Mi_Sensor_failed': 'sensor_aussen', 'Mi_Sensor_ok': 'sensor_aussen', 'Defrost_started': 'abtauen',
+                'Defrost_stopped': 'abtauen', 'humidifier_failure': 'befeuchter',
+                'unknown': 'fehler', 'OperationalError': 'speicher', 'OSError': 'speicher',
+                'FileNotFoundError': 'speicher', 'cx_measurement_error': 'sensor',
+                'cx_i2c_sht_temperature_crc_error': 'sensor', 'cx_i2c_sht_humidity_crc_error': 'sensor',
+                'cx_i2c_bus_error': 'sensor', 'cx_sensor_not_defined': 'sensor', 'cx_i2c_aht_crc_error': 'sensor'}
+SCHLUESSEL_DATEI = '/home/pi/system_key.bin'      # Original: Fernet-Schluessel fuer das Mailpasswort
+
+
+def _entschluesseln(geheim, meldungen):
+    try:
+        from cryptography.fernet import Fernet
+        with open(SCHLUESSEL_DATEI, 'rb') as f:
+            schluessel = f.read().strip()
+        return Fernet(schluessel).decrypt(geheim.encode()).decode()
+    except Exception:          # Bibliothek, Datei oder Schluessel fehlen
+        meldungen.append('E-Mail-Passwort ließ sich nicht übernehmen (verschlüsselt im Original). Bitte unter '
+                         'Einstellungen → Benachrichtigungen neu eingeben.')
+        return ''
+
+
+def _benachrichtigung_uebernehmen(db, neu, meldungen):
+    """config_messenger_event/-exception, Mailserver, Empfaenger, Telegram, Pushover"""
+    from ..core.benachrichtigung import standard_ereignisse
+    b = {}
+    ereignisse = standard_ereignisse()
+    genutzt = False
+    for tabelle, spalte in (('config_messenger_event', 'event'), ('config_messenger_exception', 'exception')):
+        for z in _zeilen(db, tabelle):
+            art = EREIGNIS_ALT.get(z.get(spalte))
+            if not art or not z.get('active'):
+                continue
+            for alt, k in (('e-mail', 'email'), ('pushover', 'pushover'), ('telegram', 'telegram')):
+                if z.get(alt) == 1:
+                    ereignisse[art][k] = genutzt = True
+            alarm = (z.get('alarm') or '').strip()
+            if alarm in ('short', 'long') and ereignisse[art]['summer'] != 'dauernd':
+                ereignisse[art]['summer'] = {'short': 'kurz', 'long': 'lang'}[alarm]
+    b['ereignisse'] = ereignisse
+    srv = _zeilen(db, 'config_email_server')
+    if srv and srv[0].get('server'):
+        s = srv[0]
+        b.update(email_server=str(s['server']), email_port=int(s.get('port') or 587),
+                 email_benutzer=str(s.get('user') or ''))
+        if s.get('password'):
+            b['email_passwort'] = _entschluesseln(str(s['password']), meldungen)
+    empf = [str(z['to_mail']) for z in _zeilen(db, 'config_email_recipient') if z.get('to_mail') and z.get('active')]
+    if empf:
+        b['email_empfaenger'] = ', '.join(empf)
+    tg = [z for z in _zeilen(db, 'config_telegram') if z.get('bot_token')]
+    if tg:
+        b.update(telegram_token=str(tg[0]['bot_token']), telegram_chat=str(tg[0].get('bot_chatID') or ''))
+    po = [z for z in _zeilen(db, 'config_pushover') if z.get('user_key')]
+    if po:
+        b.update(pushover_benutzer=str(po[0]['user_key']), pushover_token=str(po[0].get('api_token') or ''))
+    neu['benachrichtigung'] = b
+    if genutzt or srv or tg or po:
+        meldungen.append('Benachrichtigungen (E-Mail/Pushover/Telegram) aus dem Original übernommen. Bitte unter '
+                         'Einstellungen → Benachrichtigungen je Kanal eine Testnachricht senden.')
 
 
 def reifetabellen_aus(db):

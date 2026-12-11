@@ -22,6 +22,7 @@ ABLUFT_STOSS_ZYKLUS = 300   # s
 ABLUFT_STOSS_EIN = 60       # s
 WECHSELSPERRE = 600          # s zwischen Entfeuchten und Befeuchten (innerhalb der Baender)
 LERN_SCHRITT = 0.5
+LERN_GRENZE = 0.8          # x Hysterese Befeuchten (groesser: weniger Wechsel, aber im Mittel trockener)
 
 
 def abs_feuchte(t, rh):
@@ -64,13 +65,24 @@ def schwellen(soll, h, d, saettigung, modus, lern_aus=0.0, lern_ent_aus=0.0, ver
     return {'bef_ein': r(bef_ein), 'bef_aus': r(bef_aus), 'ent_ein': r(ent_ein), 'ent_aus': r(ent_aus)}
 
 
+def stufe_von(soll_t):
+    return 'x' if soll_t is None else int(round(soll_t / 5.0) * 5)
+
+
+def _auf_temperatur(t, rh, t_bezug):
+    """relative Feuchte, die bei t_bezug herrschen wuerde (gleiche Wassermenge)"""
+    if t is None or t_bezug is None or rh is None:
+        return rh
+    return min(100.0, 100.0 * abs_feuchte(t, rh) / abs_feuchte(t_bezug, 100.0))
+
+
 @dataclass
 class FeuchteRegler:
     befeuchten: bool = False
     entfeuchten: bool = False          # Anforderung Entfeuchtung (Abluft und/oder Entfeuchter)
     abluft: bool = False
     entfeuchter: bool = False
-    gelernt: dict = field(default_factory=dict)        # {'bef_aus': x}
+    gelernt: dict = field(default_factory=dict)        # {'bef_aus@10': x, 'ent_aus@10': y} je Stufe der Solltemperatur
     _kompressor_aus: float = -1e9
     _bef_aus_zeit: float = -1e9
     _nur_kompressor: float = -1e9
@@ -109,10 +121,17 @@ class FeuchteRegler:
         if kompressor:
             self._kompressor_aus = jetzt
             self._nur_kompressor = jetzt
-        s = schwellen(soll, p['hysterese_befeuchten'], p['hysterese_entfeuchten'], p['saettigung'], modus,
-                      self.gelernt.get('bef_aus', 0.0) if p['lernen'] else 0.0,
-                      self.gelernt.get('ent_aus', 0.0) if p['lernen'] else 0.0,
-                      p.get('versatz_befeuchten', 0.0), p.get('versatz_entfeuchten', 0.0))
+        # Gelerntes je Stufe der Solltemperatur (5 °C): der Nachlauf eines Ultraschallbefeuchters wirkt bei 3 °C
+        # viel staerker auf die relative Feuchte als bei 18 °C, und Reifetabellen wechseln die Temperatur
+        stufe = stufe_von(soll_t)
+        k_bef, k_ent = f'bef_aus@{stufe}', f'ent_aus@{stufe}'
+        for alt in ('bef_aus', 'ent_aus'):
+            self.gelernt.pop(alt, None)    # frueherer Einzelwert: durch die alte Rueckkopplung evtl. verfaelscht
+        args = (soll, p['hysterese_befeuchten'], p['hysterese_entfeuchten'], p['saettigung'], modus)
+        versatz = (p.get('versatz_befeuchten', 0.0), p.get('versatz_entfeuchten', 0.0))
+        s = schwellen(*args, self.gelernt.get(k_bef, 0.0) if p['lernen'] else 0.0,
+                      self.gelernt.get(k_ent, 0.0) if p['lernen'] else 0.0, *versatz)
+        s0 = schwellen(*args, 0.0, 0.0, *versatz)          # ohne Gelerntes: Bezug fuer die Lernziele
         weit = max(MIN_BAND, p['hysterese_befeuchten'])     # ausserhalb davon gilt keine Wechselsperre
 
         if kalibrierung:
@@ -154,38 +173,43 @@ class FeuchteRegler:
             if self.befeuchten and not bef:
                 ziel = min(soll + p['hysterese_befeuchten'] / 2.0, p['saettigung'] - 1.0)
                 if modus == 4:
-                    ziel = min(ziel, s['ent_ein'] - MIN_BAND)
-                self._beob = {'ziel': ziel, 'spitze': rh, 'start': jetzt}
+                    # Bezug ist das Entfeuchtungsband OHNE Gelerntes: frueher war es das aktuelle, das selbst vom
+                    # gelernten Befeuchter-Aus abhaengt - jede Anpassung senkte dann das eigene Ziel (Rueckkopplung
+                    # bis an den Anschlag, im Winter zu trocken)
+                    ziel = min(ziel, s0['ent_ein'] - 0.5)
+                self._beob = {'ziel': ziel, 'spitze': rh, 'start': jetzt, 't': t, 'k': k_bef}
             if self._beob:
                 b = self._beob
-                b['spitze'] = max(b['spitze'], rh)
-                if rh < b['spitze'] - 0.5 or jetzt - b['start'] > 1800 or bef:
-                    self._fehler.append(b['spitze'] - b['ziel'])
+                # auf die Temperatur beim Abschalten umrechnen: kuehlt der Schrank danach von selbst ab, steigt die
+                # relative Feuchte auch ohne Nachlauf des Befeuchters - das darf nicht als Nachlauf zaehlen
+                rh_k = _auf_temperatur(t, rh, b['t'])
+                b['spitze'] = max(b['spitze'], rh_k)
+                if rh_k < b['spitze'] - 0.5 or jetzt - b['start'] > 1800 or bef or kompressor:
+                    self._fehler.append((b['k'], b['spitze'] - b['ziel']))
                     self._beob = None
             if jetzt >= self._naechste_anpassung:
-                if self._fehler:
-                    mittel = sum(self._fehler) / len(self._fehler)
-                    alt = self.gelernt.get('bef_aus', 0.0)
-                    neu = alt + max(-LERN_SCHRITT, min(LERN_SCHRITT, 0.5 * mittel))
-                    self.gelernt['bef_aus'] = round(max(-0.8 * p['hysterese_befeuchten'], min(0.8 * p['hysterese_befeuchten'], neu)), 2)   # negativ = spaeter abschalten (Versatz zu gross)
-                    self._fehler = []
-                if self._fehler_ent:
-                    mittel = sum(self._fehler_ent) / len(self._fehler_ent)
-                    alt = self.gelernt.get('ent_aus', 0.0)
-                    neu = alt + max(-LERN_SCHRITT, min(LERN_SCHRITT, 0.5 * mittel))
-                    self.gelernt['ent_aus'] = round(max(0.0, min(0.8 * p['hysterese_entfeuchten'], neu)), 2)
-                    self._fehler_ent = []
+                grenze_b, grenze_e = LERN_GRENZE * p['hysterese_befeuchten'], 0.8 * p['hysterese_entfeuchten']
+                for liste, unten, oben in ((self._fehler, -grenze_b, grenze_b), (self._fehler_ent, 0.0, grenze_e)):
+                    je = {}
+                    for k, f in liste:
+                        je.setdefault(k, []).append(f)
+                    for k, fe in je.items():
+                        mittel = sum(fe) / len(fe)
+                        neu = self.gelernt.get(k, 0.0) + max(-LERN_SCHRITT, min(LERN_SCHRITT, 0.5 * mittel))
+                        self.gelernt[k] = round(max(unten, min(oben, neu)), 2)   # Befeuchter negativ = spaeter aus
+                    liste.clear()
                 self._naechste_anpassung = jetzt + lern_intervall * 60
 
             if self.entfeuchten and not ent:
                 self._beob_ent = {'ziel': soll - p['hysterese_entfeuchten'] / 2.0 if modus != 4 else
-                                  max(soll - p['hysterese_entfeuchten'] / 2.0, s['bef_ein'] + MIN_BAND),
-                                  'tief': rh, 'start': jetzt}
+                                  max(soll - p['hysterese_entfeuchten'] / 2.0, s0['bef_ein'] + MIN_BAND),
+                                  'tief': rh, 'start': jetzt, 't': t, 'k': k_ent}
             if self._beob_ent:
                 b = self._beob_ent
-                b['tief'] = min(b['tief'], rh)
-                if rh > b['tief'] + 0.5 or jetzt - b['start'] > 1800 or ent:
-                    self._fehler_ent.append(b['ziel'] - b['tief'])
+                rh_k = _auf_temperatur(t, rh, b['t'])
+                b['tief'] = min(b['tief'], rh_k)
+                if rh_k > b['tief'] + 0.5 or jetzt - b['start'] > 1800 or ent or bef:
+                    self._fehler_ent.append((b['k'], b['ziel'] - b['tief']))
                     self._beob_ent = None
 
         if self.befeuchten and not bef:

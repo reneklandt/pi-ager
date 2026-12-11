@@ -19,7 +19,7 @@ SCHEMA_VERSION = 1
 @dataclass(frozen=True)
 class Feld:
     name: str
-    typ: str                      # 'float' | 'int' | 'bool' | 'choice' | 'str' | 'time' | 'secret'
+    typ: str                      # 'float' | 'int' | 'bool' | 'choice' | 'str' | 'time' | 'secret' | 'ereignisse'
     default: Any
     label: str
     hilfe: str = ''
@@ -343,6 +343,41 @@ GRUPPEN = (
                     hilfe='Gleitender Mittelwert für Grenzwertmeldungen und die Abweichung von der Reifetabelle '
                           '(wie im Original). Die Regelung selbst arbeitet mit dem aktuellen Messwert.'),
            )),
+    Gruppe('benachrichtigung', 'Benachrichtigungen',
+           'Wie im Original: Bei jedem Ereignis lässt sich wählen, ob eine E-Mail, eine Pushover- oder eine '
+           'Telegram-Nachricht verschickt wird und ob der Summer ertönt. Zugangsdaten werden nur auf dem Pi '
+           'gespeichert. Nach dem Speichern lässt sich jeder Kanal mit einer Testnachricht prüfen.',
+           (
+               Feld('ereignisse', 'ereignisse', None, 'Ereignisse',
+                    hilfe='Je Ereignis die Kanäle ankreuzen. Summer „kurz“ und „lang“ spielen das Muster des Originals '
+                          '(3× 0,5 s bzw. 3× 3 s), „bis quittiert“ piept, bis die Meldung behoben oder auf der '
+                          'Übersicht quittiert ist. Ohne Häkchen erscheint die Meldung nur in der Oberfläche.'),
+               Feld('behoben_senden', 'bool', True, 'Auch melden, wenn behoben',
+                    hilfe='Wie im Original (z. B. powergood, ups_bat_ok, Mi_Sensor_ok): Ist ein Ereignis vorbei, '
+                          'kommt eine zweite Nachricht über dieselben Kanäle.'),
+               Feld('email_server', 'str', '', 'E-Mail: SMTP-Server',
+                    hilfe='z. B. smtp.gmail.com oder der Server des eigenen Mailanbieters.'),
+               Feld('email_port', 'int', 587, 'E-Mail: Port', min=1, max=65535,
+                    hilfe='Wie im Original: 587 = STARTTLS, 465 = SSL, andere Ports unverschlüsselt.'),
+               Feld('email_benutzer', 'str', '', 'E-Mail: Benutzername',
+                    hilfe='Anmeldename am SMTP-Server, meist die eigene E-Mail-Adresse. Leer = ohne Anmeldung.'),
+               Feld('email_passwort', 'secret', '', 'E-Mail: Passwort',
+                    hilfe='Wird nur auf dem Pi gespeichert und nie angezeigt. Leer lassen = unverändert. Bei Gmail '
+                          'und anderen Anbietern mit Zwei-Faktor-Anmeldung ein App-Passwort verwenden.'),
+               Feld('email_absender', 'str', '', 'E-Mail: Absender', experte=True,
+                    hilfe='Leer = Benutzername.'),
+               Feld('email_empfaenger', 'str', '', 'E-Mail: Empfänger',
+                    hilfe='Eine oder mehrere Adressen, durch Komma getrennt (Original: Empfängerliste).'),
+               Feld('pushover_benutzer', 'secret', '', 'Pushover: Benutzerschlüssel',
+                    hilfe='„Your User Key“ aus dem Pushover-Konto. Leer lassen = unverändert.'),
+               Feld('pushover_token', 'secret', '', 'Pushover: API-Token',
+                    hilfe='Token einer eigenen Pushover-Anwendung („Create an Application“). Leer lassen = unverändert.'),
+               Feld('telegram_token', 'secret', '', 'Telegram: Bot-Token',
+                    hilfe='Vom @BotFather beim Anlegen des Bots. Leer lassen = unverändert.'),
+               Feld('telegram_chat', 'str', '', 'Telegram: Chat-ID',
+                    hilfe='Eigene Chat-ID (z. B. über @userinfobot). Dem Bot vorher einmal schreiben, sonst darf er '
+                          'keine Nachrichten senden.'),
+           )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',
            (
@@ -370,8 +405,15 @@ def alle_felder():
             yield g, f
 
 
+def _standard(f):
+    if f.typ == 'ereignisse':
+        from ..core.benachrichtigung import standard_ereignisse
+        return standard_ereignisse()
+    return f.default
+
+
 def standardwerte():
-    return {g.name: {f.name: f.default for f in g.felder} for g in GRUPPEN}
+    return {g.name: {f.name: _standard(f) for f in g.felder} for g in GRUPPEN}
 
 
 def feld(gruppe, name):

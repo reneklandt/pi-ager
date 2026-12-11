@@ -38,6 +38,21 @@
         </tbody>
       </table>
       <button type="button" class="zeile-dazu klein">+ Stützpunkt</button>
+    {% elif f.typ == 'secret' %}
+      <input type="password" id="f-{{ f.name }}" name="{{ f.name }}" value="" autocomplete="new-password"
+             placeholder="{{ 'gespeichert – leer lassen = unverändert' if wert else 'nicht gesetzt' }}">
+      {% if wert %}<label class="leise klein"><input type="checkbox" name="{{ f.name }}__loeschen"> löschen</label>{% endif %}
+    {% elif f.typ == 'ereignisse' %}
+      <div class="tabelle-scroll"><table class="ereignisse">
+        <thead><tr><th>Ereignis</th><th><span class="lang">E-Mail</span><span class="kurz">Mail</span></th><th><span class="lang">Pushover</span><span class="kurz">Push</span></th><th><span class="lang">Telegram</span><span class="kurz">Tel.</span></th><th>Summer</th></tr></thead>
+        <tbody>
+        {% for art, name, orig in EREIGNISSE %}{% set z = (wert or {}).get(art, {}) %}
+          <tr><td>{{ name }}<span class="leise klein original"><br>Original: {{ orig }}</span></td>
+          {% for k in ('email', 'pushover', 'telegram') %}<td><input type="checkbox" name="{{ f.name }}__{{ art }}__{{ k }}" {{ 'checked' if z.get(k) }} aria-label="{{ name }}: {{ k }}"></td>{% endfor %}
+          <td><select name="{{ f.name }}__{{ art }}__summer" aria-label="{{ name }}: Summer">{% for w, t in SUMMER %}<option value="{{ w }}" {{ 'selected' if z.get('summer', '') == w }}>{{ t }}</option>{% endfor %}</select></td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
     {% else %}
       <input type="text" id="f-{{ f.name }}" name="{{ f.name }}" value="{{ wert }}">
     {% endif %}

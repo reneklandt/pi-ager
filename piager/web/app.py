@@ -25,7 +25,7 @@ from flask import (Flask, abort, flash, jsonify, redirect, render_template, requ
                    url_for)
 
 from . import auth
-from ..core import austausch, verlauf
+from ..core import austausch, benachrichtigung, verlauf
 from ..settings import schema, store
 
 GERAETE = (('kuehlen', 'Kühlung'), ('heizung', 'Heizung'), ('befeuchter', 'Befeuchter'),
@@ -35,7 +35,7 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'T�
              'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch',
              'abtauen': 'Abtauen', 'reifetabelle': 'Reifetabelle', 'reifetabelle_ende': 'Reifetabelle fertig',
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
-             'notbetrieb': 'Notbetrieb', 'speicher': 'Speicher'}
+             'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher'}
 SEITEN = (('uebersicht', 'Übersicht'), ('diagramme', 'Diagramme'), ('reifetabellen', 'Reifetabellen'),
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
 
@@ -100,6 +100,8 @@ def systeminfo():
 def erzeugen():
     app = Flask(__name__)
     app.secret_key = auth.schluessel()
+    # auch fuer importierte Makros (die den Template-Kontext nicht sehen)
+    app.jinja_env.globals.update(EREIGNISSE=benachrichtigung.EREIGNISSE, SUMMER=benachrichtigung.SUMMER)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
@@ -144,6 +146,10 @@ def erzeugen():
             session['csrf'] = secrets.token_hex(16)
         return {'angemeldet': angemeldet(), 'csrf': session['csrf'], 'SEITEN': SEITEN, 'GERAETE': GERAETE,
                 'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION}
+
+    @app.template_filter('zeit')
+    def zeit_filter(sekunden):
+        return time.strftime('%d.%m. %H:%M', time.localtime(sekunden))
 
     @app.after_request
     def sicherheit(antwort):
@@ -313,6 +319,17 @@ def erzeugen():
                             continue
                         zeilen.append(z)
                     eingabe[f.name] = zeilen
+                elif f.typ == 'secret':
+                    if request.form.get(f'{f.name}__loeschen'):
+                        eingabe[f.name] = ''
+                    elif request.form.get(f.name, '').strip():
+                        eingabe[f.name] = request.form[f.name].strip()
+                    # leer = gespeicherten Wert behalten (wird nie an den Browser geschickt)
+                elif f.typ == 'ereignisse':
+                    eingabe[f.name] = {art: {**{k: bool(request.form.get(f'{f.name}__{art}__{k}'))
+                                               for k in ('email', 'pushover', 'telegram')},
+                                            'summer': request.form.get(f'{f.name}__{art}__summer', '')}
+                                       for art, _, _ in benachrichtigung.EREIGNISSE}
                 elif f.name in request.form:
                     eingabe[f.name] = request.form[f.name]
             try:
@@ -323,10 +340,20 @@ def erzeugen():
                 fehler = {k.split('.', 1)[1]: v for k, v in e.felder.items()}
         werte = store.laden()[g.name]
         if eingabe:
-            werte = dict(werte, **eingabe)
+            werte = dict(werte, **{k: v for k, v in eingabe.items() if schema.feld(g.name, k).typ != 'secret'})
         alle = request.args.get('alle') == '1' or request.cookies.get('experte') == '1'
         return render_template('einstellungen.html', seite='einstellungen', g=g, werte=werte, fehler=fehler,
                                alle=alle, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen())
+
+    @app.route('/benachrichtigung/test/<kanal>', methods=['POST'])
+    @login_noetig
+    def benachrichtigung_test(kanal):
+        if kanal not in benachrichtigung.KANAELE:
+            abort(404)
+        fehler = benachrichtigung.test_senden(store.laden()['benachrichtigung'], kanal)
+        name = {'email': 'E-Mail', 'pushover': 'Pushover', 'telegram': 'Telegram'}[kanal]
+        flash(f'{name}: Testnachricht gesendet.' if fehler is None else f'{name}: nicht gesendet – {fehler}')
+        return redirect(url_for('einstellungen', gruppe='benachrichtigung'))
 
     # ------------------------------------------------------------ Reifetabellen
     @app.route('/reifetabellen')

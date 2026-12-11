@@ -122,6 +122,9 @@ def pruefe_wert(f, wert):
         if len(set(erste)) != len(erste):
             raise ValueError('Solltemperaturen doppelt')
         return zeilen
+    if f.typ == 'ereignisse':
+        from ..core.benachrichtigung import pruefen_ereignisse
+        return pruefen_ereignisse(wert if wert is not None else {})
     if f.typ in ('str', 'secret'):
         text = str(wert)
         if len(text) > 500:
@@ -155,7 +158,7 @@ def bereinigen(daten):
                 except ValueError as e:
                     fehler[f'{g.name}.{f.name}'] = str(e)
             else:
-                ziel[f.name] = f.default
+                ziel[f.name] = schema._standard(f)
         ergebnis[g.name] = ziel
     fehler.update(_zusatzpruefung(ergebnis))
     if fehler:
@@ -181,7 +184,7 @@ def laden():
             try:
                 pruefe_wert(f, roh.get(g.name, {}).get(f.name, f.default))
             except (ValueError, AttributeError):
-                roh.setdefault(g.name, {})[f.name] = f.default
+                roh.setdefault(g.name, {})[f.name] = schema._standard(f)
         return bereinigen(roh)
 
 

@@ -22,6 +22,7 @@ from . import austausch, hardware, kalibrierung, pfade, reifetabelle, sensoren, 
 from ..control import kennlinie
 from ..control.abtauen import Abtauen
 from ..control.feuchte import FeuchteRegler, abs_feuchte
+from . import benachrichtigung
 from ..control.temperatur import TemperaturRegler
 from ..settings import store
 
@@ -99,10 +100,12 @@ class Dienst:
         self.meldungen = []              # [{'zeit', 'art', 'text', 'aktiv'}]
         self._aktiv = {}                 # art -> seit
         self._summer_quittiert = set()
+        self.bote = benachrichtigung.Bote(uhr=self.uhr)
+        self.summer = benachrichtigung.Summer(self.hw)
         self.bef_seit = None
         self._entprell = {'akku_ok': 0, 'netz_ok': 0}   # Original: bat_low_count_max = 3
         self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
-        self.stunde = collections.deque()          # (zeit, t, rh) der letzten 60 min fuer den Stundenmittelwert
+        self.stunde = collections.deque()          # (zeit, t, rh, t_aussen, rh_aussen) der letzten 60 min
         self._kuehlen_seit = None
         self.kuehl_verlauf = collections.deque()  # (zeit, kuehlen) der letzten 6 h fuer den Notbetrieb
         self._sensor_weg_seit = None
@@ -130,11 +133,22 @@ class Dienst:
             self._aktiv[art] = jetzt
             self.meldungen.append({'zeit': jetzt, 'art': art, 'text': text, 'aktiv': True})
             log.warning('%s: %s', art, text)
+            self.benachrichtigen(art, text)
         elif not aktiv and art in self._aktiv:
             del self._aktiv[art]
             self.meldungen.append({'zeit': jetzt, 'art': art, 'text': 'behoben', 'aktiv': False})
             log.info('%s behoben', art)
+            self.benachrichtigen(art, '', behoben=True)
         self.meldungen = self.meldungen[-50:]
+
+    def benachrichtigen(self, art, text, behoben=False):
+        """E-Mail/Pushover/Telegram und Summermuster je Ereignis (Original: handle_event)"""
+        try:
+            muster = self.bote.melden(self.einst or store.laden(), art, text, behoben)
+            if muster in benachrichtigung.MUSTER:
+                self.summer.muster(muster)
+        except Exception:                  # Benachrichtigung darf die Regelung nie stoeren
+            log.exception('Benachrichtigung %s', art)
 
     def _einstellungen(self):
         st = store.stand()
@@ -195,7 +209,7 @@ class Dienst:
                 _json_speichern(self.p_stunden, self.stunden)
                 self.melden('wartung', False)
             elif n == 'summer_aus':
-                self.hw.summer(False)
+                self.summer.dauernd(False)
                 self._summer_quittiert = set(self._aktiv)
 
     # ------------------------------------------------------------ Zyklus
@@ -238,14 +252,17 @@ class Dienst:
                     f'Schranksensor liefert keine Werte ({self.innen.letzter_fehler})')
         self.melden('netz', not ein['netz_ok'], 'Netzausfall – Pi-Ager läuft auf USV')
         self.melden('akku', not ein['akku_ok'], 'USV-Akku leer')
+        self.melden('sensor_aussen', self.laeuft and self.aussen is not None and self.aussen.sensor is not None
+                    and ta is None, f'Außensensor liefert keine Werte ({self.aussen.letzter_fehler if self.aussen else ""})')
         li = e['licht']
         offen = not ein['schalter_zu']
         tuer_offen = ((li['schalter_uv'] == 1 and offen) or (li['schalter_uv'] == 2 and not offen)
                       or (li['schalter_licht'] == 1 and offen) or (li['schalter_licht'] == 2 and not offen))
         self.melden('tuer', tuer_offen and (li['schalter_uv'] or li['schalter_licht']), 'Tür offen')
         if self.schalter_zu is not None and ein['schalter_zu'] != self.schalter_zu:
-            self.meldungen.append({'zeit': jetzt, 'art': 'schalter', 'aktiv': False,      # Original: switch_on/off
-                                   'text': 'Schalter ein' if ein['schalter_zu'] else 'Schalter aus'})
+            text = 'Schalter ein' if ein['schalter_zu'] else 'Schalter aus'
+            self.meldungen.append({'zeit': jetzt, 'art': 'schalter', 'aktiv': False, 'text': text})  # switch_on/off
+            self.benachrichtigen('schalter', text)
         self.schalter_zu = ein['schalter_zu']
 
         # Mittelwerte (Original temp_avg) fuer Grenzwerte und Reifetabellen-Abweichung
@@ -253,7 +270,7 @@ class Dienst:
             self.mittel_t = collections.deque(self.mittel_t, maxlen=se['mittelung'])
             self.mittel_rh = collections.deque(self.mittel_rh, maxlen=se['mittelung'])
         if sensor_ok:
-            self.stunde.append((jetzt, t, rh))
+            self.stunde.append((jetzt, t, rh, ta, rha))
             while self.stunde and self.stunde[0][0] < jetzt - 3600:
                 self.stunde.popleft()
             self.mittel_t.append(t)
@@ -412,8 +429,9 @@ class Dienst:
         self.melden('wartung', bool(uv_grenze) and self.stunden.get('uv', 0) / 3600 >= uv_grenze,
                     f'UV-Lampe über {uv_grenze} Betriebsstunden – Lampe und Lüfter prüfen bzw. tauschen, '
                     'danach unter System die UV-Stunden zurücksetzen')
-        alarm = any(a in self._aktiv for a in ('temp_max', 'temp_min', 'sensor', 'befeuchter'))
-        self.hw.summer(alarm and not set(self._aktiv) <= self._summer_quittiert)
+        ereignisse = e.get('benachrichtigung', {}).get('ereignisse') or benachrichtigung.standard_ereignisse()
+        alarm = any(a in self._aktiv and z.get('summer') == 'dauernd' for a, z in ereignisse.items())
+        self.summer.dauernd(alarm and not set(self._aktiv) <= self._summer_quittiert)
 
         # USV-Akku leer: geordnet herunterfahren (nur echte Hardware)
         if not ein['akku_ok'] and g['akku_abschalten'] and not self.sim:
@@ -441,10 +459,16 @@ class Dienst:
             self.melden('speicher', True, f'Messwerte können nicht gespeichert werden: {fehler}')
         mittel_1h = None
         if self.stunde:
-            ts = [x[1] for x in self.stunde]
-            rs = [x[2] for x in self.stunde if x[2] is not None]
-            mittel_1h = {'t': round(sum(ts) / len(ts), 2), 'rh': round(sum(rs) / len(rs), 1) if rs else None,
-                         'minuten': round((jetzt - self.stunde[0][0]) / 60)}
+            def mittel(werte, stellen):
+                werte = [w for w in werte if w is not None]
+                return round(sum(werte) / len(werte), stellen) if werte else None
+            st = list(self.stunde)
+            mittel_1h = {'t': mittel([x[1] for x in st], 2), 'rh': mittel([x[2] for x in st], 1),
+                         'abs': mittel([abs_feuchte(x[1], x[2]) if x[2] is not None else None for x in st], 2),
+                         'ta': mittel([x[3] for x in st], 2), 'rha': mittel([x[4] for x in st], 1),
+                         'abs_a': mittel([abs_feuchte(x[3], x[4]) if None not in (x[3], x[4]) else None
+                                          for x in st], 2),
+                         'minuten': round((jetzt - st[0][0]) / 60)}
 
         try:
             austausch.zustand_schreiben({
@@ -453,7 +477,7 @@ class Dienst:
                 'abs_aussen': round(abs_feuchte(ta, rha), 2) if ta is not None and rha is not None else None,
                 'relais': r, 'eingaenge': ein, 'tuer_offen': tuer_offen, 'temperatur': info_t, 'feuchte': info_f,
                 'abtauen': self.abtau.info, 'reifetabelle': tabelle, 'kalibrierung': self.kalib.info(jetzt),
-                'meldungen': self.meldungen[-20:], 'aktive_meldungen': sorted(self._aktiv),
+                'meldungen': self.meldungen[-20:], 'benachrichtigung': self.bote.status, 'aktive_meldungen': sorted(self._aktiv),
                 'relaistest': self.relaistest[0] if self.relaistest else None,
                 'handbetrieb': {k: v[0] for k, v in self.handbetrieb.items()},
                 'gelernt': {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt},
@@ -501,19 +525,29 @@ class Dienst:
         signal.signal(signal.SIGINT, stop)
         log.info('Regeldienst gestartet (%s)', 'Simulation' if self.sim else 'GPIO')
         try:
+            self._einstellungen()
+        except Exception:
+            log.exception('Einstellungen beim Start')
+        self.benachrichtigen('start', 'Regeldienst gestartet' + (' (Regelung läuft)' if self.laeuft else ''))
+        try:
             while not self.ende:
                 beginn = time.monotonic()
                 try:
                     self.zyklus()
-                except Exception:          # ein Fehler darf die Regelung nicht beenden - aber sicher abschalten
+                    self.melden('fehler', False)
+                except Exception as fehler:   # ein Fehler darf die Regelung nicht beenden - aber sicher abschalten
                     log.exception('Fehler im Regelzyklus')
                     self.notaus()
+                    self.melden('fehler', True, f'Fehler im Regelzyklus, alle Relais aus: {type(fehler).__name__}: '
+                                                f'{str(fehler)[:200]}')
                 intervall = (self.einst or store.laden())['system']['messintervall']
                 if self.sim:
                     intervall /= max(1.0, self.hw.tempo)
                 time.sleep(max(0.05, intervall - (time.monotonic() - beginn)))
         finally:
             self.gelerntes_sichern()
+            self.benachrichtigen('ende', 'Regeldienst beendet')
+            self.bote.warten(8)
             self.hw.schliessen()
             log.info('Regeldienst beendet')
 

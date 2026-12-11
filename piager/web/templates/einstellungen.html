@@ -65,6 +65,21 @@
         </div>
       </form>
     </div>
+    {% if g.name == 'benachrichtigung' %}
+    <div class="karte abstand-oben">
+      <h2>Testnachricht</h2>
+      <p class="leise">Erst speichern, dann testen. Die Nachricht geht sofort raus, das Ergebnis erscheint oben.</p>
+      <div class="knopfreihe">
+        {% for k, n in (('email', 'E-Mail'), ('pushover', 'Pushover'), ('telegram', 'Telegram')) %}
+        <form method="post" action="{{ url_for('benachrichtigung_test', kanal=k) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ n }} testen</button></form>
+        {% endfor %}
+      </div>
+      {% if zustand.benachrichtigung %}
+      <h3>Zuletzt verschickt</h3>
+      <table>{% for k, st in zustand.benachrichtigung|dictsort %}<tr><td>{{ {'email': 'E-Mail', 'pushover': 'Pushover', 'telegram': 'Telegram'}[k] }}</td><td>{{ st.zeit|zeit if st.zeit else '' }}</td><td>{{ 'ok' if st.ok else st.fehler }}</td></tr>{% endfor %}</table>
+      {% endif %}
+    </div>
+    {% endif %}
     {% if g.name == 'temperatur' and zustand.gelernt %}
     <div class="karte abstand-oben">
       <h2>Gelernte Verschiebungen</h2>

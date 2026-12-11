@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 11.12.2026, Version 2026.12.2-MOD (nur Modell und Emulator getestet).
+Stand 11.12.2026, Version 2026.12.3-MOD (nur Modell und Emulator getestet).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -17,8 +17,9 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Abtauerkennung beobachten (Kühlleistung, Anzahl Abtauvorgänge).
    - Bei Winterbetrieb `feuchte.auf_solltemperatur = heizen` erwägen.
    - Notbetrieb einmal testen: Sensor abziehen, nach 2 min muss die Kühlung takten.
+   - Benachrichtigungen: Übernahme aus der alten DB prüfen (Mailpasswort per `/home/pi/system_key.bin`), je Kanal Testnachricht.
 
 ## Bekannte offene Punkte aus dem Modell
 - 22 °C außen / 2 °C / 85 %: 125 Be-/Entfeuchtungswechsel in 72 h, Mittel −0,8 %. Ursache noch nicht untersucht (vermutlich Befeuchter-Versatz +9 % bei 2 °C gegen das Entfeuchtungsband).
-- Winter 3/16/85 ohne Solltemperatur-Bezug: 170 Wechsel. Das Original hat rund 1600. Mit Bezug sind es 4.
+- Winter 3/16/85 ohne Solltemperatur-Bezug: 170 Wechsel. Ursache: Befeuchter schießt im Modell auch temperaturbereinigt 4–6 % über, das Lernen endet an seiner Grenze (0,8 × Hysterese); größere Grenze = weniger Wechsel, aber trockener. Das Original hat rund 1600. Mit Bezug sind es 4.
 - Die Grafiken zur Vereisung im Blog stammen aus einer älteren Rechnung.

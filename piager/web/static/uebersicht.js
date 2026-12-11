@@ -5,7 +5,7 @@ const MODI = {0: 'Kühlen', 1: 'Kühlen mit Befeuchten', 2: 'Heizen mit Befeucht
 const NAMEN = {sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
                temp_min: 'Temperatur tief', befeuchter: 'Befeuchter', zu_feucht: 'Feuchte hoch', abtauen: 'Abtauen',
                tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig',
-               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb'};
+               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', fehler: 'Fehler'};
 const WARN = new Set(['abtauen', 'tuer', 'reifetabelle_ende', 'netz', 'wartung']);
 const zahl = (x, n = 1) => (x === null || x === undefined) ? '–' : Number(x).toFixed(n).replace('.', ',');
 const setze = (k, v) => document.querySelectorAll(`[data-z="${k}"]`).forEach(e => e.textContent = v);
@@ -63,12 +63,18 @@ async function laden() {
   try { z = await (await fetch('/api/zustand')).json(); } catch (e) { return; }
   if (!z || !z.zeit) { setze('laeuft', 'Regeldienst antwortet nicht'); return; }
   const m = z.messwerte || {}, ti = z.temperatur || {}, fi = z.feuchte || {}, s = ti.schwellen || {}, fs = fi.schwellen || {};
-  setze('t', zahl(m.t)); setze('rh', zahl(m.rh, 0)); setze('soll_t', zahl(m.soll_t)); setze('soll_rh', zahl(m.soll_rh, 0));
+  // große Werte: Mittel der letzten Stunde (wie die Anzeige gekaufter Reifeschränke), darunter der aktuelle Messwert
   const m1 = z.mittel_1h || {}, reif = m1.minuten >= 10;
-  setze('t_1h', reif && m1.t != null ? `Ø 1 h ${zahl(m1.t)} °C` : '');
-  setze('rh_1h', reif && m1.rh != null ? `Ø 1 h ${zahl(m1.rh, 0)} %` : '');
-  setze('t_aussen', zahl(m.t_aussen)); setze('rh_aussen', zahl(m.rh_aussen, 0));
-  setze('abs_innen', zahl(z.abs_innen)); setze('abs_aussen', zahl(z.abs_aussen));
+  const gross = (mw, akt) => (reif && mw != null ? mw : akt);
+  const akt = (k, wert, einheit, stellen) => setze(k, reif && wert != null ? `aktuell ${zahl(wert, stellen)} ${einheit}` : '');
+  setze('t', zahl(gross(m1.t, m.t))); setze('rh', zahl(gross(m1.rh, m.rh), 0));
+  setze('soll_t', zahl(m.soll_t)); setze('soll_rh', zahl(m.soll_rh, 0));
+  setze('abs_innen', zahl(gross(m1.abs, z.abs_innen)));
+  setze('t_aussen', zahl(gross(m1.ta, m.t_aussen))); setze('rh_aussen', zahl(gross(m1.rha, m.rh_aussen), 0));
+  setze('abs_aussen', zahl(gross(m1.abs_a, z.abs_aussen)));
+  akt('t_akt', m.t, '°C'); akt('rh_akt', m.rh, '%', 0); akt('abs_innen_akt', z.abs_innen, 'g/m³');
+  akt('t_aussen_akt', m.t_aussen, '°C'); akt('rh_aussen_akt', m.rh_aussen, '%', 0); akt('abs_aussen_akt', z.abs_aussen, 'g/m³');
+  setze('mittel-hinweis', reif ? '· große Werte: Ø letzte Stunde' : '· Stundenmittel ab 10 min Laufzeit');
   const alt = z.alter > 30;
   setze('laeuft', alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus'));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));

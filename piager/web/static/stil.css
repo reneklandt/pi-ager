@@ -224,3 +224,14 @@ footer.fuss a { color: inherit; }
 td.zahl { white-space: nowrap; }
 .mittel1h { display: block; font-size: .85em; }
 .mittel1h:empty { display: none; }
+.feld:has(table.ereignisse) { grid-template-columns: 1fr; }
+table.ereignisse td:not(:first-child), table.ereignisse th:not(:first-child) { text-align: center; }
+table.ereignisse select { min-width: 7.5rem; }
+table.ereignisse .kurz { display: none; }
+@media (max-width: 640px) {
+  table.ereignisse .lang, table.ereignisse .original { display: none; }
+  table.ereignisse .kurz { display: inline; }
+  table.ereignisse td, table.ereignisse th { padding: .4rem .25rem; }
+  table.ereignisse select { min-width: 5.4rem; width: 5.4rem; font-size: .8rem; padding-left: .3rem; padding-right: .3rem; }
+  table.ereignisse td:first-child { font-size: .9rem; }
+}
