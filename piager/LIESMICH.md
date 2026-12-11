@@ -31,11 +31,11 @@ Die alte Automatik wird mit `python3 -m piager.sim.vergleich [h] [außen] [soll_
    - Vorher heizte die Heizung bis an die Einschaltschwelle der Kühlung, die Kühlung danach bis unter die der Heizung.
    - Jetzt regelt die Hauptrichtung im Band ± primäre Hysterese/2. Die Gegenrichtung greift erst bei der sekundären Hysterese ein und schaltet schon am Rand des Hauptbands ab.
    - Danach gilt eine Wechselsperre.
-2. **Hauptrichtung aus der Außentemperatur**, mit 1 K Abstand. Ohne Außensensor ergibt sie sich aus dem Temperaturverlauf in den Pausen.
+2. **Hauptrichtung aus der Außentemperatur**, mit 1 °C Abstand. Ohne Außensensor ergibt sie sich aus dem Temperaturverlauf in den Pausen.
 3. **Lernende Schaltpunkte:**
    - Der Nachlauf nach jedem Schalten wird gemessen, also wie weit Verdampfer oder Heizung noch nachwirken.
-   - Alle 30 min werden die Schaltpunkte um höchstens 0,1 K verschoben, sodass die Temperatur das Band ganz nutzt, ohne es zu verlassen.
-   - Gelernt wird je Außentemperaturstufe (5 K).
+   - Alle 30 min werden die Schaltpunkte um höchstens 0,1 °C verschoben, sodass die Temperatur das Band ganz nutzt, ohne es zu verlassen.
+   - Gelernt wird je Außentemperaturstufe (5 °C).
 4. **Kompressorschutz:** Mindestpause und Mindestlaufzeit.
 5. **Feuchte:**
    - Befeuchten und Entfeuchten haben getrennte Bänder mit Totzone und Wechselsperre. Der Nachlauf beider wird gelernt.
@@ -69,7 +69,7 @@ Test mit Simulation: `PIAGER_HARDWARE=sim PIAGER_TEMPO=60 PIAGER_ETC=/tmp/x/etc 
 
 ## Abtauen (neu in Etappe 2b)
 
-Das Original taut nach Zeit ab: alle 6 h Kompressor aus und Heizung an, bis Soll + 4 K erreicht sind. Das bleibt
+Das Original taut nach Zeit ab: alle 6 h Kompressor aus und Heizung an, bis Soll + 4 °C erreicht sind. Das bleibt
 erhalten. Neu kommt dazu:
 
 - **Erkennung nachlassender Kühlleistung.** Je Kühlvorgang wird gerechnet: Abkühlrate im Lauf + Erwärmungsrate in der
@@ -77,7 +77,7 @@ erhalten. Neu kommt dazu:
   erwärmt sich nach jedem Kühlen schnell. Weil beide Raten addiert werden, bleibt die Kennzahl bei Hitze gleich. Sie
   sinkt nur, wenn Eis den Verdampfer isoliert. Bezugswert sind die Vorgänge 3 bis 8 nach dem letzten Abtauen.
 - **Dauerlauf.** Schafft der Kompressor das Band nicht mehr (Laufzeit über dem Dreifachen des Bezugs, mindestens
-  45 min, und die Temperatur fällt in 20 min um weniger als 0,2 K), wird ebenfalls abgetaut.
+  45 min, und die Temperatur fällt in 20 min um weniger als 0,2 °C), wird ebenfalls abgetaut.
 - Vorgänge mit offener Tür, Abluft oder Heizung zählen nicht.
 - Danach wird die Abtautemperatur gehalten (Standard 15 min), dann folgt eine Abtropfzeit von 3 min. `halten = 0`
   entspricht dem Original.
@@ -102,7 +102,7 @@ Die alte Regelung ist mit ihrer Taupunkt-Prüfung (`dewpoint_check`) und der Zei
 Was die Zahlen zeigen:
 - **Feuchte:** Die alte Regelung schaltet Befeuchter und Entfeuchter/Abluft hunderte Male gegeneinander, weil beide
   Schwellen dicht beieinander liegen. Neu gibt es getrennte Bänder mit Totzone und Wechselsperre.
-- **Temperatur:** Die Zeit-Abtauung hebt die Temperatur alle 6 h auf Soll + 4 K, also 12 Ausreißer in 72 h. Neu wird
+- **Temperatur:** Die Zeit-Abtauung hebt die Temperatur alle 6 h auf Soll + 4 °C, also 12 Ausreißer in 72 h. Neu wird
   nur abgetaut, wenn die Kühlleistung wirklich nachlässt. Bei 25 °C außen war das einmal nötig.
 - **Ehrlicher Preis:** Die Tabelle ist mit der Schwelle 30 % gerechnet. Dabei läuft der Verdampfer zwischen zwei
   Abtauvorgängen mit etwas Eis (Kühlleistung bis 72 %), der Kompressor im Sommer 29 h statt 25 h.

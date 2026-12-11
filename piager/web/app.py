@@ -149,9 +149,8 @@ def erzeugen():
                                               if e['sensoren']['aussen'] != 'aus' else None))
 
     @app.route('/handy')
-    @lesen_noetig
-    def handy():
-        return render_template('handy.html', seite='handy', e=store.laden())
+    def handy():                                         # fruehere eigene Handyseite: alte Lesezeichen
+        return redirect(url_for('uebersicht'))
 
     @app.route('/diagramme')
     @lesen_noetig
@@ -243,7 +242,7 @@ def erzeugen():
             werte = dict(werte, **eingabe)
         alle = request.args.get('alle') == '1' or request.cookies.get('experte') == '1'
         return render_template('einstellungen.html', seite='einstellungen', g=g, werte=werte, fehler=fehler,
-                               alle=alle, zustand=austausch.zustand_lesen() or {})
+                               alle=alle, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen())
 
     # ------------------------------------------------------------ Reifetabellen
     @app.route('/reifetabellen')

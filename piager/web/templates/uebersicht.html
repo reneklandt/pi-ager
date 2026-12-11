@@ -56,9 +56,8 @@
     </div>
     {% if angemeldet %}
     <div class="knopfreihe">
-      <button class="haupt" data-aktion="start">Start</button>
-      <button data-aktion="stop">Stopp</button>
       <button data-aktion="licht" data-werte='{"an": true, "minuten": 10}'>Licht 10 min</button>
+      <a class="knopf" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Starten/Stoppen unter Einstellungen</a>
     </div>
     {% endif %}
   </div>
@@ -72,13 +71,7 @@
     <h2>Reifetabelle</h2>
     <div data-z="tabelle">keine Reifetabelle aktiv</div>
     <div class="fortschritt" hidden><div></div></div>
-    {% if angemeldet %}
-    <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="name">{% for n in tabellen %}<option>{{ n }}</option>{% endfor %}</select>
-      <button>Starten</button>
-    </form>
-    {% endif %}
+
   </div>
   <div class="karte breit">
     <h2>Meldungen</h2>

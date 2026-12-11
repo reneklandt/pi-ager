@@ -50,3 +50,10 @@ document.querySelectorAll('table.kennlinie').forEach(t => {
 // Experten-Ansicht merken
 const ex = document.getElementById('experte-umschalten');
 if (ex) ex.addEventListener('click', () => { document.cookie = 'experte=' + ex.dataset.alle + '; path=/; max-age=31536000; SameSite=Lax'; });
+
+// breite Tabellen auf dem Handy waagerecht wischbar statt die ganze Seite zu verbreitern
+document.querySelectorAll('main table').forEach(t => {
+  if (t.closest('.tabelle-scroll')) return;
+  const h = document.createElement('div'); h.className = 'tabelle-scroll';
+  t.parentNode.insertBefore(h, t); h.append(t);
+});

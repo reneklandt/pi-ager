@@ -7,7 +7,30 @@
     {% for x in GRUPPEN %}<a href="{{ url_for('einstellungen', gruppe=x.name) }}{{ '?alle=1' if alle }}" class="{{ 'aktiv' if x.name == g.name }}">{{ x.titel }}</a>{% endfor %}
   </nav>
   <div>
-    <div class="karte">
+    {% if g.name == 'betrieb' %}
+    <div class="karte steuern">
+      <h1>Betrieb steuern</h1>
+      <p><span class="status-punkt" data-z="laeuft-punkt"></span><b data-z="laeuft">–</b> · <span data-z="modus"></span>
+        · Reifetabelle: <b data-z="tabelle">keine</b></p>
+      {{ hilfe('Starten, Stoppen und Reifetabellen liegen absichtlich nur hier und nicht auf der Übersicht, damit während einer Reifung nichts aus Versehen umgeschaltet wird. Jede Aktion fragt vorher nach.') }}
+      <div class="knopfreihe">
+        <button class="haupt" data-aktion="start" data-bestaetigen="Regelung starten?">Regelung starten</button>
+        <button class="gefahr" data-aktion="stop" data-bestaetigen="Regelung wirklich stoppen? Kühlung, Heizung und Befeuchtung schalten dann ab.">Regelung stoppen</button>
+      </div>
+      <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}" data-bestaetigen="Reifetabelle starten? Sie gibt ab sofort Betriebsart und Sollwerte vor.">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="name">{% for n in tabellen %}<option>{{ n }}</option>{% endfor %}</select>
+        <label class="klein">ab Schritt <input type="number" name="ab_schritt" value="1" min="1" max="99"></label>
+        <button>Reifetabelle starten</button>
+      </form>
+      {% if zustand.reifetabelle %}
+      <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_stop') }}" data-bestaetigen="Laufende Reifetabelle beenden?">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Reifetabelle beenden</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="karte{{ ' abstand-oben' if g.name == 'betrieb' }}">
       <h1>{{ g.titel }}</h1>
       {{ hilfe(g.hilfe, 'Worum geht es hier?') }}
       {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}
@@ -34,12 +57,13 @@
     {% if g.name == 'temperatur' and zustand.gelernt %}
     <div class="karte abstand-oben">
       <h2>Gelernte Verschiebungen</h2>
-      {{ hilfe('Je Außentemperatur-Stufe (Abstand außen minus Soll in 5-K-Schritten) merkt sich der Pi-Ager, um wie viel Kelvin er die Ein- und Ausschaltpunkte früher setzt. Unter „System“ lässt sich das Gelernte zurücksetzen.') }}
+      {{ hilfe('Je Außentemperatur-Stufe (Abstand außen minus Soll in Stufen zu 5 °C) merkt sich der Pi-Ager, um wie viel Grad er die Ein- und Ausschaltpunkte früher setzt. Unter „System“ lässt sich das Gelernte zurücksetzen.') }}
       <table><tr><th>Stufe</th><th>Kühlen ein</th><th>Kühlen aus</th><th>Heizen ein</th><th>Heizen aus</th></tr>
-      {% for st, w in zustand.gelernt.temperatur|dictsort %}<tr><td>{{ st }} K</td>{% for k in ('kuehlen_ein','kuehlen_aus','heizen_ein','heizen_aus') %}<td>{{ '%.2f'|format(w.get(k, 0)) }} K</td>{% endfor %}</tr>{% endfor %}
+      {% for st, w in zustand.gelernt.temperatur|dictsort %}<tr><td>{{ st }} °C</td>{% for k in ('kuehlen_ein','kuehlen_aus','heizen_ein','heizen_aus') %}<td>{{ '%.2f'|format(w.get(k, 0)) }} °C</td>{% endfor %}</tr>{% endfor %}
       </table>
     </div>
     {% endif %}
   </div>
 </div>
 {% endblock %}
+{% block skript %}{% if g.name == 'betrieb' %}<script src="{{ url_for('static', filename='uebersicht.js') }}"></script>{% endif %}{% endblock %}

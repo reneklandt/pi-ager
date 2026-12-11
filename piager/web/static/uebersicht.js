@@ -1,4 +1,4 @@
-// Live-Anzeige für Übersicht und Handyseite (alle 3 s)
+// Live-Anzeige für Übersicht und Einstellungen → Betrieb (alle 3 s)
 'use strict';
 const MODI = {0: 'Kühlen', 1: 'Kühlen mit Befeuchten', 2: 'Heizen mit Befeuchten', 3: 'Automatik mit Befeuchten',
               4: 'Automatik mit Be- und Entfeuchten'};
@@ -46,7 +46,7 @@ function regeltabelle(z, m, s, fs, fi) {
     const mit = (v, n) => v == null ? '–' : zahl(v, n) + ' ' + w.e;
     f('ist').textContent = mit(w.ist, 1); f('soll').textContent = mit(w.soll, w.e === '%' ? 0 : 1);
     f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
-    f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' K');
+    f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' °C');
     const ri = (z.temperatur || {}).richtung;
     f('zusatz').textContent = (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
   });
@@ -110,27 +110,3 @@ async function laden() {
   }
 }
 laden(); setInterval(laden, 3000);
-
-// Handyseite: Reiter unten, Sollwert-Stepper, kleines Diagramm
-if (document.body.classList.contains('handy')) {
-  const zeige = id => {
-    document.querySelectorAll('section').forEach(s => s.classList.toggle('aktiv', '#' + s.id === id));
-    document.querySelectorAll('.handy-leiste a').forEach(a => a.classList.toggle('aktiv', a.getAttribute('href') === id));
-    if (id === '#h-verlauf' && window.zeichneVerlauf) zeichneVerlauf(24, 'diagramm-t', null);
-  };
-  document.querySelectorAll('.handy-leiste a').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); zeige(a.getAttribute('href')); history.replaceState(null, '', a.getAttribute('href')); }));
-  if (location.hash) zeige(location.hash);
-  document.querySelectorAll('.stepper').forEach(st => {
-    const out = st.querySelector('output'), schritt = parseFloat(st.dataset.schritt);
-    const [minus, plus] = st.querySelectorAll('button');
-    const aendern = d => { out.textContent = String(Math.round((parseFloat(out.textContent.replace(',', '.')) + d) * 10) / 10); };
-    minus.addEventListener('click', () => aendern(-schritt)); plus.addEventListener('click', () => aendern(schritt));
-  });
-  const sp = document.getElementById('soll-speichern');
-  if (sp) sp.addEventListener('click', async () => {
-    const w = {};
-    document.querySelectorAll('.stepper').forEach(st => w[st.dataset.soll] = st.querySelector('output').textContent);
-    const r = await sende('/aktion/sollwerte', w);
-    if (r) meldung(r.ok ? 'Sollwerte übernommen' : 'Ungültig: ' + Object.values(r.fehler || {}).join(', '), !r.ok);
-  });
-}

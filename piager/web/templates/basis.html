@@ -17,7 +17,6 @@
     <a href="{{ url_for(name) if name != 'einstellungen' else url_for('einstellungen_start') }}"
        class="{{ 'aktiv' if seite == name }}">{{ text }}</a>
     {% endfor %}
-    <a href="{{ url_for('handy') }}">Handy</a>
   </nav>
   <div class="kopf-rechts">
     {% if angemeldet %}

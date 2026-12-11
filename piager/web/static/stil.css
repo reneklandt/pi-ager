@@ -100,6 +100,7 @@ details.hilfe .hilfetext { background: var(--grund); border-left: 4px solid var(
 
 /* Einstellungs-Navigation */
 .zweispaltig { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
+.zweispaltig > * { min-width: 0; }
 .seitennav { position: sticky; top: 5rem; display: flex; flex-direction: column; gap: .2rem; }
 .seitennav a { padding: .55rem .9rem; border-radius: 12px; text-decoration: none; color: var(--text); }
 .seitennav a.aktiv { background: var(--akzent-hell); color: var(--akzent); font-weight: 650; }
@@ -132,29 +133,23 @@ canvas.diagramm { width: 100%; height: 320px; display: block; }
   .seitennav { position: static; flex-direction: row; flex-wrap: wrap; }
   .feld { grid-template-columns: 1fr; }
   nav.reiter a { padding: .4rem .7rem; }
+  /* Kopf: Name und Abmelden oben, Reiter darunter waagerecht wischbar */
+  .kopf-innen { flex-wrap: wrap; gap: .3rem .8rem; padding: .45rem .8rem; }
+  .marke { flex: 1; font-size: 1.1rem; }
+  .kopf-rechts { order: 2; }
+  nav.reiter { order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  nav.reiter::-webkit-scrollbar, .seitennav::-webkit-scrollbar { display: none; }
+  nav.reiter a, .seitennav a { white-space: nowrap; }
+  .seitennav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.2rem; }
+  main { padding: .8rem .7rem 2.5rem; }
+  .karte { padding: 1rem; }
+  .knopfreihe > button, .knopfreihe > .knopf { flex: 1 1 auto; text-align: center; }
 }
+@media (max-width: 400px) { .marke span { display: none; } }
+select { max-width: 100%; }
 
-/* ---------- Smartphone-Seite ---------- */
-body.handy { font-size: 1.05rem; padding-bottom: 5.5rem; }
-.handy-kopf { position: sticky; top: 0; z-index: 10; background: var(--karte); padding: .7rem 1rem;
+/* ---------- Hilfsklassen ---------- */
               display: flex; justify-content: space-between; align-items: center; box-shadow: var(--schatten); }
-.handy main { padding: .8rem; }
-.handy .karte { margin-bottom: .8rem; padding: 1rem; }
-.handy .gross { font-size: 3.4rem; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
-.handy .paar { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
-.handy .paar .karte { margin: 0; }
-.handy button { width: 100%; padding: .9rem; font-size: 1.1rem; border-radius: 14px; }
-.handy .stepper { display: grid; grid-template-columns: 3.2rem 1fr 3.2rem; gap: .5rem; align-items: center; }
-.handy .stepper button { padding: .6rem 0; font-size: 1.5rem; }
-.handy .stepper output { text-align: center; font-size: 1.6rem; font-weight: 650; }
-.handy-leiste { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr);
-                background: var(--karte); border-top: 1px solid var(--linie); padding: .3rem env(safe-area-inset-right)
-                calc(.3rem + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
-.handy-leiste a { text-align: center; padding: .5rem 0; text-decoration: none; color: var(--leise); font-size: .85rem; }
-.handy-leiste a b { display: block; font-size: 1.4rem; }
-.handy-leiste a.aktiv { color: var(--akzent); }
-.handy section { display: none; }
-.handy section.aktiv { display: block; }
 .einheit-gross { font-size: 1.4rem; font-weight: 500; color: var(--leise); }
 .wert-mittel { font-size: 1.6rem; }
 .abstand-oben { margin-top: .8rem; }
@@ -165,8 +160,6 @@ body.handy { font-size: 1.05rem; padding-bottom: 5.5rem; }
 .tabelle-scroll { overflow-x: auto; }
 #schritte input[type=number] { width: 5.5rem; }
 #schritte td:nth-child(5) input, #schritte td:nth-child(6) input { width: 4.5rem; }
-.handy-leiste a svg { display: block; margin: 0 auto .15rem; }
-.handy .paar { margin-bottom: .8rem; }
 .band-text { flex-direction: column; gap: .1rem; }
 #schritte td:nth-child(5), #schritte td:nth-child(6) { white-space: nowrap; }
 #schritte td:nth-child(5) input, #schritte td:nth-child(6) input { width: 4.2rem; display: inline-block; }
@@ -220,3 +213,5 @@ canvas.diagramm.spuren { height: 270px; }
   .regeltabelle td:first-child { white-space: normal; } }
 .sensorreihe .band { width: 92%; max-width: 300px; }
 .sensorreihe .band-text { width: 92%; max-width: 300px; gap: .5rem; }
+.feld > * { min-width: 0; }
+.feld select { width: 100%; text-overflow: ellipsis; }

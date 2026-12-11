@@ -69,12 +69,12 @@ GRUPPEN = (
            'Hysterese voll nutzt, ohne es zu verlassen. So werden die Laufzeiten lang und die Schaltvorgänge selten.',
            (
                Feld('hysterese_primaer', 'float', 1.6, 'Hysterese der Hauptrichtung', min=0.5, max=7, schritt=0.1,
-                    einheit='K', legacy='cooling_hysteresis',
+                    einheit='°C', legacy='cooling_hysteresis',
                     hilfe='Breite des Temperaturbands für die überwiegende Richtung (meist Kühlen). Die Temperatur '
                           'pendelt zwischen Soll − Hälfte und Soll + Hälfte. Größer = seltener schalten, '
-                          'kleiner = genauer. Empfehlung 1,5 bis 2 K.'),
+                          'kleiner = genauer. Empfehlung 1,5 bis 2 °C.'),
                Feld('hysterese_sekundaer', 'float', 5.0, 'Hysterese der Gegenrichtung', min=0.5, max=10, schritt=0.1,
-                    einheit='K', legacy='heating_hysteresis',
+                    einheit='°C', legacy='heating_hysteresis',
                     hilfe='Nur im Automatikbetrieb: Ab welcher Abweichung die Gegenrichtung eingreift (meist Heizen). '
                           'Die Gegenrichtung schaltet bei Soll − Hälfte ein und schon am unteren Rand des '
                           'Hauptbands wieder aus, nie über den Sollwert hinaus. Dadurch wechseln sich Kühlen und '
@@ -83,20 +83,20 @@ GRUPPEN = (
                     auswahl=(('auto', 'automatisch (Außentemperatur bzw. Temperaturverlauf)'),
                              ('kuehlen', 'Kühlen'), ('heizen', 'Heizen')),
                     hilfe='Automatisch: Liegt die Außentemperatur über dem Sollwert, ist Kühlen die Hauptrichtung, '
-                          'sonst Heizen (mit 1 K Abstand, damit kein ständiger Wechsel entsteht). Ohne Außensensor '
+                          'sonst Heizen (mit 1 °C Abstand, damit kein ständiger Wechsel entsteht). Ohne Außensensor '
                           'zeigt der Temperaturverlauf in den Pausen die Richtung.'),
                Feld('lernen', 'bool', True, 'Schaltpunkte anpassen (lernend)',
                     hilfe='Verschiebt die Schaltpunkte anhand des beobachteten Nachlaufs. Das Gelernte wird nach '
-                          'Außentemperatur getrennt gespeichert (Abstand innen/außen in 5-K-Stufen).'),
+                          'Außentemperatur getrennt gespeichert (Abstand innen/außen in Stufen zu 5 °C).'),
                Feld('lern_intervall', 'int', 30, 'Anpassung alle', min=10, max=240, einheit='min', experte=True,
                     hilfe='Zeitraum, über den Nachlauf und Zykluslängen gemittelt werden, bevor die Schaltpunkte '
-                          'um höchstens 0,1 K verschoben werden.'),
+                          'um höchstens 0,1 °C verschoben werden.'),
                Feld('kennlinie', 'kennlinie', [{'soll': t, 'kuehlen': 0.0, 'heizen': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Versatz nach Solltemperatur',
-                    spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('kuehlen', 'Versatz Kühlen', 'K', -3, 3), ('heizen', 'Versatz Heizen', 'K', -3, 3)),
+                    spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('kuehlen', 'Versatz Kühlen', '°C', -3, 3), ('heizen', 'Versatz Heizen', '°C', -3, 3)),
                     legacy='@temperature_control_params', experte=True,
                     hilfe='Wie im Original: Je nach Solltemperatur werden Ein- und Ausschaltpunkt von Kühlung und '
                           'Heizung gemeinsam verschoben (zwischen den Stützpunkten linear gemittelt). Der lernende '
-                          'Teil arbeitet zusätzlich. Neu: Standard ist 0 K, weil das Lernen den Nachlauf ausgleicht; '
+                          'Teil arbeitet zusätzlich. Neu: Standard ist 0 °C, weil das Lernen den Nachlauf ausgleicht; '
                           'übernommene Werte aus der alten Datenbank bleiben erhalten.'),
                Feld('kompressor_pause', 'int', 300, 'Mindestpause Kompressor', min=60, max=1800, einheit='s',
                     legacy='delay_cooler',
@@ -160,7 +160,7 @@ GRUPPEN = (
                Feld('abs_feuchte_hysterese', 'float', 0.2, 'Hysterese Taupunktprüfung', min=0, max=5, schritt=0.1,
                     einheit='g/m³', legacy='humidity_check_hysteresis', experte=True),
                Feld('auf_solltemperatur', 'bool', False, 'Feuchte auf Solltemperatur beziehen',
-                    hilfe='Wenn die Temperatur im Band pendelt, schwankt die relative Feuchte mit (etwa 6 % je Kelvin), '
+                    hilfe='Wenn die Temperatur im Band pendelt, schwankt die relative Feuchte mit (etwa 6 % je Grad), '
                           'obwohl die Wassermenge in der Luft gleich bleibt. Mit dieser Option regelt der Pi-Ager die '
                           'Feuchte, die bei Solltemperatur herrschen würde. So reagieren Befeuchter und Entfeuchter '
                           'nicht auf jeden Kühl- oder Heizzyklus.'),
@@ -231,7 +231,7 @@ GRUPPEN = (
                Feld('zyklus_stunden', 'int', 6, 'Abstand', min=1, max=72, einheit='h',
                     legacy='@config_defrost.cycle_hours'),
                Feld('automatisch', 'bool', True, 'Abtauen bei nachlassender Kühlleistung',
-                    hilfe='Neu: Der Pi-Ager misst bei jedem Kühlvorgang, wie schnell die Temperatur fällt (K/min), '
+                    hilfe='Neu: Der Pi-Ager misst bei jedem Kühlvorgang, wie schnell die Temperatur fällt (°C/min), '
                           'und vergleicht das mit den ersten Kühlvorgängen nach dem letzten Abtauen bei ähnlicher '
                           'Außentemperatur. Fällt die Kühlleistung über mehrere Vorgänge um mehr als den '
                           'eingestellten Anteil, wird abgetaut. Kühlvorgänge mit offener Tür, laufender Abluft '
@@ -243,7 +243,7 @@ GRUPPEN = (
                           'Eis. Unter 15 % kann ein Wetterumschwung schon ein Abtauen auslösen.'),
                Feld('mindestabstand', 'int', 4, 'Frühestens wieder nach', min=1, max=48, einheit='h', experte=True,
                     hilfe='Schützt vor zu häufigem Abtauen, wenn sich die Kühlleistung aus anderen Gründen ändert.'),
-               Feld('temperatur', 'float', 4.0, 'Abtautemperatur über Soll', min=1, max=10, schritt=0.5, einheit='K',
+               Feld('temperatur', 'float', 4.0, 'Abtautemperatur über Soll', min=1, max=10, schritt=0.5, einheit='°C',
                     legacy='@config_defrost.temperature',
                     hilfe='Die Heizung wärmt den Schrank bis Solltemperatur + diesen Wert.'),
                Feld('halten', 'int', 15, 'Temperatur halten', min=0, max=60, einheit='min',
@@ -268,10 +268,10 @@ GRUPPEN = (
                Feld('temp_max', 'float', 25.0, 'Obere Temperaturgrenze', min=0, max=50, schritt=0.5, einheit='°C',
                     legacy='internal_temperature_high_limit', hilfe='Darüber wird eine Meldung verschickt.'),
                Feld('grenzen_hysterese', 'float', 3.0, 'Hysterese Grenzwertmeldung', min=0.5, max=10, schritt=0.5,
-                    einheit='K', legacy='internal_temperature_hysteresis', experte=True,
+                    einheit='°C', legacy='internal_temperature_hysteresis', experte=True,
                     hilfe='Die Meldung gilt erst als behoben, wenn die Temperatur um diesen Wert zurückgekehrt ist.'),
                Feld('tabelle_abweichung_t', 'float', 10.0, 'Reifetabelle: zulässige Abweichung Temperatur',
-                    min=0.5, max=30, schritt=0.5, einheit='K', legacy='failure_temperature_delta', experte=True,
+                    min=0.5, max=30, schritt=0.5, einheit='°C', legacy='failure_temperature_delta', experte=True,
                     hilfe='Weicht die gemessene Temperatur weiter vom Sollwert des laufenden Schritts ab, gibt es '
                           'eine Meldung.'),
                Feld('tabelle_abweichung_rh', 'float', 4.0, 'Reifetabelle: zulässige Abweichung Feuchte',
@@ -297,6 +297,11 @@ GRUPPEN = (
                     hilfe='Bauart des Klimasensors im Schrank. I²C-Sensoren (SHT, AHT) sind am genauesten.'),
                Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
                     hilfe='Zweiter Sensor außerhalb des Schranks (anderer I²C-Adresse als der innere).'),
+               Feld('mithermometer', 'str', '', 'MiThermometer (Name oder MAC)', legacy='@atc_device_name',
+                    hilfe='Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 '
+                          '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '
+                          'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx) oder „atc1441“. Sensoren in Reichweite '
+                          'zeigt: sudo /opt/piager/venv/bin/python -m piager.core.mithermometer --suchen'),
                Feld('feuchte_versatz_innen', 'float', 0.0, 'Feuchtekorrektur innen', min=-20, max=20, schritt=0.1,
                     einheit='%', legacy='@humidity_offset.innen',
                     hilfe='Wird zur gemessenen Feuchte addiert (Abgleich, z. B. mit Salztest 75 %).'),
@@ -320,6 +325,10 @@ GRUPPEN = (
                Feld('speichern_alle', 'int', 60, 'Messwerte speichern alle', min=10, max=600, einheit='s',
                     legacy='save_temperature_humidity_loops', legacy_faktor=5,
                     hilfe='Abstand der Messpunkte im Verlauf. Kürzer = genauere Diagramme, mehr Daten.'),
+               Feld('update_seite', 'str', 'https://github.com/reneklandt/pi-ager/releases', 'Download-Seite für Updates',
+                    experte=True,
+                    hilfe='Unter System → Update wird auf diese Seite verwiesen. Dort die Datei '
+                          'pi-ager-neu-<Version>.tar.gz herunterladen und auf der Update-Seite hochladen.'),
            )),
 )
 

@@ -7,7 +7,7 @@
   {% if zustand.reifetabelle %}
   <div class="hinweis">Läuft: <b>{{ zustand.reifetabelle.name }}</b>, Schritt {{ zustand.reifetabelle.schritt }} von {{ zustand.reifetabelle.schritte }},
     noch {{ '%.1f'|format(zustand.reifetabelle.rest_gesamt_h / 24) }} Tage.
-    <form method="post" action="{{ url_for('aktion', name='reifetabelle_stop') }}" class="knopfreihe"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Reifetabelle beenden</button></form>
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Beenden unter Einstellungen → Betrieb</a></div>
   </div>
   {% endif %}
   <table>
@@ -18,11 +18,7 @@
       <td>{{ t.schritte if not t.fehler else 'fehlerhaft' }}</td>
       <td>{% if not t.fehler %}{{ '%.1f'|format(t.stunden / 24) }} Tage{% endif %}</td>
       <td>
-        <form method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}" class="knopfreihe">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ t.name }}">
-          <label class="klein">ab Schritt <input type="number" name="ab_schritt" value="1" min="1" max="{{ t.schritte or 1 }}"></label>
-          <button>Starten</button>
-        </form>
+        <a class="knopf klein" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Starten unter Einstellungen</a>
       </td>
     </tr>
     {% else %}<tr><td colspan="4" class="leise">Noch keine Reifetabellen.</td></tr>{% endfor %}

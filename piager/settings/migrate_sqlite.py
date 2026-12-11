@@ -91,6 +91,9 @@ def _tabellen_uebernehmen(db, neu, sensortypen, meldungen):
         neu['abtauen'] = {'zyklus': False, 'zyklus_stunden': int(d.get('cycle_hours') or 6),
                           'temperatur': float(d.get('temperature') or 4), 'grenze': float(d.get('temp_limit') or 8),
                           'umluft': bool(d.get('circulate_air', 1))}
+    atc = _zeilen(db, 'atc_device_name')                 # Name des MiThermometers (ATC_xxxxxx)
+    if atc and (atc[0].get('name') or '').strip():
+        neu.setdefault('sensoren', {})['mithermometer'] = atc[0]['name'].strip()
     def kennlinie(tabelle, abb):
         zeilen = []
         for r in _zeilen(db, tabelle):
