@@ -347,6 +347,7 @@
 		open_connection();
 		$sql = 'SELECT "' . $agingtable_name_field . '" FROM ' . $agingtables_table . ' WHERE ' . $id_field . ' = ' . intval($id_agingtable) . ';';
 		// echo($sql);
+        $agingtable_name = NULL;   // keine Reifetabelle gewaehlt
         $table_result = get_query_result($sql);
 		if (!$table_result) {
 			// echo('$table_result = ' . strval($table_result));
@@ -365,6 +366,7 @@
         global $agingtable_name_field, $agingtables_table;
         
         open_connection();
+        $agingtable_names = array();
         $sql = 'SELECT ' . $agingtable_name_field . ' FROM ' . $agingtables_table;
         $result = get_query_result($sql);
         $index = 0;
@@ -383,7 +385,8 @@
         global $id_field, $agingtables_table, $agingtable_name_field;
         
         open_connection();
-        $sql = 'SELECT ' . $id_field . ' FROM ' . $agingtables_table . ' WHERE ' . $agingtable_name_field . ' = "' . $agingtable_name . '"';
+        $id_agingtable = NULL;
+        $sql = 'SELECT ' . $id_field . ' FROM ' . $agingtables_table . ' WHERE ' . $agingtable_name_field . ' = "' . SQLite3::escapeString((string)$agingtable_name) . '"';
         $result = get_query_result($sql);
         while ($dataset = $result->fetchArray(SQLITE3_ASSOC))
             {
@@ -396,9 +399,18 @@
     function get_agingtable_dataset($agingtable_name)
     {
         open_connection();
-        $sql = 'SELECT * FROM agingtable_' . $agingtable_name;
+        $agingtable_rows = array();
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', (string)$agingtable_name)) {
+            close_database();
+            return $agingtable_rows;
+        }
+        $sql = 'SELECT * FROM "agingtable_' . $agingtable_name . '"';
         
         $result = get_query_result($sql);
+        if (!$result) {
+            close_database();
+            return $agingtable_rows;
+        }
     
         $index = 0;
         while ($dataset = $result->fetchArray(SQLITE3_ASSOC))

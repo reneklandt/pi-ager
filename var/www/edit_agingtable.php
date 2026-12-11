@@ -6,7 +6,7 @@
                                     include 'modules/write_table_db.php'
 ?>
                                 <h2 class="art-postheader"><?php
-                                    if ((isset ($_POST['edit_agingtable'])) OR (isset($POST['edit_agingtable_form_submit']))){
+                                    if ((isset ($_POST['edit_agingtable'])) OR (isset($_POST['edit_agingtable_form_submit']))){
                                         unset($_POST['edit_agingtable']);
                                         unset($_POST['edit_agingtable_form_submit']);
                                         $agingtable_to_edit = $_POST['agingtable_edit'];
@@ -23,7 +23,13 @@
                                         logger('DEBUG', $logstring );
                                         
                                     }else {
-                                        print '<script language="javascript"> alert("'. (_("edit agingtable")) . " : " . (_("no agingtable selected")) .'"); window.location.href = "settings.php";</script>';
+                                        $agingtable_to_edit = null;
+                                    }
+                                    # nur vorhandene Reifetabellen zulassen (Name wird Teil eines Tabellennamens im SQL)
+                                    if ($agingtable_to_edit === null || !in_array($agingtable_to_edit, get_agingtable_names() ?: array(), true)) {
+                                        print '<script> alert("'. (_("edit agingtable")) . " : " . (_("no agingtable selected")) .'"); window.location.href = "settings.php";</script>';
+                                        include 'footer.php';
+                                        exit;
                                     }
                                     $id_agingtable_to_edit = get_agingtable_id_by_name($agingtable_to_edit);
                                     $id_chosen_agingtable = get_table_value($config_settings_table, $agingtable_key);

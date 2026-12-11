@@ -106,18 +106,21 @@
         }
         # Reifetabellen
         $agingtables = array();
-        $res = $db->query('SELECT name FROM agingtables ORDER BY id');
+        $res = $db->query('SELECT id, name FROM agingtables ORDER BY id');
         $names = array();
         while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
-            $names[] = $row['name'];
+            $names[$row['name']] = intval($row['id']);
         }
-        foreach ($names as $name) {
+        foreach ($names as $name => $id) {
             $t = 'agingtable_' . $name;
             if (st_table_exists($db, $t)) {
                 $cols = st_columns($db, $t);
-                $agingtables[$name] = array('columns' => $cols, 'rows' => st_rows($db, $t, $cols));
+                $agingtables[$name] = array('id' => $id, 'columns' => $cols, 'rows' => st_rows($db, $t, $cols));
             }
         }
+        # gewaehlte Reifetabelle als Name, weil sich IDs zwischen Installationen unterscheiden
+        $selected_id = intval($db->querySingle('SELECT value FROM config WHERE key = "agingtable" ORDER BY id DESC LIMIT 1'));
+        $selected_name = array_search($selected_id, $names);
         $version = $db->querySingle('SELECT value FROM system WHERE key = "pi_ager_version" ORDER BY id DESC LIMIT 1');
         $db->close();
         return array(
@@ -128,6 +131,7 @@
             'hostname' => gethostname(),
             'tables' => $tables,
             'agingtables' => $agingtables,
+            'selected_agingtable' => ($selected_name === false ? null : $selected_name),
         );
     }
 
@@ -261,7 +265,11 @@
                     $stmt = $db->prepare('SELECT count(*) FROM agingtables WHERE name = :n');
                     $stmt->bindValue(':n', $name, SQLITE3_TEXT);
                     if (intval($stmt->execute()->fetchArray(SQLITE3_NUM)[0]) == 0) {
-                        $stmt = $db->prepare('INSERT INTO agingtables (name) VALUES (:n)');
+                        # bisherige ID behalten, wenn sie hier frei ist
+                        $id = intval($tdata['id'] ?? 0);
+                        $frei = $id > 0 && intval($db->querySingle('SELECT count(*) FROM agingtables WHERE id = ' . $id)) == 0;
+                        $stmt = $db->prepare($frei ? 'INSERT INTO agingtables (id, name) VALUES (:i, :n)' : 'INSERT INTO agingtables (name) VALUES (:n)');
+                        if ($frei) { $stmt->bindValue(':i', $id, SQLITE3_INTEGER); }
                         $stmt->bindValue(':n', $name, SQLITE3_TEXT);
                         $stmt->execute();
                     }
@@ -273,6 +281,21 @@
                 }
                 $log[] = sprintf($exists ? _('settings import: aging table %s replaced (%d phases)') : _('settings import: aging table %s added (%d phases)'),
                                  htmlspecialchars($name), count($tdata['rows'] ?? array()));
+            }
+            # gewaehlte Reifetabelle ueber den Namen zuordnen
+            $sel = $data['selected_agingtable'] ?? null;
+            if ($sel !== null && $apply) {
+                $stmt = $db->prepare('SELECT id FROM agingtables WHERE name = :n');
+                $stmt->bindValue(':n', $sel, SQLITE3_TEXT);
+                $row = $stmt->execute()->fetchArray(SQLITE3_NUM);
+                if ($row) {
+                    $stmt = $db->prepare('UPDATE config SET value = :v WHERE key = "agingtable"');
+                    $stmt->bindValue(':v', intval($row[0]), SQLITE3_INTEGER);
+                    $stmt->execute();
+                }
+            }
+            if ($sel !== null) {
+                $log[] = sprintf(_('settings import: selected aging table %s'), htmlspecialchars($sel));
             }
             $db->exec($apply ? 'COMMIT' : 'ROLLBACK');
         }

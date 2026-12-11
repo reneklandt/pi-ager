@@ -753,20 +753,7 @@
                                                 <td><?php echo _('nfs volume'); ?>:</td>
                                                 <td><input name="backup_nfsvol" type="text" style="width: 100%; text-align: right;" required value=<?php echo $backup_nfsvol; ?>></td>
                                             </tr>
-<!--
-                                            <tr>
-                                                <td><?php echo _('subdirectory'); ?>:</td>
-                                                <td><input name="backup_subdir" type="text" style="width: 90%; text-align: right;" value=<?php echo $backup_subdir; ?>></td>
-                                            </tr>
-                                            <tr>
-                                                <td><?php echo _('nfs mount'); ?>:</td>
-                                                <td><input name="backup_nfsmount" type="text" style="width: 90%; text-align: right; background-color: lightgrey;" readonly required value=<?php echo $backup_nfsmount; ?>></td>
-                                            </tr>
-                                            <tr>
-                                                <td><?php echo _('nfs path'); ?>:</td>
-                                                <td><input name="backup_path" type="text" style="width: 90%; text-align: right; background-color: lightgrey;" readonly required value=<?php echo $backup_path; ?>></td>
-                                            </tr>
--->                                            
+                                            
                                             <tr>
                                                 <td><?php echo _('number of backups'); ?>:</td>
                                                 <td><input name="backup_number_of_backups" type="number" step="1" min="1" max="60" style="width: 100%; text-align: right;" required value=<?php echo $backup_number_of_backups; ?>></td>

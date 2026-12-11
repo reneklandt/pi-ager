@@ -13,3 +13,24 @@ Basis ist [Tronje-the-Falconer/Pi-Ager](https://github.com/Tronje-the-Falconer/P
   - **Export:** JSON-Datei mit `config`, `debug`, den Waagen-Einstellungen, allen `config_*`-Tabellen (ohne Mail-Passwort), Regelparametern, Fühlertypen und allen Reifetabellen.
   - **Einspielen:** Zuerst die Datei prüfen, das zeigt eine Vorschau ohne Änderung. Danach einspielen, nur bei gestopptem Pi-Ager. Das Einspielen läuft in einer Transaktion, danach wird main.py neu gestartet.
   - **Neue Versionen:** Schlüssel, Zeilen und Spalten, die die Zielversion nicht kennt, werden übersprungen und gemeldet. Neue Schlüssel behalten ihren Standardwert.
+- **Moderne Oberfläche:** Datei `var/www/css/modern.css`. Sie liegt über dem alten Artisteer-Theme und ändert nur die Optik.
+  - Dunkler Kopf mit Reitern, die auf dem Handy waagerecht scrollen.
+  - Karten statt Rahmen, einheitliche Knöpfe, Eingabefelder und Tabellen.
+  - Keine externen Schriften, damit funktioniert sie auch im AP-Modus.
+- **Überarbeitet:**
+  - `header.php`:
+    - Das Menü kommt aus einer Liste.
+    - PHP-Fehler gehen ins Log statt auf die Seite (`PIAGER_DEBUG=1` zeigt sie wieder an).
+    - Gültige Meta-Tags.
+    - Kein Skript mehr von googlecode.
+  - `modules/read_gpio.php`: Hilfsfunktionen statt 16 kopierter if-Blöcke.
+  - Toter, auskommentierter Formularcode in Admin und Nachrichten entfernt. Er erzeugte trotzdem PHP-Warnungen.
+  - `edit_agingtable.php`:
+    - Tippfehler `$POST` korrigiert.
+    - Nur vorhandene Reifetabellen werden zugelassen. Vorher landete der Name aus dem Formular ungeprüft im SQL.
+    - Ein Aufruf ohne Auswahl bricht nicht mehr ab.
+  - `modules/database.php`: Variablen initialisiert, Tabellennamen geprüft.
+  - `messenger/pi_ager_cl_crypt.py`: Der Systemschlüssel für das Mail-Passwort wird nicht mehr ins Debug-Log geschrieben.
+- **Offen (Sicherheit):**
+  - lighttpd schützt nur `settings.php`, `admin.php`, `webcam.php` und `notification.php` mit Passwort. Die Module unter `modules/` und andere Seiten sind ohne Anmeldung erreichbar.
+  - Viele SQL-Befehle setzen Formularwerte noch direkt zusammen.

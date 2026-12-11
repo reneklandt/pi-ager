@@ -1,54 +1,37 @@
 <?php
-
     session_start();
-    # Entwicklermodus
-    ini_set( 'display_errors', true );
-    error_reporting( E_ALL );
 
-    $monitor_active = '$monitor_active ist leer';
-    $diagrams_active = '';
-    $settings_active = '';
-    $logs_active = '';
-    $changelog_active = '';
-    $webcam_active = '';
-    $scale_wizzard_active = '';
-    $admin_active = '';
-    $notification_active = '';
+    # Fehler ins Log statt auf die Seite (Debug-Ausgabe auf der Seite: PIAGER_DEBUG=1 im Webserver setzen)
+    error_reporting(E_ALL);
+    ini_set('display_errors', getenv('PIAGER_DEBUG') ? '1' : '0');
+    ini_set('log_errors', '1');
 
-    if ($_SERVER['PHP_SELF'] == '/index.php') {
-        $monitor_active = 'active';
+    # Navigation: Datei => Text. Unterseiten erscheinen nur, solange sie geöffnet sind.
+    $current_page = basename($_SERVER['PHP_SELF']);
+    $nav_pages = array(
+        'index.php'        => array('label' => 'monitor'),
+        'diagrams.php'     => array('label' => 'diagrams'),
+        'settings.php'     => array('label' => 'settings'),
+        'admin.php'        => array('label' => 'admin'),
+        'notification.php' => array('label' => 'notification'),
+        'logs.php'         => array('label' => 'logs'),
+        'webcam.php'       => array('label' => 'webcam'),
+        'changelog.php'    => array('label' => 'changelog', 'only_when_open' => true),
+        'scale_wizzard.php'=> array('label' => 'scale wizzard', 'only_when_open' => true,
+                                    'also' => array('calibrate_scale.php', 'tara_scale.php')),
+        'edit_agingtable.php' => array('label' => 'edit agingtable', 'only_when_open' => true),
+    );
+    $active_page = $current_page;
+    foreach ($nav_pages as $file => $page) {
+        if (isset($page['also']) && in_array($current_page, $page['also'])) {
+            $active_page = $file;
+        }
     }
-    elseif ($_SERVER['PHP_SELF'] == '/diagrams.php') {
-        $diagrams_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/settings.php') {
-        $settings_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/logs.php') {
-        $logs_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/changelog.php') {
-        $changelog_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/webcam.php') {
-        $webcam_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/scale_wizzard.php' OR $_SERVER['PHP_SELF'] == '/calibrate_scale.php' OR $_SERVER['PHP_SELF'] == '/modules/tara_scale.php') {
-        $scale_wizzard_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/admin.php') {
-        $admin_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/edit_agingtable.php') {
-        $edit_agingtable_active = 'active';
-    }
-    elseif ($_SERVER['PHP_SELF'] == '/notification.php') {
-        $notification_active = 'active';
-    }
-    
-    # Language festlegen
-    
-    #### BEGIN Language from DB
+    # Kompatibilität: diese Variablen werden weiter unten und evtl. in Erweiterungen genutzt
+    $monitor_active  = ($active_page == 'index.php') ? 'active' : '';
+    $diagrams_active = ($active_page == 'diagrams.php') ? 'active' : '';
+
+    # Sprache aus der Datenbank
     include 'modules/read_language.php';
     $language = get_language();
     if ($language == 1) {
@@ -57,44 +40,25 @@
     elseif ($language == 2) {
         $language = 'en_GB.utf8';
     }
-    #### END Language from DB
-    
-    #$language = 'de_DE.utf8';
     putenv("LANG=$language");
     setlocale(LC_ALL, $language);
-   
-
-    # Set the text domain as 'messages'
     $domain = 'pi-ager';
-    bindtextdomain($domain, "/var/www/locale"); 
+    bindtextdomain($domain, "/var/www/locale");
     textdomain($domain);
 ?>
 <!DOCTYPE html>
-<html>
-    <meta http-equiv="content-type" content="text/html;  charset=utf-8">
-    <meta http-equiv=“cache-control“ content=“no-cache, no-store, must-revalidate“ />
-    <meta http-equiv=“pragma“ content=“no-cache“ />
-    <meta http-equiv=“expires“ content=“0″ />
-    <?php
-#        if ($_SERVER['PHP_SELF'] == '/webcam.php') {
-#            echo "<meta http-equiv=\"refresh\" content=\"5\" />";
-#        }
-#        elseif ($_SERVER['PHP_SELF'] == '/index.php') {
-#            echo "<meta http-equiv=\"refresh\" content=\"60\" />";
-#        }
-#        elseif ($_SERVER['PHP_SELF'] == '/diagrams.php') {
-#            echo "<meta http-equiv=\"refresh\" content=\"300\" />";
-#        }
-    ?>
+<html lang="<?php echo substr($language, 0, 2); ?>">
     <head>
         <title>Pi-Ager</title>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="initial-scale = 1.0, maximum-scale = 1.0, user-scalable = no, width = device-width">
+        <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="pragma" content="no-cache" />
+        <meta http-equiv="expires" content="0" />
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <link href="css/style_pi_ager.css" rel="stylesheet" type="text/css" />
-        <!--[if lt IE 9]><script src="https://html5shiv.googlecode.com/svn/trunk/html5.js"></script><![endif]-->
         <link rel="stylesheet" href="css/style.css" media="screen">
-        <!--[if lte IE 7]><link rel="stylesheet" href="css/style.ie7.css" media="screen" /><![endif]-->
         <link rel="stylesheet" href="css/style.responsive.css" media="all">
+        <link rel="stylesheet" href="css/modern.css?v=5" media="all">
         <link rel="shortcut icon" type="image/x-icon" href="images/favicon.ico">
 
 <!-- <script src="./node_modules/chart.js/dist/Chart.min.js"></script> -->
@@ -143,43 +107,13 @@
                 <nav class="art-nav">
                     <div class="art-nav-inner">
                         <ul class="art-hmenu">
-                            <li><a <?php echo 'href="index.php?rand=' . rand() . '"';?> class="<?php echo $monitor_active; ?>"><?php echo _('monitor'); ?></a></li>
-                            <li><a <?php echo 'href="diagrams.php?rand=' . rand() . '"';?> class="<?php echo $diagrams_active; ?>"><?php echo _('diagrams'); ?></a></li>
-                            <li><a <?php echo 'href="settings.php?rand=' . rand() . '"';?> class="<?php echo $settings_active; ?>"><?php echo _('settings'); ?></a></li>
-                            <li><a <?php echo 'href="admin.php?rand=' . rand() . '"';?> class="<?php echo $admin_active; ?>"><?php echo _('admin'); ?></a></li>
                             <?php
-                            //    if ($_SERVER['PHP_SELF'] == '/settings.php' OR $_SERVER['PHP_SELF'] == '/admin.php') {
-                            //        echo '<li><a href="admin.php" class="';
-                            //        echo $admin_active;
-                            //        echo '">';
-                            //        echo _('administration');
-                            //        echo '</a></li>';
-                            //    }
-                            ?>
-                            <li><a <?php echo 'href="notification.php?rand=' .rand() . '"';?> class="<?php echo $notification_active; ?>"><?php echo _('notification'); ?></a></li>
-                            <li><a <?php echo 'href="logs.php?rand=' . rand() . '"';?> class="<?php echo $logs_active; ?>"><?php echo _('logs'); ?></a></li>
-                            <li><a <?php echo 'href="webcam.php?rand=' . rand() . '"';?> class="<?php echo $webcam_active; ?>"><?php echo _('webcam'); ?></a></li>
-                            <?php 
-                                if ($_SERVER['PHP_SELF'] == '/changelog.php') {
-                                    echo '<li><a href="changelog.php?rand=' . rand() . '" class="';
-                                    echo $changelog_active;
-                                    echo '">';
-                                    echo _('changelog');
-                                    echo '</a></li>';
-                                }
-                                if ($_SERVER['PHP_SELF'] == '/scale_wizzard.php' OR $_SERVER['PHP_SELF'] == '/calibrate_scale.php' OR $_SERVER['PHP_SELF'] == '/modules/tara_scale.php') {
-                                    echo '<li><a href="scale_wizzard.php?rand=' . rand() . '" class="';
-                                    echo $scale_wizzard_active;
-                                    echo '">';
-                                    echo _('scale wizzard');
-                                    echo '</a></li>';
-                                }
-                                if ($_SERVER['PHP_SELF'] == '/edit_agingtable.php') {
-                                    echo '<li><a href="edit_agingtable.php?rand=' . rand() . '" class="';
-                                    echo $edit_agingtable_active;
-                                    echo '">';
-                                    echo _('edit agingtable');
-                                    echo '</a></li>';
+                                foreach ($nav_pages as $file => $page) {
+                                    if (!empty($page['only_when_open']) && $active_page != $file) {
+                                        continue;
+                                    }
+                                    $class = ($active_page == $file) ? 'active' : '';
+                                    echo '<li><a href="' . $file . '?rand=' . rand() . '" class="' . $class . '">' . _($page['label']) . '</a></li>';
                                 }
                             ?>
                         </ul>

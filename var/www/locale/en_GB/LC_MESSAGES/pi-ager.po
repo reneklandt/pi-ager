@@ -2386,7 +2386,7 @@ msgstr ""
 
 #: var/www/header.php:149
 msgid "admin"
-msgstr ""
+msgstr "Admin"
 
 #: var/www/header.php:159
 msgid "notification"
@@ -4290,3 +4290,7 @@ msgstr "Settings applied, main.py was restarted."
 # lokal
 msgid "settings import: stop the pi-ager first"
 msgstr "The Pi-Ager is running. Stop it on the settings page before importing."
+
+# lokal
+msgid "settings import: selected aging table %s"
+msgstr "Selected aging table: %s"

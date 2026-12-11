@@ -1,0 +1,235 @@
+/* ============================================================
+   Pi-Ager – modernes Erscheinungsbild (lokal, 2026-12)
+   Liegt über style.css / style_pi_ager.css und überschreibt nur Optik.
+   Keine externen Schriften oder Dienste: funktioniert auch im AP-Modus.
+   ============================================================ */
+:root {
+    --pa-bg: #f5f5f4;
+    --pa-card: #ffffff;
+    --pa-fg: #1c1917;
+    --pa-muted: #57534e;
+    --pa-line: #e7e5e4;
+    --pa-accent: #be123c;
+    --pa-accent-dark: #9f1239;
+    --pa-accent-soft: #fff1f2;
+    --pa-head: #1c1917;
+    --pa-ok: #15803d;
+    --pa-radius: 14px;
+    --pa-shadow: 0 1px 2px rgba(28,25,23,.06), 0 4px 16px rgba(28,25,23,.06);
+    --pa-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+html, body { background: var(--pa-bg) !important; }
+body, #art-main, .art-postcontent, .art-postcontent p, table, td, th, input, select, textarea, button, label {
+    font-family: var(--pa-font) !important;
+    color: var(--pa-fg);
+}
+body { font-size: 15px; line-height: 1.5; }
+#art-main { background: var(--pa-bg) !important; min-width: 0 !important; }
+
+/* ---------- Kopf ---------- */
+header.art-header {
+    background: radial-gradient(120% 140% at 85% -20%, rgba(190,18,60,.45) 0%, rgba(190,18,60,0) 55%), var(--pa-head) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 14px 20px 0 !important;
+    width: auto !important;
+    box-sizing: border-box;
+    position: relative;
+    text-align: left !important;
+    padding-left: 78px !important;
+}
+header.art-header .art-shapes { position: absolute !important; left: 20px; top: 12px; width: 44px; height: 60px; overflow: visible; }
+header.art-header .art-logo {
+    position: static !important; width: 44px !important; height: 60px !important;
+    background-size: contain !important; background-repeat: no-repeat !important; background-position: center !important;
+    border-radius: 8px; margin: 0 !important; left: auto !important; top: auto !important;
+}
+header.art-header h1.art-headline {
+    position: static !important; display: block !important; margin: 0 !important; padding: 0 !important;
+    text-align: left !important; width: auto !important;
+}
+header.art-header h1.art-headline, header.art-header h1.art-headline a {
+    color: #fff !important; font-size: 26px !important; font-weight: 750 !important; letter-spacing: -.01em;
+    text-shadow: none !important; line-height: 1.2 !important;
+}
+header.art-header h2.art-slogan {
+    position: static !important; display: block !important; margin: 0 !important; padding: 0 !important; text-align: left !important;
+    color: rgba(255,255,255,.65) !important; font-size: 13px !important; font-weight: 400 !important; text-shadow: none !important;
+}
+header.art-header h2.date-header, header.art-header h2.ip-header {
+    position: absolute !important; top: 14px !important; margin: 0 !important; padding: 3px 10px !important;
+    font-size: 12px !important; font-weight: 500 !important; color: rgba(255,255,255,.85) !important;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; text-shadow: none !important;
+}
+header.art-header h2.date-header { right: 20px !important; left: auto !important; }
+header.art-header h2.ip-header { right: 170px !important; left: auto !important; }
+
+/* Navigation als Reiter, auf schmalen Bildschirmen waagerecht scrollbar */
+nav.art-nav {
+    position: static !important; background: var(--pa-head) !important; margin: 0 !important; padding: 0 12px !important;
+    width: auto !important; height: auto !important; border: 0 !important; box-shadow: none !important;
+}
+.art-nav-inner { width: auto !important; max-width: none !important; margin: 0 !important; }
+nav.art-nav ul.art-hmenu {
+    display: flex !important; flex-wrap: nowrap; gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    margin: 0 !important; padding: 0 !important; float: none !important; text-align: left !important; scrollbar-width: none;
+}
+nav.art-nav ul.art-hmenu::-webkit-scrollbar { display: none; }
+nav.art-nav ul.art-hmenu > li { float: none !important; display: block !important; margin: 0 !important; padding: 0 !important; background: none !important; }
+nav.art-nav ul.art-hmenu > li:before, nav.art-nav ul.art-hmenu > li:after { display: none !important; }
+nav.art-nav ul.art-hmenu > li > a, nav.art-nav ul.art-hmenu > li > a:link, nav.art-nav ul.art-hmenu > li > a:visited {
+    display: block; white-space: nowrap; padding: 10px 16px !important; margin: 0 !important; height: auto !important; line-height: 1.2 !important;
+    background: transparent !important; border: 0 !important; border-radius: 10px 10px 0 0 !important;
+    color: rgba(255,255,255,.78) !important; font-size: 14px !important; font-weight: 600 !important;
+    text-transform: none !important; text-shadow: none !important; box-shadow: none !important;
+}
+nav.art-nav ul.art-hmenu > li > a:hover { color: #fff !important; background: rgba(255,255,255,.08) !important; }
+nav.art-nav ul.art-hmenu > li > a.active, nav.art-nav ul.art-hmenu > li > a.active:hover {
+    background: var(--pa-bg) !important; color: var(--pa-accent) !important;
+}
+.art-menu-btn { display: none !important; }
+
+header.art-header nav.art-nav { background: transparent !important; margin: 14px 0 0 -58px !important; padding: 0 !important; }
+
+/* ---------- Inhalt ---------- */
+.art-sheet {
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    width: auto !important; max-width: 1080px !important; margin: 0 auto !important; padding: 8px 16px 24px !important; min-width: 0 !important;
+}
+.art-sheet:before, .art-sheet:after { display: none !important; }
+.art-layout-cell.art-content, .art-content-layout, .art-content-layout-row, .art-layout-wrapper {
+    background: transparent !important; width: 100% !important; display: block !important; padding: 0 !important;
+}
+.art-postcontent { padding: 0 !important; }
+
+h2.art-postheader, .art-postheader, .art-postheader a {
+    color: var(--pa-fg) !important; text-shadow: none !important; text-transform: none !important;
+    font-size: 21px !important; font-weight: 750 !important; letter-spacing: -.01em; text-align: left !important;
+    margin: 28px 4px 10px !important; padding: 0 !important; background: none !important;
+}
+.art-postheader:before {
+    content: ""; display: inline-block; width: 6px; height: 18px; border-radius: 3px; background: var(--pa-accent);
+    margin-right: 10px; vertical-align: -2px;
+}
+hr { border: 0 !important; height: 0 !important; margin: 0 !important; background: none !important; }
+
+.hg_container {
+    width: auto !important; max-width: none !important;
+    background: var(--pa-card) !important; border: 1px solid var(--pa-line) !important; border-radius: var(--pa-radius) !important;
+    box-shadow: var(--pa-shadow) !important; padding: 18px 20px !important; margin: 0 0 12px !important; box-sizing: border-box;
+}
+.hg_container h3, .art-postcontent h3 {
+    color: var(--pa-fg) !important; font-size: 15px !important; font-weight: 700 !important; text-shadow: none !important; margin: 6px 0 !important;
+}
+.hg_container table { border-collapse: collapse; }
+.hg_container td { padding-top: 6px; padding-bottom: 6px; }
+
+/* Abschnitts-Trenner innerhalb der Karten */
+.hg_container hr, .hg_container .art-postcontent hr { border-top: 1px solid var(--pa-line) !important; margin: 12px 0 !important; }
+
+/* ---------- Bedienelemente ---------- */
+.art-button, a.art-button, button.art-button, input.art-button {
+    background: var(--pa-accent) !important; color: #fff !important; border: 0 !important; border-radius: 10px !important;
+    padding: 8px 16px !important; height: auto !important; min-height: 36px; line-height: 1.2 !important;
+    font-size: 14px !important; font-weight: 600 !important; text-shadow: none !important; box-shadow: none !important;
+    text-transform: none !important; cursor: pointer; transition: background .15s ease, transform .05s ease;
+    margin: 3px 2px !important; zoom: 1 !important;
+}
+.art-button:hover { background: var(--pa-accent-dark) !important; color: #fff !important; }
+.art-button:active { transform: translateY(1px); }
+.art-button:disabled, .art-button[disabled], .art-button:disabled:hover {
+    background: #e7e5e4 !important; color: #a8a29e !important; cursor: not-allowed;
+}
+/* Hilfe-Knöpfe zurückhaltender */
+.td_png_icon .art-button, button.art-button[onclick*="help_"] {
+    background: transparent !important; color: var(--pa-accent) !important; border: 1px solid #fecdd3 !important;
+    min-height: 0; padding: 4px 12px !important; font-size: 13px !important;
+}
+.td_png_icon .art-button:hover, button.art-button[onclick*="help_"]:hover { background: var(--pa-accent-soft) !important; }
+
+input[type=text], input[type=number], input[type=password], input[type=email], input[type=time], input[type=date], select, textarea {
+    border: 1px solid #d6d3d1 !important; border-radius: 8px !important; padding: 6px 8px !important; background: #fff !important;
+    font-size: 14px !important; color: var(--pa-fg) !important; box-sizing: border-box; min-height: 34px;
+}
+input[readonly], input[style*="background-color: #E8E8E8"], input[style*="lightgrey"] { background: #f5f5f4 !important; color: var(--pa-muted) !important; }
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(190,18,60,.25) !important; border-color: var(--pa-accent) !important; }
+input[type=radio], input[type=checkbox] { accent-color: var(--pa-accent); width: 16px; height: 16px; vertical-align: -3px; }
+input[type=file] { font-size: 13px; }
+
+/* ---------- Tabellen ---------- */
+.show_agingtable, .show_humidifier_parms, .show_dehumidifier_parms, .show_temperature_control_parms, .show_uptime_table,
+.show_alarm, .show_event, .show_messenger, .show_email_recipients {
+    border: 1px solid var(--pa-line) !important; border-radius: 10px; overflow: hidden; border-collapse: separate !important; border-spacing: 0;
+    color: var(--pa-fg) !important;
+}
+.show_agingtable td, .show_uptime_table td, .show_humidifier_parms td, .show_dehumidifier_parms td, .show_temperature_control_parms td,
+.show_alarm td, .show_event td, .show_messenger td, .show_email_recipients td {
+    border: 0 !important; border-bottom: 1px solid var(--pa-line) !important;
+}
+.show_agingtable tr:first-child td, .show_uptime_table tr:first-child td, .show_alarm tr:first-child td,
+.show_event tr:first-child td, .show_messenger tr:first-child td, .show_email_recipients tr:first-child td {
+    background: #fafaf9 !important; font-weight: 600; color: var(--pa-muted) !important; font-size: 12px;
+}
+tr[style*="F0F5FB"] { background: #fafaf9 !important; border-bottom: 1px solid var(--pa-line) !important; }
+
+/* ---------- Monitor-Werte ---------- */
+.hg_container .on_off_chart, .switching_state { font-weight: 600; }
+
+/* ---------- Tooltips ---------- */
+.tooltip .tooltiptext, .tooltip_down .tooltiptext_down {
+    background: var(--pa-fg) !important; color: #fff !important; border-radius: 8px !important; font-size: 12px !important;
+    padding: 6px 10px !important; box-shadow: var(--pa-shadow);
+}
+.tooltip .tooltiptext::after { border-color: var(--pa-fg) transparent transparent transparent !important; }
+
+/* Hilfeboxen */
+.help_p, .help_b, [id^="help_"] {
+    border-radius: 10px !important;
+}
+[id^="help_"] { background: #fafaf9 !important; border: 1px solid var(--pa-line) !important; padding: 10px 14px !important; }
+
+/* ---------- Fuß ---------- */
+footer.art-footer {
+    background: transparent !important; border-top: 1px solid var(--pa-line) !important; margin-top: 24px !important;
+    width: auto !important; max-width: 1080px; margin-left: auto !important; margin-right: auto !important; box-shadow: none !important;
+}
+footer.art-footer .art-footer-inner { padding: 16px !important; width: auto !important; }
+footer.art-footer, footer.art-footer p, footer.art-footer .miniature_writing, footer.art-footer .miniature_writing p {
+    color: var(--pa-muted) !important; font-size: 12px !important; text-shadow: none !important;
+}
+footer.art-footer a, footer.art-footer a:link, footer.art-footer a:visited { color: var(--pa-accent) !important; text-decoration: none !important; }
+
+a, a:link, a:visited { color: var(--pa-accent); }
+
+/* ---------- Schmale Bildschirme ---------- */
+@media (max-width: 720px) {
+    header.art-header { padding: 10px 12px 0 58px !important; }
+    header.art-header nav.art-nav { margin-left: -46px !important; }
+    nav.art-nav { padding: 0 8px !important; }
+    header.art-header .art-shapes { left: 12px; top: 10px; width: 34px; height: 46px; }
+    header.art-header .art-logo { width: 34px !important; height: 46px !important; }
+    header.art-header h1.art-headline { font-size: 21px !important; }
+    header.art-header h2.ip-header { display: none !important; }
+    header.art-header h2.date-header { top: 12px !important; right: 12px !important; }
+    .art-sheet { padding: 4px 10px 20px !important; }
+    .hg_container { padding: 14px 12px !important; }
+    h2.art-postheader { font-size: 18px !important; }
+    .hg_container table { font-size: 13px; }
+}
+
+/* Das alte Responsive-Skript klappt das Menü auf Handys zu und setzt Breiten per Inline-Style.
+   Hier bleibt das Menü als waagerecht scrollbare Reiterleiste sichtbar. */
+html.responsive nav.art-nav ul.art-hmenu,
+html.responsive-phone nav.art-nav ul.art-hmenu,
+html.responsive-tablet nav.art-nav ul.art-hmenu { display: flex !important; }
+header.art-header nav.art-nav, nav.art-nav.desktop-nav { left: auto !important; width: auto !important; }
+
+/* Knöpfe und Tabellen dürfen auf schmalen Bildschirmen umbrechen */
+@media (max-width: 720px) {
+    .art-button { white-space: normal !important; max-width: 100%; word-break: normal !important; overflow-wrap: normal !important; }
+    .hg_container { overflow-x: auto; }
+    .hg_container td { word-break: normal !important; overflow-wrap: normal !important; }
+    header.art-header { min-height: 0 !important; }
+}

@@ -45,7 +45,7 @@ class cl_help_crypt:
         #self.backend = default_backend()
         #self.pi_serial = self.get_serial()
         self.get_key()
-        cl_fact_logger.get_instance().debug('Sytemkey = ' + self.key.decode())
+        cl_fact_logger.get_instance().debug('system key loaded')   # Schluessel nie ins Log schreiben
     """        
     def get_serial(self):
       # Extract serial from cpuinfo file
@@ -80,7 +80,7 @@ class cl_help_crypt:
     def generate_key(self):
         cl_fact_logger.get_instance().debug(cl_fact_logger.get_instance().me())
         self.key = Fernet.generate_key()
-        cl_fact_logger.get_instance().debug("Generated key: " + self.key.decode('utf-8'))
+        cl_fact_logger.get_instance().debug("new system key generated")   # Schluessel nie ins Log schreiben
         return(self.key)
 
     def encrypt(self, password):

@@ -563,14 +563,7 @@
                                                 <td><?php echo _('password'); ?>:</td>
                                                 <td><input name="mailserver_password" type="password" style="width: 90%; text-align: right;" required value=<?php echo $old_mailserver_password; ?>></td>
                                             </tr>
-                                            <!-- <tr>
-                                                <td><?php echo _('starttls'); ?>:</td>
-                                                <td><input name="mailserver_starttls" type="number" style="width: 90%; text-align: right;" required value=<?php echo $mailserver_starttls; ?>></td>
-                                            </tr>
-                                            <tr>
-                                                <td><?php echo _('from mail'); ?>:</td>
-                                                <td><input name="mailserver_from_mail" type="text" style="width: 90%; text-align: right;" required value=<?php echo $mailserver_from_mail; ?>></td>
-                                            </tr> -->
+                                            
                                             <tr>
                                                 <td><?php echo _('port'); ?>:</td>
                                                 <!-- <td><input name="mailserver_port" type="number" style="width: 90%; text-align: right;" required value=<?php echo $mailserver_port; ?>></td> -->

@@ -2431,7 +2431,7 @@ msgstr "Einstellungen"
 
 #: var/www/header.php:149
 msgid "admin"
-msgstr ""
+msgstr "Admin"
 
 #: var/www/header.php:159
 msgid "notification"
@@ -5204,3 +5204,7 @@ msgstr "Einstellungen eingespielt, main.py wurde neu gestartet."
 # lokal
 msgid "settings import: stop the pi-ager first"
 msgstr "Der Pi-Ager läuft. Zum Einspielen zuerst auf der Seite Einstellungen stoppen."
+
+# lokal
+msgid "settings import: selected aging table %s"
+msgstr "Gewählte Reifetabelle: %s"
