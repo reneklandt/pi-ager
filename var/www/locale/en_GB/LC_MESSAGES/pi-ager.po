@@ -4198,3 +4198,95 @@ msgstr "Switch off now"
 # lokal: Relaistest
 msgid "compressor"
 msgstr "Compressor"
+
+# lokal
+msgid "settings backup"
+msgstr "Back up and restore settings"
+
+# lokal
+msgid "settings backup helptext"
+msgstr "Saves all settings, aging tables, scale, messenger and alarm settings to a file. After installing a new version, the file can be imported here again. Measurements and statistics are not included, neither is the e-mail password (it is encrypted per device). The file contains credentials for Telegram, Pushover and MQTT – keep it safe."
+
+# lokal
+msgid "export settings"
+msgstr "Download settings"
+
+# lokal
+msgid "check file"
+msgstr "Check file"
+
+# lokal
+msgid "apply settings"
+msgstr "Apply settings"
+
+# lokal
+msgid "apply settings now?"
+msgstr "Apply settings now? Existing values will be overwritten."
+
+# lokal
+msgid "settings import: apply hint"
+msgstr "The check did not change anything. The Pi-Ager must be stopped to apply; main.py is restarted afterwards. If the sensor type changed, reboot the Raspberry Pi afterwards."
+
+# lokal
+msgid "settings import: not a pi-ager settings file"
+msgstr "The file is not a Pi-Ager settings file."
+
+# lokal
+msgid "settings import: file is from a newer version"
+msgstr "The file is from a newer version and cannot be imported here."
+
+# lokal
+msgid "settings import: file from %s, version %s, exported %s"
+msgstr "File from %s, version %s, exported %s"
+
+# lokal
+msgid "settings import: table %s skipped (unknown)"
+msgstr "Table %s skipped (unknown in this version)"
+
+# lokal
+msgid "settings import: %s – %d changed, %d unknown keys skipped"
+msgstr "%s: %d values changed, %d unknown keys skipped"
+
+# lokal
+msgid "settings import: %s – taken over"
+msgstr "%s: taken over"
+
+# lokal
+msgid "settings import: %s – %d rows taken over, %d not present in this version"
+msgstr "%s: %d rows taken over, %d not present in this version"
+
+# lokal
+msgid "settings import: %s – %d rows"
+msgstr "%s: %d rows"
+
+# lokal
+msgid "settings import: aging table %s skipped (invalid name)"
+msgstr "Aging table %s skipped (invalid name)"
+
+# lokal
+msgid "settings import: aging table %s replaced (%d phases)"
+msgstr "Aging table %s replaced (%d phases)"
+
+# lokal
+msgid "settings import: aging table %s added (%d phases)"
+msgstr "Aging table %s added (%d phases)"
+
+# lokal
+msgid "settings import: error, nothing was changed"
+msgstr "Error while importing – nothing was changed"
+
+# lokal
+msgid "settings import: please enter the e-mail password again on the notification page"
+msgstr "Please enter the e-mail password again on the notification page."
+
+# lokal
+msgid "settings import: please upload the file again"
+msgstr "Please upload and check the file again."
+
+# lokal
+msgid "settings import: done, main.py was restarted"
+msgstr "Settings applied, main.py was restarted."
+
+# lokal
+msgid "settings import: stop the pi-ager first"
+msgstr "The Pi-Ager is running. Stop it on the settings page before importing."

@@ -5112,3 +5112,95 @@ msgstr "Sofort ausschalten"
 # lokal: Relaistest
 msgid "compressor"
 msgstr "Kompressor"
+
+# lokal
+msgid "settings backup"
+msgstr "Einstellungen sichern und einspielen"
+
+# lokal
+msgid "settings backup helptext"
+msgstr "Sichert alle Einstellungen, Reifetabellen, Waagen-, Messenger- und Alarmeinstellungen in eine Datei. Nach dem Aufspielen einer neuen Version lässt sich die Datei hier wieder einspielen. Messwerte und Statistiken sind nicht enthalten, das Mail-Passwort ebenfalls nicht (es ist geräteeigen verschlüsselt). Die Datei enthält Zugangsdaten für Telegram, Pushover und MQTT – bitte sicher aufbewahren."
+
+# lokal
+msgid "export settings"
+msgstr "Einstellungen herunterladen"
+
+# lokal
+msgid "check file"
+msgstr "Datei prüfen"
+
+# lokal
+msgid "apply settings"
+msgstr "Einstellungen einspielen"
+
+# lokal
+msgid "apply settings now?"
+msgstr "Einstellungen jetzt einspielen? Vorhandene Werte werden überschrieben."
+
+# lokal
+msgid "settings import: apply hint"
+msgstr "Die Prüfung hat nichts verändert. Zum Einspielen muss der Pi-Ager gestoppt sein; main.py wird danach neu gestartet. Wurde der Sensortyp geändert, den Raspberry Pi anschließend neu starten."
+
+# lokal
+msgid "settings import: not a pi-ager settings file"
+msgstr "Die Datei ist keine Pi-Ager-Einstellungsdatei."
+
+# lokal
+msgid "settings import: file is from a newer version"
+msgstr "Die Datei stammt von einer neueren Version und kann hier nicht eingespielt werden."
+
+# lokal
+msgid "settings import: file from %s, version %s, exported %s"
+msgstr "Datei von %s, Version %s, exportiert am %s"
+
+# lokal
+msgid "settings import: table %s skipped (unknown)"
+msgstr "Tabelle %s übersprungen (in dieser Version unbekannt)"
+
+# lokal
+msgid "settings import: %s – %d changed, %d unknown keys skipped"
+msgstr "%s: %d Werte geändert, %d unbekannte Schlüssel übersprungen"
+
+# lokal
+msgid "settings import: %s – taken over"
+msgstr "%s: übernommen"
+
+# lokal
+msgid "settings import: %s – %d rows taken over, %d not present in this version"
+msgstr "%s: %d Zeilen übernommen, %d in dieser Version nicht vorhanden"
+
+# lokal
+msgid "settings import: %s – %d rows"
+msgstr "%s: %d Zeilen"
+
+# lokal
+msgid "settings import: aging table %s skipped (invalid name)"
+msgstr "Reifetabelle %s übersprungen (ungültiger Name)"
+
+# lokal
+msgid "settings import: aging table %s replaced (%d phases)"
+msgstr "Reifetabelle %s ersetzt (%d Phasen)"
+
+# lokal
+msgid "settings import: aging table %s added (%d phases)"
+msgstr "Reifetabelle %s neu angelegt (%d Phasen)"
+
+# lokal
+msgid "settings import: error, nothing was changed"
+msgstr "Fehler beim Einspielen – es wurde nichts verändert"
+
+# lokal
+msgid "settings import: please enter the e-mail password again on the notification page"
+msgstr "Das Mail-Passwort bitte auf der Seite Nachrichten neu eingeben."
+
+# lokal
+msgid "settings import: please upload the file again"
+msgstr "Bitte die Datei erneut hochladen und prüfen."
+
+# lokal
+msgid "settings import: done, main.py was restarted"
+msgstr "Einstellungen eingespielt, main.py wurde neu gestartet."
+
+# lokal
+msgid "settings import: stop the pi-ager first"
+msgstr "Der Pi-Ager läuft. Zum Einspielen zuerst auf der Seite Einstellungen stoppen."

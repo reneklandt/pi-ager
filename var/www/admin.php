@@ -1,3 +1,13 @@
+<?php
+    # Einstellungen exportieren: muss vor jeder Ausgabe passieren (Datei-Download)
+    if (isset($_POST['settings_export'])) {
+        include 'modules/names.php';
+        include 'modules/database.php';
+        include 'modules/settings_transfer.php';
+        settings_export_send();
+        exit;
+    }
+?>
 <?php 
                                     include 'header.php';                                       // Template-Kopf und Navigation
                                     include 'modules/names.php';
@@ -1229,6 +1239,7 @@
                                         }
                                     </script>
                                 </div>
+                                <?php include 'modules/settings_transfer.php'; include 'modules/settings_transfer_section.php'; ?>
                                 <a id="relay_test"></a>
                                 <?php include 'modules/relay_test.php'; ?>
                                 <?php
