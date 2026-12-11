@@ -7,7 +7,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
 1. **Abgleich mit dem Original**
    - Laufende Originalversion auf dem Pi feststellen, auch Änderungen an Dateien gegenüber 4.1.3.
    - Prüfen, ob das Pi-Ager-Team inzwischen eine neuere Version veröffentlicht hat. Änderungen an Regelung, Sensoren, GPIO und Datenbank übernehmen bzw. abgleichen.
-   - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.legacy`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
+   - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.migrate_sqlite`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
    - Hardware prüfen: I²C-Overlay Bus 3 (GPIO 17/27), Relais aktiv LOW, USV-Eingänge, Schalter GPIO 22.
 2. **Paket für die Neuinstallation bauen**
    - Version anheben, `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, privates Release.
