@@ -132,9 +132,12 @@ Die Zahlen stammen aus einem Modell und sind keine Messung am echten Schrank.
 
 `piager/web` (Flask, ohne externe Bibliotheken im Browser, läuft offline):
 - **Seiten:**
-  - Übersicht
+  - Übersicht: Sensorwerte innen und außen (Temperatur, Feuchte, absolute Feuchte) und die Regeltabelle wie im
+    Original mit Ist, Soll, Ein, Aus und Hysterese je Gerät (aktuell gültige, gelernte Schaltpunkte)
   - Handy (`/handy`, eigene Seite mit Reitern unten)
-  - Diagramme
+  - Diagramme: Linien über die Legende ausblendbar (merkt sich der Browser), Fadenkreuz und Tooltip mit genauen
+    Werten, Schaltzustände je Gerät als eigene Spur wie im Original. Schaltwechsel speichert der Regeldienst sofort,
+    `/api/verlauf` liefert sie ungedünnt (`schaltungen`), die Schaltzeiten sind also auch über einen Monat genau.
   - Reifetabellen mit Editor und Start ab Schritt
   - Einstellungen, aus dem Schema erzeugt
   - System: Export und Import von `/etc/pi-ager` als ZIP, Messung der maximalen Feuchte, Relaistest,
