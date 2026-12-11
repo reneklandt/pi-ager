@@ -141,9 +141,12 @@ GRUPPEN = (
                           'Kühlen nicht abschaltet.'),
                Feld('entfeuchten_mit', 'choice', 'abluft_entfeuchter', 'Entfeuchten mit',
                     auswahl=(('abluft', 'nur Abluft'), ('abluft_entfeuchter', 'Abluft und Entfeuchter'),
-                             ('entfeuchter', 'nur Entfeuchter')),
-                    hilfe='Abluft entfeuchtet nur, wenn die Außenluft trockener ist. Ein Entfeuchter muss für '
-                          'niedrige Temperaturen geeignet sein.'),
+                             ('entfeuchter', 'nur Entfeuchter'), ('keins', 'nichts davon vorhanden')),
+                    hilfe='Welche Geräte zum Entfeuchten angeschlossen sind. Abluft entfeuchtet nur, wenn die '
+                          'Außenluft trockener ist. Ein Entfeuchter muss für niedrige Temperaturen geeignet sein. '
+                          'Ist nichts davon vorhanden, entfeuchtet nur der Kompressor beim Kühlen nebenbei; die '
+                          'Betriebsart „mit Be- und Entfeuchten“ regelt dann wie „mit Befeuchten“ und meldet nur, '
+                          'wenn die Feuchte länger zu hoch bleibt. Nicht vorhandene Geräte werden nie geschaltet.'),
                Feld('abs_feuchte_pruefen', 'bool', True, 'Abluft nur bei trockenerer Außenluft',
                     hilfe='Mit Außensensor: Ist die absolute Feuchte draußen höher als drinnen, bleibt die Abluft '
                           'beim Entfeuchten aus.'),

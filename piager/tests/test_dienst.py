@@ -73,6 +73,34 @@ class DienstTest(unittest.TestCase):
         z = self.lauf()
         self.assertEqual(z['messwerte']['soll_t'], 7.5)
 
+    def test_ohne_entfeuchtungsgeraete(self):
+        from piager.settings import store
+        store.aendern({'feuchte': {'entfeuchten_mit': 'keins'}, 'betrieb': {'modus': 4, 'soll_feuchte': 60}})
+        self.austausch.befehl_senden('start')
+        abluft = entfeuchter = False
+        for _ in range(60):
+            z = self.lauf()
+            abluft |= z['relais']['abluft']
+            entfeuchter |= z['relais']['entfeuchter']
+        self.assertGreater(z['messwerte']['rh'], 65)
+        self.assertFalse(abluft or entfeuchter)
+        self.assertFalse(z['feuchte']['entfeuchtung_vorhanden'])
+        for _ in range(800):
+            z = self.lauf()
+        self.assertIn('zu_feucht', z['aktive_meldungen'])
+
+    def test_nur_entfeuchter_ohne_abluft(self):
+        from piager.settings import store
+        store.aendern({'feuchte': {'entfeuchten_mit': 'entfeuchter'}, 'betrieb': {'modus': 4, 'soll_feuchte': 60}})
+        self.austausch.befehl_senden('start')
+        abluft = entfeuchter = False
+        for _ in range(1500):
+            z = self.lauf()
+            abluft |= z['relais']['abluft']
+            entfeuchter |= z['relais']['entfeuchter']
+        self.assertFalse(abluft)
+        self.assertTrue(entfeuchter)
+
 
 if __name__ == '__main__':
     unittest.main()

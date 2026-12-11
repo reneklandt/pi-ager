@@ -216,6 +216,8 @@ class Dienst:
                                                  pt['lern_intervall'], kalibrierung=kal, soll_t=soll_t, aussen_t=ta)
             r['befeuchter'], r['abluft'], r['entfeuchter'] = bef, abl, ent
             info_f = self.feuchte.info
+            self.melden('zu_feucht', info_f.get('zu_feucht_min', 0) >= 60,
+                        'Feuchte seit über 1 h über dem Sollband - keine Abluft/kein Entfeuchter vorhanden')
 
             # Befeuchterueberwachung
             g = e['grenzen']

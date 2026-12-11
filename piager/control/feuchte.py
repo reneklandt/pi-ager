@@ -71,6 +71,7 @@ class FeuchteRegler:
     _beob: dict = None
     _fehler: list = field(default_factory=list)
     _naechste_anpassung: float = None
+    _zu_feucht_seit: float = None
     info: dict = field(default_factory=dict)
 
     def schritt(self, jetzt, rh, t, soll, p, modus, kompressor, aussen_abs=None, lern_intervall=30,
@@ -82,6 +83,10 @@ class FeuchteRegler:
         if self._naechste_anpassung is None:
             self._naechste_anpassung = jetzt + lern_intervall * 60
         rh_gemessen = rh
+        mit = p['entfeuchten_mit']
+        ohne_entfeuchtung = mit == 'keins'
+        if ohne_entfeuchtung and modus == 4:
+            modus = 3          # keine Geraete zum Entfeuchten: volles Band fuer den Befeuchter, keine Totzone
         if p.get('auf_solltemperatur', False) and soll_t is not None:
             # Feuchte, die bei Solltemperatur herrschen wuerde: Temperaturzyklen aendern die relative
             # Feuchte, nicht aber die Wassermenge - darauf soll der Befeuchter nicht reagieren.
@@ -172,8 +177,7 @@ class FeuchteRegler:
         if self.entfeuchten and not ent:
             self._ent_aus_zeit = jetzt
 
-        # Entfeuchtung umsetzen
-        mit = p['entfeuchten_mit']
+        # Entfeuchtung umsetzen (nur vorhandene Geraete)
         abluft_ok = True
         if p['abs_feuchte_pruefen'] and aussen_abs is not None:
             abluft_ok = aussen_abs < abs_feuchte(t, rh_gemessen) - 0.2
@@ -189,12 +193,21 @@ class FeuchteRegler:
         elif self.entfeuchter or self._ent_aus_seit is not None:
             if self._ent_aus_seit is None:
                 self._ent_aus_seit = jetzt
-            if not bef_wirksam and jetzt - self._ent_aus_seit < p['entfeuchter_nachlauf'] * 60:
+            if (not bef_wirksam and mit in ('entfeuchter', 'abluft_entfeuchter')
+                    and jetzt - self._ent_aus_seit < p['entfeuchter_nachlauf'] * 60):
                 entfeuchter = True
             else:
                 self._ent_aus_seit = None
 
         self.befeuchten, self.entfeuchten = bef, ent
         self.abluft, self.entfeuchter = abluft, entfeuchter
-        self.info = {'schwellen': s, 'sperre': sperre, 'befeuchten_angefordert': bef, 'feuchte_geregelt': round(rh, 1)}
+        # ohne Entfeuchtungsgeraete nur beobachten: Feuchte dauerhaft ueber dem Band -> Hinweis
+        zu_feucht = rh > min(soll + p['hysterese_entfeuchten'] / 2.0, p['saettigung'] - 1.0)
+        if not ohne_entfeuchtung or not zu_feucht:
+            self._zu_feucht_seit = None
+        elif self._zu_feucht_seit is None:
+            self._zu_feucht_seit = jetzt
+        self.info = {'schwellen': s, 'sperre': sperre, 'befeuchten_angefordert': bef, 'feuchte_geregelt': round(rh, 1),
+                     'entfeuchtung_vorhanden': not ohne_entfeuchtung,
+                     'zu_feucht_min': round((jetzt - self._zu_feucht_seit) / 60) if self._zu_feucht_seit else 0}
         return bef_wirksam, abluft, entfeuchter
