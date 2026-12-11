@@ -4,7 +4,9 @@
     include 'modules/logging.php';                            //liest die Datei fuer das logging ein
     
     // get the q parameter from URL
-    $request = $_REQUEST["q"];        //$request = $_GET['q'];
+    # nur per POST (Formular/Ajax der Admin-Seite) - ein Link oder fremdes <img> darf nichts ausloesen
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') { http_response_code(405); exit; }
+    $request = $_POST["q"] ?? $_GET["q"] ?? '';        //$request = $_GET['q'];
     
     $tft_display_type = get_table_value($config_settings_table, $tft_display_type_key);
     if ($tft_display_type == 1) {
@@ -48,7 +50,7 @@
             // start firmware programming
             echo 'ready';
             //session_write_close();
-            shell_exec('sudo /var/sudowebscript.sh startfirmwareprog ' . $filename);
+            shell_exec('sudo /var/sudowebscript.sh startfirmwareprog ' . escapeshellarg($filename));
         } 
         else {
             echo 'firmware allready programming';

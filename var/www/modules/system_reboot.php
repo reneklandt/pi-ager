@@ -5,6 +5,7 @@
         unset($_POST['reboot']);
         # shell_exec('sudo /var/sudowebscript.sh reboot > /dev/null 2>&1 &');
         # echo '<script> window.location.href = "reboot.php?rand=" + Math.random();</script>';
+        piager_action_allow('reboot');
         header("Location: ../reboot.php?rand=" . rand() );
     }
 
@@ -32,11 +33,10 @@
         }
 
         if ($selected_ssid != '' and strlen($wlanpassword) >= 8) {
-            $htmlpwd = base64_encode($wlanpassword);
-            $htmlssid = base64_encode($selected_ssid);
-            $htmlcountry = base64_encode($wlancountry);
-            $randnum = rand();
-            header("Location: ../reboot_set_nm.php?pwd=" . $htmlpwd . "&ssid=" . $htmlssid . "&country=" . $htmlcountry . "&rand=" . $randnum );
+            # Zugangsdaten in der Sitzung uebergeben, nicht in der URL (Browserverlauf, Webserver-Log)
+            piager_action_allow('wlan');
+            $_SESSION['piager_wlan'] = array('pwd' => $wlanpassword, 'ssid' => $selected_ssid, 'country' => $wlancountry);
+            header("Location: ../reboot_set_nm.php?rand=" . rand() );
         #    echo '<script> window.location.href = "../reboot_set_nm.php?pwd=' . $htmlpwd . '&ssid=' . $htmlssid . '&country='. $htmlcountry . '&rand=' . $randnum . '";</script>';
         }
         else {

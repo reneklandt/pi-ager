@@ -3,6 +3,7 @@
     #Bus Werte in Datenbank schreiben
     
     function do_shutdown( $msg ) {
+        piager_action_allow('shutdown');
         echo '<script> alert("' . $msg . '\n' . _('Pi-Ager will be shutdown now. After the shutdown process is finished, you must put your Raspberry Pi device into power-off state and change your sensor wire connection!') . '"); window.location.href="shutdown.php"; </script>';
         //header("Location: /shutdown.php");
         //shell_exec('sudo /var/sudowebscript.sh shutdown > /dev/null 2>&1 &');
@@ -10,6 +11,7 @@
     }
     
     function do_reboot( $msg ) {
+        piager_action_allow('reboot');
         echo '<script> alert("' . $msg . '\n' . _('Pi-Ager will be rebooted now') . '"); window.location.href="reboot.php?rand=" + Math.random(); </script>';
         //header("Location: /reboot.php");
         //shell_exec('sudo /var/sudowebscript.sh reboot > /dev/null 2>&1 &');

@@ -26,10 +26,10 @@
     
     logger('DEBUG', 'button change customtime pressed');
     $years = 0; // $_POST['years'];
-    $months = $_POST['months'];
-    $days = $_POST['days'];
-    $hours = $_POST['hours'];
-    $minutes =$_POST['minutes'];
+    $months = intval($_POST['months'] ?? 0);
+    $days = intval($_POST['days'] ?? 0);
+    $hours = intval($_POST['hours'] ?? 0);
+    $minutes =intval($_POST['minutes'] ?? 0);
     
     $time_in_seconds = $years * 31557600;
     $time_in_seconds = $time_in_seconds + ($months * 2678400);  // seconds per month with 31 days per month

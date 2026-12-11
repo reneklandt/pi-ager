@@ -5208,3 +5208,87 @@ msgstr "Der Pi-Ager läuft. Zum Einspielen zuerst auf der Seite Einstellungen st
 # lokal
 msgid "settings import: selected aging table %s"
 msgstr "Gewählte Reifetabelle: %s"
+
+# lokal
+msgid "maximum achievable humidity"
+msgstr "Maximal erreichbare Luftfeuchte"
+
+# lokal
+msgid "hcal helptext"
+msgstr "Der Befeuchter läuft dauerhaft (Entfeuchter und Abluft aus, Temperaturregelung normal), bis die Luftfeuchte im Schrank nicht mehr steigt. Der erreichte Wert wird als Sättigungspunkt übernommen. Die Befeuchtung schaltet dann spätestens 1 % darunter ab, sodass der Ausschaltpunkt immer erreichbar bleibt. Am besten mit beladenem Schrank und der üblichen Solltemperatur messen. Der Pi-Ager muss laufen."
+
+# lokal
+msgid "last measurement"
+msgstr "Letzte Messung"
+
+# lokal
+msgid "humidifier on / off"
+msgstr "Befeuchter ein / aus"
+
+# lokal
+msgid "dehumidifier on / off"
+msgstr "Entfeuchter ein / aus"
+
+# lokal
+msgid "measure maximum humidity"
+msgstr "Maximale Luftfeuchte messen"
+
+# lokal
+msgid "abort measurement"
+msgstr "Messung abbrechen"
+
+# lokal
+msgid "no measurement yet"
+msgstr "Noch keine Messung."
+
+# lokal
+msgid "measurement running: humidifier is on until the humidity stops rising (30 to 180 min)."
+msgstr "Messung läuft: Der Befeuchter ist an, bis die Feuchte nicht mehr steigt (30 bis 180 min)."
+
+# lokal
+msgid "current humidity"
+msgstr "Aktuell"
+
+# lokal
+msgid "running for"
+msgstr "seit"
+
+# lokal
+msgid "measured on"
+msgstr "Gemessen am"
+
+# lokal
+msgid "time limit reached, humidity was still rising slightly - value taken anyway."
+msgstr "Zeitlimit erreicht, die Feuchte stieg noch leicht. Der Wert wurde trotzdem übernommen."
+
+# lokal
+msgid "last measurement was aborted."
+msgstr "Die letzte Messung wurde abgebrochen."
+
+# lokal
+msgid "applied as saturation point (before: %s %%)."
+msgstr "als Sättigungspunkt übernommen (vorher %s %%)."
+
+# lokal
+msgid "at"
+msgstr "bei"
+
+# lokal
+msgid "the pi-ager must be running (start it on the monitor page)."
+msgstr "Zum Messen muss der Pi-Ager laufen (Start auf der Seite Monitor)."
+
+# lokal
+msgid "the humidity setpoint is above what the cabinet can reach. The humidifier switches off at the saturation point - 1 %."
+msgstr "Der Feuchte-Sollwert liegt über dem, was der Schrank erreicht. Der Befeuchter schaltet bei Sättigungspunkt − 1 % ab."
+
+# lokal
+msgid "recommended humidifier hysteresis for the current setpoint: up to %s %%"
+msgstr "Empfohlene Befeuchter-Hysterese für den aktuellen Sollwert: höchstens %s %%"
+
+# lokal
+msgid "Start measurement? The humidifier runs continuously until the humidity no longer rises. Dehumidifier and exhaust air stay off."
+msgstr "Messung starten? Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt. Entfeuchter und Abluft bleiben aus."
+
+# lokal
+msgid "min"
+msgstr "min"

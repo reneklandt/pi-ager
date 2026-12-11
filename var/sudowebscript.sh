@@ -30,7 +30,10 @@ case "$1" in
         ps ax | grep -v grep | grep main.py
     ;;
     startfirmwareprog) # start tft display firmware programming
-        python3 /opt/pi-ager/piager_upload_firmware.py /dev/serial0 $2 >/dev/null 2>/dev/null &
+        # nur die mitgelieferten Firmwaredateien zulassen
+        if [[ "$2" =~ ^/var/www/nextion/NX3224[A-Z0-9]+/pi-ager\.tft$ ]]; then
+            python3 /opt/pi-ager/piager_upload_firmware.py /dev/serial0 "$2" >/dev/null 2>/dev/null &
+        fi
     ;;
     reboot) # reboot
         sleep 4
@@ -42,7 +45,9 @@ case "$1" in
     ;;
     savewebcampicture) # macht ein Bild mit der Webcam
         #curl -s -m 5 -o /var/www/images/webcam/snap_$DATE.jpg http://$MYIP:8080/?action=snapshot
-        fswebcam --fps 30 -r 640x480 -S 20 $2
+        if [[ "$2" =~ ^/var/www/images/webcam/snap_[0-9_-]+\.jpg$ ]]; then
+            fswebcam --fps 30 -r 640x480 -S 20 "$2"
+        fi
     ;;
     ziplogfiles) # Zippt alle logfiles
         pushd /var/www/ && zip -r /var/www/logs/pi-ager_logfiles.zip ./logs/ && popd
@@ -64,7 +69,7 @@ case "$1" in
             python3 /opt/pi-ager/pi_ager_test_telegram.py
     ;;
     encrypt_password) # $2 ist unverschluesseltes passwort
-            python3 /opt/pi-ager/pi_ager_encrypt_password.py $2 #'base64'
+            python3 /opt/pi-ager/pi_ager_encrypt_password.py "$2"
     ;;
     sensorbusi2c) #Sensorbus wurde geaendert auf i2c
 		# hier muss alles hin was vor dem shutdown gemacht werden soll, um auf i2c zu wechseln (SHT3x und SHT85)

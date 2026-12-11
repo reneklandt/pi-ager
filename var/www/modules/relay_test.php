@@ -14,17 +14,7 @@
 
     function relay_test_write($key, $value)
     {
-        global $current_values_table, $value_field, $last_change_field, $key_field;
-        open_connection();
-        $now = strval(get_current_time());
-        $exists = get_query_result('SELECT count(*) AS n FROM ' . $current_values_table . ' WHERE ' . $key_field . ' = "' . $key . '"')->fetchArray(SQLITE3_ASSOC);
-        if (intval($exists['n']) == 0) {
-            execute_query('INSERT INTO ' . $current_values_table . ' ("' . $key_field . '", "' . $value_field . '", "' . $last_change_field . '") VALUES ("' . $key . '", ' . intval($value) . ', ' . $now . ')');
-        }
-        else {
-            execute_query('UPDATE ' . $current_values_table . ' SET "' . $value_field . '" = ' . intval($value) . ', "' . $last_change_field . '" = ' . $now . ' WHERE ' . $key_field . ' = "' . $key . '"');
-        }
-        close_database();
+        write_current_value_num($key, intval($value));
     }
 
     if (isset($_POST['relay_test']) && array_key_exists(intval($_POST['relay_test']), $relay_test_codes)) {

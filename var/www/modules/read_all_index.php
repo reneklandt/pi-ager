@@ -55,17 +55,17 @@
         $maturity_type = _('none');
     }
     
-    $read_gpio_cooling_compressor = shell_exec('gpio -g read ' . $gpio_cooling_compressor);         #Kühlung
-    $read_gpio_heater = shell_exec('gpio -g read ' . $gpio_heater);                                 #Heizung
-    $read_gpio_humidifier = shell_exec('gpio -g read ' . $gpio_humidifier);                         #Luftbefeuchter
-    $read_gpio_circulating_air = shell_exec('gpio -g read ' . $gpio_circulating_air);               #Umluft
-    $read_gpio_exhausting_air = shell_exec('gpio -g read ' . $gpio_exhausting_air);                 #Abluft
-    $read_gpio_uv = shell_exec('gpio -g read ' . $gpio_uv_light);                                   #UV-Licht
-    $read_gpio_light = shell_exec('gpio -g read ' . $gpio_light);                                   #Licht
-    $read_gpio_dehumidifier = shell_exec('gpio -g read ' . $gpio_dehumidifier);                     #Entfeuchter    
-    $read_gpio_voltage = shell_exec('gpio -g read ' . $gpio_voltage);                               #Spannung anliegend   
-    $read_gpio_battery = shell_exec('gpio -g read ' . $gpio_battery);                               #Batterie schwach 
-    $read_gpio_digital_switch = shell_exec('gpio -g read ' . $gpio_digital_switch);                 #Schalter
+    $read_gpio_cooling_compressor = shell_exec('gpio -g read ' . intval($gpio_cooling_compressor));         #Kühlung
+    $read_gpio_heater = shell_exec('gpio -g read ' . intval($gpio_heater));                                 #Heizung
+    $read_gpio_humidifier = shell_exec('gpio -g read ' . intval($gpio_humidifier));                         #Luftbefeuchter
+    $read_gpio_circulating_air = shell_exec('gpio -g read ' . intval($gpio_circulating_air));               #Umluft
+    $read_gpio_exhausting_air = shell_exec('gpio -g read ' . intval($gpio_exhausting_air));                 #Abluft
+    $read_gpio_uv = shell_exec('gpio -g read ' . intval($gpio_uv_light));                                   #UV-Licht
+    $read_gpio_light = shell_exec('gpio -g read ' . intval($gpio_light));                                   #Licht
+    $read_gpio_dehumidifier = shell_exec('gpio -g read ' . intval($gpio_dehumidifier));                     #Entfeuchter    
+    $read_gpio_voltage = shell_exec('gpio -g read ' . intval($gpio_voltage));                               #Spannung anliegend   
+    $read_gpio_battery = shell_exec('gpio -g read ' . intval($gpio_battery));                               #Batterie schwach 
+    $read_gpio_digital_switch = shell_exec('gpio -g read ' . intval($gpio_digital_switch));                 #Schalter
     
     #Schaltzustände setzen
     if($read_gpio_cooling_compressor == 0) {

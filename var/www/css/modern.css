@@ -233,3 +233,21 @@ header.art-header nav.art-nav, nav.art-nav.desktop-nav { left: auto !important; 
     .hg_container td { word-break: normal !important; overflow-wrap: normal !important; }
     header.art-header { min-height: 0 !important; }
 }
+
+/* ---------- Feste Reiter: die Navigation bleibt beim Scrollen oben stehen ---------- */
+#art-main, .art-sheet, .art-layout-wrapper { overflow: visible !important; }
+header.art-header { position: sticky !important; z-index: 900; }      /* top setzt js/sticky_nav.js (Kopfhöhe minus Reiter) */
+html body nav.art-nav.pa-sticky-solo, html.responsive body nav.art-nav.pa-sticky-solo { position: -webkit-sticky !important; position: sticky !important; top: 0 !important; z-index: 900; }
+header.art-header.pa-stuck, nav.art-nav.pa-sticky-solo.pa-stuck { box-shadow: 0 6px 16px rgba(15,23,42,.18) !important; }
+
+/* ---------- Messung maximale Feuchte (Allgemeine Konfiguration) ---------- */
+.hcal { margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--pa-line); border-radius: 12px; background: #f8fafc; text-align: left; }
+.hcal h3 { margin: 0 0 6px !important; font-size: 15px !important; }
+.hcal-text { margin: 0 0 10px; font-size: 13px; color: #475569; }
+.hcal-werte { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.hcal-werte div { background: #fff; border: 1px solid var(--pa-line); border-radius: 8px; padding: 6px 10px; }
+.hcal-werte span { display: block; font-size: 11px; color: #64748b; }
+.hcal-werte b { font-size: 15px; }
+.hcal-status { margin: 4px 0; font-size: 13px; }
+.hcal-hint { margin: 4px 0 10px; font-size: 13px; color: #b45309; }
+.hcal-hint:empty { display: none; }

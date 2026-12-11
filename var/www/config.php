@@ -113,7 +113,7 @@
                                                 </tr>
                                                 <tr>
                                                     <td class="text_left_padding"><?php echo _('saturation point').':'; ?></td>
-                                                    <td><input name="saturation_point_config" type="number" style="width: 30%;" min="80" max="100" required value=<?php echo $saturation_point; ?>>&nbsp;%<span style="font-size: xx-small"> (80 <?php echo _('to'); ?> 100)</span></td>
+                                                    <td><input name="saturation_point_config" type="number" style="width: 30%;" min="50" max="100" required value=<?php echo $saturation_point; ?>>&nbsp;%<span style="font-size: xx-small"> (50 <?php echo _('to'); ?> 100)</span></td>
                                                 </tr>
                                                 <tr>
                                                     <td class="text_left_padding"><?php echo _('humidifier delay'); ?>:</td>
@@ -219,6 +219,7 @@
                                                       echo '<br><br>'; ?>
                                                 <button class="art-button" type="button" onclick="help_humidify_config_noneFunction()"><?php echo _('close'); ?></button>
                                             </p>
+                                            <?php include 'modules/humidity_calibration_section.php'; ?>
                                             
                                             <input type="hidden" name="max_row_humidity_params" type="text" value="<?php echo $index_row_humidity_params ?>">
                                             <input type="hidden" name="max_row_offsets_params" type="text" value="<?php echo $index_row_temperature_control_params ?>">  

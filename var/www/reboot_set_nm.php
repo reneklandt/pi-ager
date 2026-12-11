@@ -7,18 +7,22 @@
                                 # wait until connection is established, NetworkManager needs reboot when WLAN0 settings were setup
                                     $reboot_datetime = exec('date +"%Y-%m-%d %T"');
                                     echo '<p id=\'info-message\' style=\'color: #ff0000; font-size: 20px;\'><b>' . _("NetworkManager WiFi Setup") . '</b><br>' . $reboot_datetime . '<br>' . '</p><br>';
-                                    $htmlpwd = $_GET["pwd"];
-                                    $pwd = base64_decode($htmlpwd);
-                                    $htmlssid = $_GET["ssid"];
-                                    $ssid = base64_decode($htmlssid);
-                                    $htmlcountry = $_GET["country"];
-                                    $country = base64_decode($htmlcountry);
+                                    $wlan = piager_action_take('wlan') ? ($_SESSION['piager_wlan'] ?? null) : null;
+                                    unset($_SESSION['piager_wlan']);
+                                    if (!is_array($wlan)) {
+                                        echo '<p>' . _('WLAN setup') . ': ' . _('Error') . '</p>';
+                                        include 'footer.php';
+                                        exit;
+                                    }
+                                    $pwd = $wlan['pwd'];
+                                    $ssid = $wlan['ssid'];
+                                    $country = $wlan['country'];
                                 #    echo 'pwd = ' . $pwd . '<br>';
                                 #    echo 'ssid = ' . $ssid . '<br>';
                                 #    echo 'country = ' . $country . '<br>';
                                     $exec_data = [];
                                     $exec_status = 0;
-                                    $cmd = "sudo /var/sudowebscript.sh nm_set_pw_ssid " . "'" . $pwd . "'" . " '" . $ssid . "'" . " '" . $country . "'" ;
+                                    $cmd = 'sudo /var/sudowebscript.sh nm_set_pw_ssid ' . escapeshellarg($pwd) . ' ' . escapeshellarg($ssid) . ' ' . escapeshellarg($country);
                                     # echo 'cmd = ' . $cmd . '<br>';
                                     exec($cmd, $exec_data, $exec_status);
                                     # echo 'return status from sudowebscript : ' . $exec_status . '<br>';

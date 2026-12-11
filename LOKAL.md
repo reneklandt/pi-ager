@@ -31,6 +31,41 @@ Basis ist [Tronje-the-Falconer/Pi-Ager](https://github.com/Tronje-the-Falconer/P
     - Ein Aufruf ohne Auswahl bricht nicht mehr ab.
   - `modules/database.php`: Variablen initialisiert, Tabellennamen geprüft.
   - `messenger/pi_ager_cl_crypt.py`: Der Systemschlüssel für das Mail-Passwort wird nicht mehr ins Debug-Log geschrieben.
-- **Offen (Sicherheit):**
-  - lighttpd schützt nur `settings.php`, `admin.php`, `webcam.php` und `notification.php` mit Passwort. Die Module unter `modules/` und andere Seiten sind ohne Anmeldung erreichbar.
-  - Viele SQL-Befehle setzen Formularwerte noch direkt zusammen.
+- **Feuchteregelung** (`opt/pi-ager/pi_ager_humidity.py`, gleiche Rechnung in `var/www/modules/funclib.php` → `humidity_thresholds`):
+  - **Obergrenze:** Der Ausschaltpunkt des Befeuchters liegt höchstens bei Sättigungspunkt − 1 %. Der Einschaltpunkt wandert mit, sodass immer mindestens 2 % (bzw. Hysterese/2) Abstand bleiben. Vorher konnten beide zusammenfallen, und das Relais schaltete alle 5 s.
+  - **Modus 4:** Zwischen Befeuchten und Entfeuchten gibt es eine Totzone (mindestens 2 % bzw. ein Viertel der kleineren Hysterese). Vorher schaltete der Befeuchter genau dort ab, wo der Entfeuchter einschaltet, und umgekehrt. Beide arbeiteten so im Wechsel gegeneinander.
+  - Befeuchter und Entfeuchter bzw. Abluft laufen nie gleichzeitig. Der Befeuchter hat Vorrang.
+  - **Maximale Feuchte messen** (Einstellungen → Allgemeine Konfiguration → Feuchteregelung):
+    - Ablauf: Der Befeuchter läuft dauerhaft. Entfeuchter, Abluft und Befeuchtersperre sind aus, die Temperaturregelung läuft normal.
+    - Ende: Die Messung endet, wenn die Feuchte nicht mehr steigt. Dafür muss der Mittelwert der letzten 15 min um weniger als 0,5 % gestiegen sein und höchstens 3 % geschwankt haben. Die Messung dauert mindestens 30 und höchstens 180 min.
+    - Ergebnis: Der Plateauwert wird als Sättigungspunkt übernommen. Der Abschnitt zeigt den alten Wert, die aktuellen Schaltpunkte und eine empfohlene Befeuchter-Hysterese.
+    - Voraussetzung: Der Pi-Ager muss laufen.
+    - Abbruch: Ein Stopp des Pi-Agers bricht die Messung ab.
+    - Der Sättigungspunkt darf jetzt ab 50 % eingestellt werden, vorher ab 80 %.
+- **Feste Reiter:** Beim Scrollen bleibt die Reiterzeile oben stehen, auch auf dem Handy (`js/sticky_nav.js`).
+- **Sicherheit:**
+  - **Anmeldung** (`etc/lighttpd/conf-available/05-auth.conf`):
+    - Ohne Anmeldung erreichbar sind nur noch Monitor, Diagramme, statische Dateien und die Abfragen dieser beiden Seiten.
+    - Alles andere verlangt die Anmeldung, auch `modules/*`, Logs, `phpliteadmin.php`, `reboot.php` und `shutdown.php`.
+    - `config/` (SQLite-Datenbank) und `phpinfo.php` werden nie ausgeliefert.
+    - Getestet mit lighttpd 1.4.69 (Debian bookworm).
+  - **Fremde Webseiten:** Eine fremde Seite kann im angemeldeten Browser keine Formulare mehr abschicken (`modules/csrf_guard.php`). Ein POST muss von derselben Herkunft kommen.
+    - Neustart, Herunterfahren und WLAN-Einrichtung lösen nur noch nach dem Formular aus, nicht mehr per Link.
+    - `nextion_control.php` nimmt nur noch POST an.
+  - **Shell-Befehle:**
+    - Neu: `escapeshellarg` für WLAN-Kennwort und SSID, Mail-Kennwort, Datum und Dateinamen.
+    - `sudowebscript.sh` quotet die Argumente und prüft die Pfade.
+    - Vorher war über das WLAN-Kennwort und das Mail-Kennwort eine Befehlsausführung möglich.
+    - `reboot_set_ap_password.php` ist entfernt. Die Datei führte einen beliebigen Befehl aus der URL aus, wurde nicht mehr benutzt und war ohne Anmeldung erreichbar.
+    - Das WLAN-Kennwort steht nicht mehr in der URL, sondern wird über die Sitzung übergeben.
+    - Das Mail-Kennwort wird nicht mehr ins Log geschrieben.
+  - **SQL:**
+    - `execute_query` führt nur noch eine Anweisung aus.
+    - Texte (Telegram, Pushover, MQTT, Mail, Nachrichten, Ereignisse, Alarme, Sicherung, Abtauen) werden als Parameter gebunden.
+    - Zahlenfelder laufen über `db_num` bzw. `set_null_if_empty`.
+    - Namen von Reifetabellen werden geprüft.
+- **Noch offen / Empfehlung:**
+  - `sudoers` erlaubt `www-data` weiterhin `nmcli`, `systemctl` und `raspi-config` als root. Das ist nötig für WLAN und Dienste. Besser wäre, alles über `sudowebscript.sh` mit festen Unterbefehlen zu führen.
+  - `phpliteadmin` hat sein eigenes Standardkennwort (`phpliteadmin.config.php`). Es liegt jetzt hinter der Anmeldung, das Kennwort sollte trotzdem geändert werden.
+  - Ausgaben gespeicherter Texte werden nicht durchgehend HTML-maskiert (XSS nur für angemeldete Benutzer relevant).
+  - Nach einem Update muss PHP-FPM neu geladen werden, damit die neuen Übersetzungen (.mo) erscheinen.

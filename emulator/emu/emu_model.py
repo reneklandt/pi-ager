@@ -5,6 +5,7 @@ import json, os, threading, time
 RAUM_T = float(os.environ.get("EMU_RAUM_T", "20"))       # Umgebung °C
 RAUM_RH = float(os.environ.get("EMU_RAUM_RH", "55"))     # Umgebung %
 TEMPO = float(os.environ.get("EMU_TEMPO", "1"))          # Zeitraffer
+RH_MAX = float(os.environ.get("EMU_RH_MAX", "95"))       # mehr schafft der Befeuchter im Schrank nicht
 STATUS = os.environ.get("EMU_STATUS", "/var/www/emu/status.json")
 
 # Eingänge im Normalzustand: USV-Akku ok (11), Netz da (26), Türkontakt geschlossen = Tür zu (22, aktiv LOW).
@@ -56,7 +57,7 @@ class Modell:
         if an("heizung"):    dT += 0.45
         if an("abluft"):     dT += 0.05 * (RAUM_T - self.t)
         drh = 0.4 * (82 - self.rh) / 10                    # Fleisch gibt Feuchte ab
-        if an("befeuchter"): drh += 2.5
+        if an("befeuchter"): drh += 2.5 * max(0.0, min(1.0, (RH_MAX - self.rh) / 4.0))   # flacht vor RH_MAX ab
         if an("kompressor"): drh -= 1.2                    # Verdampfer entfeuchtet
         if an("entfeuchter"): drh -= 1.5
         if an("abluft"):     drh += 0.15 * (RAUM_RH - self.rh)

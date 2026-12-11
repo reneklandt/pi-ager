@@ -75,7 +75,7 @@
 
         if ($ConfigInputIsValid == TRUE) {
             if ($cooling_hysteresis_config != $heating_hysteresis_config &&                         // hysteresis must differ.
-                $saturation_point_config >= 80 && $saturation_point_config <= 100 &&                // check saturation_point
+                $saturation_point_config >= 50 && $saturation_point_config <= 100 &&                // check saturation_point
                 $delay_humidify_config <= 60 && $delay_humidify_config >= 0 &&                 // Prüfung Verzögerung Feuchte
                 $delay_dehumidify_config <= 60 && $delay_dehumidify_config >= 0 &&             // Prüfung Verzögerung Entfeuchten
                 $uv_period_config < 1441 && $uv_period_config > -1 && // (($uv_period_config+$uv_duration_config) > 0) &&                 // Prüfung Intervall UV
@@ -106,7 +106,7 @@
                     $humidifier_params[$index_row]['delay_humidifier'] = $edit_delay_humidifier;
                     $humidifier_params[$index_row]['offset_humidifier'] = $edit_offset_humidifier;
                     
-                    $sql = 'UPDATE ' . $humidifier_params_table . ' SET "' . $setpoint_temp_field . '" = ' . $edit_setpoint_temp . ', "' . $delay_humidifier_field . '" = ' . $edit_delay_humidifier . ', "' . $offset_humidifier_field . '" = ' . $edit_offset_humidifier . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
+                    $sql = 'UPDATE ' . $humidifier_params_table . ' SET "' . $setpoint_temp_field . '" = ' . db_num($edit_setpoint_temp) . ', "' . $delay_humidifier_field . '" = ' . db_num($edit_delay_humidifier) . ', "' . $offset_humidifier_field . '" = ' . db_num($edit_offset_humidifier) . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
                 //    echo $sql . '<br>';
                     open_connection();
                     execute_query($sql);
@@ -137,7 +137,7 @@
                     $dehumidifier_params[$index_row]['delay_dehumidifier'] = $edit_delay_dehumidifier;
                     $dehumidifier_params[$index_row]['offset_dehumidifier'] = $edit_offset_dehumidifier;
                     
-                    $sql = 'UPDATE ' . $dehumidifier_params_table . ' SET "' . $setpoint_temp_field . '" = ' . $edit_setpoint_temp . ', "' . $delay_dehumidifier_field . '" = ' . $edit_delay_dehumidifier . ', "' . $offset_dehumidifier_field . '" = ' . $edit_offset_dehumidifier . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
+                    $sql = 'UPDATE ' . $dehumidifier_params_table . ' SET "' . $setpoint_temp_field . '" = ' . db_num($edit_setpoint_temp) . ', "' . $delay_dehumidifier_field . '" = ' . db_num($edit_delay_dehumidifier) . ', "' . $offset_dehumidifier_field . '" = ' . db_num($edit_offset_dehumidifier) . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
                 //    echo $sql . '<br>';
                     open_connection();
                     execute_query($sql);
@@ -168,7 +168,7 @@
                     $offset_params[$index_row]['cooler_offset'] = $edit_cooler_offset_temp;
                     $offset_params[$index_row]['heater_offset'] = $edit_heater_offset_temp;
                     
-                    $sql = 'UPDATE ' . $temperature_control_params_table . ' SET "' . $setpoint_temp_field . '" = ' . $edit_setpoint_temp . ', "' . $cooler_offset_field . '" = ' . $edit_cooler_offset_temp . ', "' . $heater_offset_field . '" = ' . $edit_heater_offset_temp . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
+                    $sql = 'UPDATE ' . $temperature_control_params_table . ' SET "' . $setpoint_temp_field . '" = ' . db_num($edit_setpoint_temp) . ', "' . $cooler_offset_field . '" = ' . db_num($edit_cooler_offset_temp) . ', "' . $heater_offset_field . '" = ' . db_num($edit_heater_offset_temp) . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
                 //    echo $sql . '<br>';
                     open_connection();
                     execute_query($sql);
@@ -204,10 +204,10 @@
 
                 # evaluate and set humidifier limits for log
                 
-                $switch_on_humidity = eval_switch_on_humidity( $setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config );
-                $switch_off_humidity = eval_switch_off_humidity( $setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config, $saturation_point_config );
-                $switch_on_dehumidity = eval_switch_on_dehumidity( $setpoint_humidity, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config, $saturation_point_config );
-                $switch_off_dehumidity = eval_switch_off_dehumidity( $setpoint_humidity, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config );
+                $switch_on_humidity = humidity_thresholds($setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config, $saturation_point_config, $modus)['hum_on'];
+                $switch_off_humidity = humidity_thresholds($setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config, $saturation_point_config, $modus)['hum_off'];
+                $switch_on_dehumidity = humidity_thresholds($setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config, $saturation_point_config, $modus)['dehum_on'];
+                $switch_off_dehumidity = humidity_thresholds($setpoint_humidity, $humidifier_hysteresis_config, $humidifier_hysteresis_offset_config, $dehumidifier_hysteresis_config, $dehumidifier_hysteresis_offset_config, $saturation_point_config, $modus)['dehum_off'];
                 
                 # Formatierung für die Lesbarkeit im Logfile:
                 # Modus

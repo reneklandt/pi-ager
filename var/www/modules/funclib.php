@@ -48,26 +48,35 @@ function convert_seconds_to_hours($seconds, $decimals) {
     return (number_format($seconds/3600.0, $decimals, '.', '') . ' ' . _('hours'));
 }
 
-function eval_switch_on_humidity( $setpoint_humidity, $humidifier_hysteresis, $hysteresis_offset ) {
-    $hum_temp = $setpoint_humidity - $humidifier_hysteresis/2.0 + $hysteresis_offset;
-    return ($hum_temp < 0 ? 0 : $hum_temp); 
-}
+// Schaltpunkte der Feuchteregelung - identisch mit opt/pi-ager/pi_ager_humidity.py (humidity_thresholds)
+// Obergrenze saturation_point - 1 mit Mindestbreite, im Modus 4 Totzone zwischen Be- und Entfeuchtung.
+function humidity_thresholds($setpoint, $hum_hyst, $hum_offset, $dehum_hyst, $dehum_offset, $saturation_point, $modus) {
+    $min_band = 2.0;
+    $sp = floatval($setpoint);
+    $h = floatval($hum_hyst);   $ho = floatval($hum_offset);
+    $d = floatval($dehum_hyst); $do = floatval($dehum_offset);
+    $top = floatval($saturation_point) - 1.0;
 
-function eval_switch_off_humidity( $setpoint_humidity, $humidifier_hysteresis, $hysteresis_offset, $saturation_point ) {
-    $hum_temp = $setpoint_humidity + $humidifier_hysteresis/2.0 + $hysteresis_offset;
-    $hum_max = $saturation_point - 1;        // do not allow values greater saturation point - 1% !
-    return ($hum_temp > $hum_max ? $hum_max : $hum_temp);
-}
+    $hum_on = max(0.0, $sp - $h / 2.0 + $ho);
+    $hum_off = min($sp + $h / 2.0 + $ho, $top);
+    $band = max($min_band, $h / 2.0);
+    if ($hum_off - $hum_on < $band) { $hum_on = max(0.0, $hum_off - $band); }
 
-function eval_switch_on_dehumidity( $setpoint_humidity, $dehumidifier_hysteresis, $hysteresis_offset, $saturation_point ) {
-    $hum_temp = $setpoint_humidity + $dehumidifier_hysteresis/2.0 + $hysteresis_offset;
-    $hum_max = $saturation_point - 1;  
-    return ($hum_temp > $hum_max ? $hum_max : $hum_temp); 
-}
+    $dehum_on = min($sp + $d / 2.0 + $do, $top);
+    $dehum_off = max(0.0, $sp - $d / 2.0 + $do);
+    $band = max($min_band, $d / 2.0);
+    if ($dehum_on - $dehum_off < $band) { $dehum_off = max(0.0, $dehum_on - $band); }
 
-function eval_switch_off_dehumidity( $setpoint_humidity, $dehumidifier_hysteresis, $hysteresis_offset ) {
-    $hum_temp = $setpoint_humidity - $dehumidifier_hysteresis/2.0 + $hysteresis_offset;
-    return ($hum_temp < 0 ? 0 : $hum_temp);
+    if (intval($modus) == 4) {
+        $gap = max($min_band, min($h, $d) / 4.0);
+        if ($hum_off > $dehum_on - $gap) {
+            $hum_off = max(1.0, $dehum_on - $gap);
+            if ($hum_off - $hum_on < $min_band) { $hum_on = max(0.0, $hum_off - $min_band); }
+        }
+        if ($dehum_off < $hum_on + $gap) { $dehum_off = min($dehum_on - 1.0, $hum_on + $gap); }
+    }
+    return array('hum_on' => round($hum_on, 1), 'hum_off' => round($hum_off, 1),
+                 'dehum_on' => round($dehum_on, 1), 'dehum_off' => round($dehum_off, 1));
 }
 
 # find delay and offset for humidifier control by linear interpolation

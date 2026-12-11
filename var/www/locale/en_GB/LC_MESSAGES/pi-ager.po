@@ -4294,3 +4294,87 @@ msgstr "The Pi-Ager is running. Stop it on the settings page before importing."
 # lokal
 msgid "settings import: selected aging table %s"
 msgstr "Selected aging table: %s"
+
+# lokal
+msgid "maximum achievable humidity"
+msgstr "Maximum achievable humidity"
+
+# lokal
+msgid "hcal helptext"
+msgstr "The humidifier runs continuously (dehumidifier and exhaust air off, temperature control as usual) until the humidity in the cabinet stops rising. The value reached is taken as the saturation point; humidification then switches off at the latest 1 % below it, so the switch-off point can always be reached. Measure preferably with a loaded cabinet at the usual setpoint temperature. The Pi-Ager must be running."
+
+# lokal
+msgid "last measurement"
+msgstr "Last measurement"
+
+# lokal
+msgid "humidifier on / off"
+msgstr "Humidifier on / off"
+
+# lokal
+msgid "dehumidifier on / off"
+msgstr "Dehumidifier on / off"
+
+# lokal
+msgid "measure maximum humidity"
+msgstr "Measure maximum humidity"
+
+# lokal
+msgid "abort measurement"
+msgstr "Abort measurement"
+
+# lokal
+msgid "no measurement yet"
+msgstr "No measurement yet."
+
+# lokal
+msgid "measurement running: humidifier is on until the humidity stops rising (30 to 180 min)."
+msgstr "Measurement running: humidifier is on until the humidity stops rising (30 to 180 min)."
+
+# lokal
+msgid "current humidity"
+msgstr "Current humidity"
+
+# lokal
+msgid "running for"
+msgstr "running for"
+
+# lokal
+msgid "measured on"
+msgstr "Measured on"
+
+# lokal
+msgid "time limit reached, humidity was still rising slightly - value taken anyway."
+msgstr "Time limit reached, humidity was still rising slightly - value taken anyway."
+
+# lokal
+msgid "last measurement was aborted."
+msgstr "The last measurement was aborted."
+
+# lokal
+msgid "applied as saturation point (before: %s %%)."
+msgstr "applied as saturation point (before: %s %%)."
+
+# lokal
+msgid "at"
+msgstr "at"
+
+# lokal
+msgid "the pi-ager must be running (start it on the monitor page)."
+msgstr "The Pi-Ager must be running (start it on the monitor page)."
+
+# lokal
+msgid "the humidity setpoint is above what the cabinet can reach. The humidifier switches off at the saturation point - 1 %."
+msgstr "The humidity setpoint is above what the cabinet can reach. The humidifier switches off at the saturation point - 1 %."
+
+# lokal
+msgid "recommended humidifier hysteresis for the current setpoint: up to %s %%"
+msgstr "Recommended humidifier hysteresis for the current setpoint: up to %s %%"
+
+# lokal
+msgid "Start measurement? The humidifier runs continuously until the humidity no longer rises. Dehumidifier and exhaust air stay off."
+msgstr "Start measurement? The humidifier runs continuously until the humidity no longer rises. Dehumidifier and exhaust air stay off."
+
+# lokal
+msgid "min"
+msgstr "min"

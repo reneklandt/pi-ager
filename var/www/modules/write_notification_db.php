@@ -152,11 +152,10 @@
             write_dummy_mailserver_values();
         }
         
-        logger('DEBUG', 'password = ' . $mailserver_password);
+        // Kennwort nie ins Log schreiben
         if ($mailserver_password != '123456789abcdefghi'){
             //$mailserver_password_base64 = base64_decode($mailserver_password);
-            $mailserver_password_converted = str_replace("'", "'\''", $mailserver_password);
-            shell_exec("sudo /var/sudowebscript.sh encrypt_password '" . $mailserver_password_converted . "' > /dev/null 2>&1");
+            shell_exec('sudo /var/sudowebscript.sh encrypt_password ' . escapeshellarg($mailserver_password) . ' > /dev/null 2>&1');
         }
         write_mailserver_values($mailserver_server, $mailserver_user, $mailserver_port);
         logger('DEBUG', 'mailserver values saved');

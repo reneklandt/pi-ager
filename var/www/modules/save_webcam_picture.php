@@ -21,7 +21,7 @@ if (isset ($_POST['save_webcam_picture'])){
     $date = date('Y-m-d_Hms');
     $filename = "snap_" . $date . ".jpg";
     $downloadfile = $webcam_path . $filename;
-    shell_exec('sudo /var/sudowebscript.sh savewebcampicture ' . $downloadfile);
+    shell_exec('sudo /var/sudowebscript.sh savewebcampicture ' . escapeshellarg($downloadfile));
     sleep (1);
     # setup latest file
     $latest_filename = $filename;

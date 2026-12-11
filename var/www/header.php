@@ -1,5 +1,6 @@
 <?php
-    session_start();
+    if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
+    require_once __DIR__ . '/modules/csrf_guard.php';
 
     # Fehler ins Log statt auf die Seite (Debug-Ausgabe auf der Seite: PIAGER_DEBUG=1 im Webserver setzen)
     error_reporting(E_ALL);
@@ -58,7 +59,7 @@
         <link href="css/style_pi_ager.css" rel="stylesheet" type="text/css" />
         <link rel="stylesheet" href="css/style.css" media="screen">
         <link rel="stylesheet" href="css/style.responsive.css" media="all">
-        <link rel="stylesheet" href="css/modern.css?v=5" media="all">
+        <link rel="stylesheet" href="css/modern.css?v=8" media="all">
         <link rel="shortcut icon" type="image/x-icon" href="images/favicon.ico">
 
 <!-- <script src="./node_modules/chart.js/dist/Chart.min.js"></script> -->
@@ -120,6 +121,7 @@
                     </div>
                 </nav>
                 <script src='js/ajaxdatetime.js'></script>
+                <script src='js/sticky_nav.js?v=2'></script>
             </header>
             <div class="art-sheet clearfix">
                 <div class="art-layout-wrapper">

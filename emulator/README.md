@@ -12,6 +12,7 @@ Läuft als Docker-Container, zum Beispiel in `/opt/piager-dev` mit Port 8081. Di
   - `pi_sht1x.py`, `lgpio.py`: Platzhalter.
   - `gpio`: Nachbildung des WiringPi-Befehls `gpio -g read` für die Weboberfläche.
   - `emu_model.py`: Schrankmodell. Der Kompressor kühlt, die Heizung wärmt, der Befeuchter erhöht die Feuchte, die Abluft zieht Richtung Raumluft. `EMU_TEMPO` ist der Zeitraffer (Standard 10).
+  - `EMU_RH_MAX`: höchste Feuchte, die der Befeuchter im Modellschrank erreicht (Standard 95, Compose 91). Damit lässt sich die Messung der maximalen Feuchte testen. `PIAGER_KALIB_TEMPO` übernimmt den Zeitraffer für diese Messung.
 - **Zustand des Emulators:** `www/emu/status.json` mit Temperatur, Feuchte, Relais und den letzten Schaltungen.
 - **Eingänge für Tests umschalten:** `www/emu/eingaenge.json`, zum Beispiel `{"26": 0}` für Stromausfall oder `{"22": 1}` für Tür offen.
 - **`sudowebscript-emu.sh`:** ersetzt `/var/sudowebscript.sh`. Es kann nur main.py starten, stoppen und suchen, alles andere wird nur protokolliert.

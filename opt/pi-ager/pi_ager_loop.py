@@ -18,6 +18,7 @@ import math
 
 import pi_ager_gpio_config
 import pi_ager_relay_test
+import pi_ager_humidity
 # import pi_ager_organization
 import pi_ager_mcp3204
 from time import ctime as convert
@@ -112,6 +113,7 @@ def autostart_loop():
     # global logger 
     try:
         pi_ager_relay_test.init()
+        pi_ager_humidity.init()
         while not system_shutdown:
             status_pi_ager = pi_ager_database.get_table_value(pi_ager_names.current_values_table, pi_ager_names.status_pi_ager_key)
             second_sensor_type = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.sensorsecondtype_key))
@@ -125,6 +127,7 @@ def autostart_loop():
                     start_mi_thermometer()
                 doMainLoop()
                 pi_ager_relay_test.melde_kompressor_aus()
+                pi_ager_humidity.ende_regelung()
 
             cl_fact_logger.get_instance().check_website_logfile()
             # init defrost state off
@@ -1180,23 +1183,8 @@ def auto_temperature_control():
         if gpio.input(pi_ager_gpio_config.gpio_cooling_compressor) == False:        # only if cooler is on, turn off cooler
             delay_cooling_compressor( pi_ager_names.relay_off)                      # Kuehlung aus
 
-def eval_switch_on_humidity( setpoint_humidity, humidifier_hysteresis, hysteresis_offset ) :
-    hum_temp = setpoint_humidity - humidifier_hysteresis/2.0 + hysteresis_offset
-    return hum_temp if hum_temp > 0 else 0
-
-def eval_switch_off_humidity( setpoint_humidity, humidifier_hysteresis, hysteresis_offset, saturation_point ) :
-    hum_temp = setpoint_humidity + humidifier_hysteresis/2.0 + hysteresis_offset
-    hum_max = saturation_point - 1        # do not allow values greater saturation point - 1% !
-    return hum_max if hum_temp > hum_max else hum_temp
-
-def eval_switch_on_dehumidity( setpoint_humidity, dehumidifier_hysteresis, hysteresis_offset, saturation_point ) :
-    hum_temp = setpoint_humidity + dehumidifier_hysteresis/2.0 + hysteresis_offset
-    hum_max = saturation_point - 1  
-    return hum_max if hum_temp > hum_max else hum_temp
-
-def eval_switch_off_dehumidity( setpoint_humidity, dehumidifier_hysteresis, hysteresis_offset ) :
-    hum_temp = setpoint_humidity - dehumidifier_hysteresis/2.0 + hysteresis_offset
-    return hum_temp if hum_temp > 0 else 0
+# Schaltpunkte der Feuchteregelung: siehe pi_ager_humidity.humidity_thresholds (einmal je Zyklus berechnet)
+hum_limits = {'hum_on': 0.0, 'hum_off': 0.0, 'dehum_on': 100.0, 'dehum_off': 100.0}
 
 def simple_humidity_control():
     """
@@ -1209,13 +1197,10 @@ def simple_humidity_control():
     global saturation_point
     global status_humidifier
     
-    humidity_low = eval_switch_on_humidity( setpoint_humidity, humidifier_hysteresis, humidifier_hysteresis_offset ) 
-    if sensor_humidity <= humidity_low:
-        status_humidifier = True
-            
-    humidity_high = eval_switch_off_humidity( setpoint_humidity, humidifier_hysteresis, humidifier_hysteresis_offset, saturation_point )
-    if sensor_humidity >= humidity_high:
+    if sensor_humidity >= hum_limits['hum_off']:
         status_humidifier = False
+    elif sensor_humidity <= hum_limits['hum_on']:
+        status_humidifier = True
 
     # cl_fact_logger.get_instance().info("simple_humidity_control : status_humidifier = " + str(status_humidifier) + ".")
     
@@ -1252,6 +1237,8 @@ def doMainLoop():
     """
     mainloop, pi-ager is running
     """
+    global hum_limits                     #  Schaltpunkte Be-/Entfeuchtung (pi_ager_humidity)
+    humidity_calibration = False          #  Messung der maximal erreichbaren Feuchte laeuft
     global setpoint_temperature           #  target temperature
     global circulation_air_duration       #  Umluftdauer
     global circulation_air_period         #  Umluftperiode
@@ -1549,7 +1536,9 @@ def doMainLoop():
                 dehumidifier_hysteresis = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.dehumidifier_hysteresis_key)
                 humidifier_hysteresis_offset = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.humidifier_hysteresis_offset_key)
                 dehumidifier_hysteresis_offset = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.dehumidifier_hysteresis_offset_key)
-                saturation_point = pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.saturation_point_key)
+                saturation_point = float(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.saturation_point_key))
+                hum_limits = pi_ager_humidity.humidity_thresholds(setpoint_humidity, humidifier_hysteresis, humidifier_hysteresis_offset,
+                                                                  dehumidifier_hysteresis, dehumidifier_hysteresis_offset, saturation_point, modus)
                
                 uv_modus_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.uv_modus_key))
                 switch_on_uv_hour_temp = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.switch_on_uv_hour_key))
@@ -1937,7 +1926,7 @@ def doMainLoop():
                     simple_humidity_control()
                     
                     # check if humidity too high => dehumidify
-                    humidity_high = eval_switch_on_dehumidity( setpoint_humidity, dehumidifier_hysteresis, dehumidifier_hysteresis_offset, saturation_point ) 
+                    humidity_high = hum_limits['dehum_on']
                     if sensor_humidity >= humidity_high:
                         if dehumidifier_modus == 1 or dehumidifier_modus == 2:  # entweder nur über Abluft oder Abluft mit Unterstützung von Entfeuchter
                             status_exhaust_fan = True                           # Feuchtereduzierung Abluft-Ventilator ein
@@ -1951,7 +1940,7 @@ def doMainLoop():
                             status_dehumidifier = True                          # Entfeuchter ein
                         # cl_fact_logger.get_instance().info("Mode 4: sensor_humidity = " +  f'{sensor_humidity:.1f}' + ' %' + ". humidity_high = " + f'{humidity_high:.1f}')
                         
-                    humidity_low = eval_switch_off_dehumidity( setpoint_humidity, dehumidifier_hysteresis, dehumidifier_hysteresis_offset )
+                    humidity_low = hum_limits['dehum_off']
                     if sensor_humidity <= humidity_low:
                         if dehumidifier_modus == 1 or dehumidifier_modus == 2:
                            status_exhaust_fan = False         # Feuchtereduzierung Abluft-Ventilator aus
@@ -1970,6 +1959,18 @@ def doMainLoop():
                 # cl_fact_logger.get_instance().info("keep_dehumidifier_active = " + str(keep_dehumidifier_active))
                 if (keep_dehumidifier_active == True):
                     status_dehumidifier = True
+
+                # nie gleichzeitig be- und entfeuchten: der Befeuchter hat Vorrang, Abluft zur Entfeuchtung aus
+                if status_humidifier == True:
+                    status_dehumidifier = False
+                    status_exhaust_fan = False
+
+                # Messung der maximal erreichbaren Feuchte (Allgemeine Konfiguration)
+                humidity_calibration = pi_ager_humidity.aktiv(sensor_humidity, sensor_temperature)
+                if humidity_calibration:
+                    status_humidifier = True
+                    status_dehumidifier = False
+                    status_exhaust_fan = False
                 
                 # Schalten des Entfeuchters und Befeuchters
                 if (status_humidifier == False and status_dehumidifier == False) :
@@ -2031,7 +2032,7 @@ def doMainLoop():
                 # cl_fact_logger.get_instance().info("check_result = " + str(check_result) + ". status_exhaust_fan = " + str(status_exhaust_fan) + ". status_exhaust_air_timer = " + str(status_exhaust_air_timer))
                 status_exhaust_fan = status_exhaust_fan and not check_result
                 
-                if (status_exhaust_air_timer == True or status_exhaust_fan == True):
+                if (status_exhaust_air_timer == True or status_exhaust_fan == True) and not humidity_calibration:
                     gpio.output(pi_ager_gpio_config.gpio_exhausting_air, pi_ager_names.relay_on)
                     status_exhaust_air = True
                 else:

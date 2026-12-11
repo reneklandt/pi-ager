@@ -1,6 +1,7 @@
 <?php
     # Einstellungen exportieren: muss vor jeder Ausgabe passieren (Datei-Download)
     if (isset($_POST['settings_export'])) {
+        require_once 'modules/csrf_guard.php';
         include 'modules/names.php';
         include 'modules/database.php';
         include 'modules/settings_transfer.php';
@@ -1055,7 +1056,7 @@
                                     if (isset ($_POST['setdatetime'])){
                                         $newdatetime = $_POST['newdatetime'];
                                         if (validateDate($newdatetime) == true) {
-                                            shell_exec('sudo /var/sudowebscript.sh set_time_date ' . '"' . $newdatetime . '"');
+                                            shell_exec('sudo /var/sudowebscript.sh set_time_date ' . escapeshellarg($newdatetime));
                                             echo '<script language="javascript"> alert("'. _('Date/Time') . ' : ' . _('new system date and time set') . '"); </script>';                                
                                         }
                                         else {

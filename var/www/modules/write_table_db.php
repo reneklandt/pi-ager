@@ -16,8 +16,9 @@
         
         unset($_SESSION['agingtable_to_edit']);
         
-        $agingtable_to_edit = $_POST['agingtable_edit'];
-        $maxrow = $_POST['max_row'];
+        $agingtable_to_edit = preg_match('/^[A-Za-z0-9_-]{1,40}$/', strval($_POST['agingtable_edit'] ?? '')) ? $_POST['agingtable_edit'] : '';
+        if ($agingtable_to_edit === '') { exit('invalid agingtable'); }
+        $maxrow = intval($_POST['max_row'] ?? 0);
         $comment = $_POST['comment_edit_agingtable'];
         $index_row = 0;
         $row_id = 1;
@@ -45,10 +46,10 @@
             $data_hours_edit_agingtable = set_null_if_empty($_POST['data_hours_edit_agingtable_'.$index_row]);
             
             if ($index_row == 0){
-                $sql = 'UPDATE agingtable_' . $agingtable_to_edit . ' SET "' . $agingtable_modus_field . '" = ' . $data_modus_edit_agingtable . ', "' . $agingtable_setpoint_humidity_field . '" = ' . $data_setpoint_humidity_edit_agingtable . ', "' . $agingtable_setpoint_temperature_field . '" = ' . $data_setpoint_temperature_edit_agingtable . ', "' . $agingtable_circulation_air_duration_field . '" = ' . $data_circulation_air_duration_edit_agingtable . ', "' . $agingtable_circulation_air_period_field . '" = ' . $data_circulation_air_period_edit_agingtable . ', "' . $agingtable_exhaust_air_duration_field . '" = ' . $data_exhaust_air_duration_edit_agingtable . ', "' . $agingtable_exhaust_air_period_field . '" = ' . $data_exhaust_air_period_edit_agingtable . ', "' . $agingtable_hours_field . '" = ' . $data_hours_edit_agingtable . ', "' . $agingtable_comment_field . '" = "'  . $comment . '" WHERE "' . $id_field . '" =' . $row_id .  ';';
+                $sql = 'UPDATE ' . db_quote_ident('agingtable_' . $agingtable_to_edit) . ' SET "' . $agingtable_modus_field . '" = ' . $data_modus_edit_agingtable . ', "' . $agingtable_setpoint_humidity_field . '" = ' . $data_setpoint_humidity_edit_agingtable . ', "' . $agingtable_setpoint_temperature_field . '" = ' . $data_setpoint_temperature_edit_agingtable . ', "' . $agingtable_circulation_air_duration_field . '" = ' . $data_circulation_air_duration_edit_agingtable . ', "' . $agingtable_circulation_air_period_field . '" = ' . $data_circulation_air_period_edit_agingtable . ', "' . $agingtable_exhaust_air_duration_field . '" = ' . $data_exhaust_air_duration_edit_agingtable . ', "' . $agingtable_exhaust_air_period_field . '" = ' . $data_exhaust_air_period_edit_agingtable . ', "' . $agingtable_hours_field . '" = ' . $data_hours_edit_agingtable . ', "' . $agingtable_comment_field . '" = \''  . SQLite3::escapeString(strval($comment)) . '\' WHERE "' . $id_field . '" =' . $row_id .  ';';
             }
             else{
-                $sql = 'UPDATE agingtable_' . $agingtable_to_edit . ' SET "' . $agingtable_modus_field . '" = ' . $data_modus_edit_agingtable . ', "' . $agingtable_setpoint_humidity_field . '" = ' . $data_setpoint_humidity_edit_agingtable . ', "' . $agingtable_setpoint_temperature_field . '" = ' . $data_setpoint_temperature_edit_agingtable . ', "' . $agingtable_circulation_air_duration_field . '" = ' . $data_circulation_air_duration_edit_agingtable . ', "' . $agingtable_circulation_air_period_field . '" = ' . $data_circulation_air_period_edit_agingtable . ', "' . $agingtable_exhaust_air_duration_field . '" = ' . $data_exhaust_air_duration_edit_agingtable . ', "' . $agingtable_exhaust_air_period_field . '" = ' . $data_exhaust_air_period_edit_agingtable . ', "' . $agingtable_hours_field . '" = ' . $data_hours_edit_agingtable . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
+                $sql = 'UPDATE ' . db_quote_ident('agingtable_' . $agingtable_to_edit) . ' SET "' . $agingtable_modus_field . '" = ' . $data_modus_edit_agingtable . ', "' . $agingtable_setpoint_humidity_field . '" = ' . $data_setpoint_humidity_edit_agingtable . ', "' . $agingtable_setpoint_temperature_field . '" = ' . $data_setpoint_temperature_edit_agingtable . ', "' . $agingtable_circulation_air_duration_field . '" = ' . $data_circulation_air_duration_edit_agingtable . ', "' . $agingtable_circulation_air_period_field . '" = ' . $data_circulation_air_period_edit_agingtable . ', "' . $agingtable_exhaust_air_duration_field . '" = ' . $data_exhaust_air_duration_edit_agingtable . ', "' . $agingtable_exhaust_air_period_field . '" = ' . $data_exhaust_air_period_edit_agingtable . ', "' . $agingtable_hours_field . '" = ' . $data_hours_edit_agingtable . ' WHERE "' . $id_field . '" =' . $row_id .  ';';
             }
             open_connection();
             execute_query($sql);
@@ -223,14 +224,15 @@
         logger('DEBUG', $logstring );
         unset($_POST['delete_agingtable_row_submit']);
         
-        $agingtable_to_edit = $_POST['agingtable_edit'];
+        $agingtable_to_edit = preg_match('/^[A-Za-z0-9_-]{1,40}$/', strval($_POST['agingtable_edit'] ?? '')) ? $_POST['agingtable_edit'] : '';
+        if ($agingtable_to_edit === '') { exit('invalid agingtable'); }
         $_SESSION['agingtable_to_edit'] = $agingtable_to_edit;
-        $agingtable_to_edit_sql = 'agingtable_' . $agingtable_to_edit;
+        $agingtable_to_edit_sql = db_quote_ident('agingtable_' . $agingtable_to_edit);
         $delete_agingtable_row = intval($_POST['delete_agingtable_row']);
         $agingtable_row_array = $_SESSION['agingtable_row_array'];
         $rownumber_to_delete = $agingtable_row_array[$delete_agingtable_row];
 
-        $sql = 'DELETE FROM ' . $agingtable_to_edit_sql . ' WHERE  "id" = ' . $rownumber_to_delete ;
+        $sql = 'DELETE FROM ' . $agingtable_to_edit_sql . ' WHERE  "id" = ' . intval($rownumber_to_delete) ;
 
         open_connection();
         execute_query($sql);
@@ -245,10 +247,11 @@
         logger('DEBUG', $logstring );
         unset($_POST['adding_agingtable_row_submit']);
         
-        $agingtable_to_edit = $_POST['agingtable_edit'];
+        $agingtable_to_edit = preg_match('/^[A-Za-z0-9_-]{1,40}$/', strval($_POST['agingtable_edit'] ?? '')) ? $_POST['agingtable_edit'] : '';
+        if ($agingtable_to_edit === '') { exit('invalid agingtable'); }
         $_SESSION['agingtable_to_edit'] = $agingtable_to_edit;
-        $agingtable_to_edit_sql = 'agingtable_' . $agingtable_to_edit;
-        $add_agingtable_rows = $_POST['adding_agingtable_rows'];
+        $agingtable_to_edit_sql = db_quote_ident('agingtable_' . $agingtable_to_edit);
+        $add_agingtable_rows = min(100, intval($_POST['adding_agingtable_rows'] ?? 0));
         
         $index_row = 0;
         while ($index_row < $add_agingtable_rows) {

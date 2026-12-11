@@ -1,4 +1,5 @@
 <?php 
+    require_once __DIR__ . '/csrf_guard.php';
     include 'names.php';
 
     function open_connection()
@@ -13,8 +14,111 @@
 
     function execute_query($command){
         global $connection;
-        
-        $connection->exec($command);
+
+        # nur genau eine Anweisung ausfuehren (exec() wuerde auch angehaengte Anweisungen ausfuehren)
+        $stmt = @$connection->prepare($command);
+        if ($stmt === false) {
+            error_log('Pi-Ager SQL-Fehler: ' . $connection->lastErrorMsg());
+            return false;
+        }
+        $result = $stmt->execute();
+        if ($result !== false) { $result->finalize(); }
+        $stmt->close();
+        return $result !== false;
+    }
+
+    # Werte immer als Parameter binden (lokal ergaenzt). Zahlen bleiben Zahlen wie bisher.
+    function db_bind_value($stmt, $name, $value) {
+        if (is_int($value) || is_float($value)) {
+            $stmt->bindValue($name, $value, is_int($value) ? SQLITE3_INTEGER : SQLITE3_FLOAT);
+        }
+        elseif ($value === null) {
+            $stmt->bindValue($name, null, SQLITE3_NULL);
+        }
+        elseif (is_string($value) && preg_match('/^-?\d+$/', $value) && strlen($value) < 16) {
+            $stmt->bindValue($name, intval($value), SQLITE3_INTEGER);
+        }
+        elseif (is_string($value) && is_numeric($value) && preg_match('/^-?\d*\.\d+$/', $value)) {
+            $stmt->bindValue($name, floatval($value), SQLITE3_FLOAT);
+        }
+        else {
+            $stmt->bindValue($name, strval($value), SQLITE3_TEXT);
+        }
+    }
+
+    # Zahl fuer SQL ohne Anfuehrungszeichen. Keine Zahl: Spalte bleibt unveraendert (vorher: SQL-Fehler, also auch keine Aenderung).
+    function db_num($value) {
+        global $value_field;
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric(trim($value)))) {
+            return strval(0 + trim(strval($value)));
+        }
+        return db_quote_ident($value_field);
+    }
+
+    function db_quote_ident($name) {
+        return '"' . str_replace('"', '""', $name) . '"';
+    }
+
+    # UPDATE $table SET feld = wert, ... WHERE $where_field = $where_value
+    function db_update_row($table, $values, $where_field, $where_value) {
+        global $connection;
+        $sets = array();
+        $i = 0;
+        foreach ($values as $field => $value) { $sets[] = db_quote_ident($field) . ' = :v' . $i++; }
+        open_connection();
+        $stmt = $connection->prepare('UPDATE ' . db_quote_ident($table) . ' SET ' . implode(', ', $sets) . ' WHERE ' . db_quote_ident($where_field) . ' = :w');
+        if ($stmt !== false) {
+            $i = 0;
+            foreach ($values as $value) { db_bind_value($stmt, ':v' . $i++, $value); }
+            db_bind_value($stmt, ':w', $where_value);
+            $stmt->execute();
+            $stmt->close();
+        }
+        close_database();
+    }
+
+    function db_insert_row($table, $values) {
+        global $connection;
+        $fields = array(); $marks = array();
+        $i = 0;
+        foreach ($values as $field => $value) { $fields[] = db_quote_ident($field); $marks[] = ':v' . $i++; }
+        open_connection();
+        $stmt = $connection->prepare('INSERT INTO ' . db_quote_ident($table) . ' (' . implode(', ', $fields) . ') VALUES (' . implode(', ', $marks) . ')');
+        if ($stmt !== false) {
+            $i = 0;
+            foreach ($values as $value) { db_bind_value($stmt, ':v' . $i++, $value); }
+            $stmt->execute();
+            $stmt->close();
+        }
+        close_database();
+    }
+
+    # Zahl in current_values schreiben (Schluessel wird bei Bedarf angelegt)
+    function write_current_value_num($key, $value) {
+        global $current_values_table, $value_field, $last_change_field, $key_field, $connection;
+        open_connection();
+        $stmt = $connection->prepare('SELECT count(*) AS n FROM ' . db_quote_ident($current_values_table) . ' WHERE ' . db_quote_ident($key_field) . ' = :k');
+        $stmt->bindValue(':k', strval($key), SQLITE3_TEXT);
+        $row = $stmt->execute()->fetchArray(SQLITE3_ASSOC);
+        $stmt->close();
+        close_database();
+        $values = array($value_field => 0 + $value, $last_change_field => get_current_time());
+        if (intval($row['n']) == 0) {
+            db_insert_row($current_values_table, array($key_field => strval($key)) + $values);
+        }
+        else {
+            db_update_row($current_values_table, $values, $key_field, strval($key));
+        }
+    }
+
+    # erste Zeile (id 1) anlegen oder aendern
+    function db_upsert_first_row($table, $id_field, $values) {
+        if (is_table_empty($table) == True) {
+            db_insert_row($table, array($id_field => 1) + $values);
+        }
+        else {
+            db_update_row($table, $values, $id_field, 1);
+        }
     }
     
     function close_database(){
@@ -233,7 +337,7 @@
         global $nextion_table, $id_field, $progress_field, $status_field;
         
         open_connection();
-        $sql = 'UPDATE ' . $nextion_table . ' SET "' . $progress_field . '" = "' . $progress . '" , "' . $status_field . '" = "' . $status . '" WHERE "' . $id_field . '" = 1';
+        $sql = 'UPDATE ' . $nextion_table . ' SET "' . $progress_field . '" = ' . db_num($progress) . ' , "' . $status_field . '" = "' . preg_replace('/[^a-z_ ]/i', '', $status) . '" WHERE "' . $id_field . '" = 1';
         execute_query($sql);
         close_database();        
     }
@@ -444,55 +548,22 @@
     
     function write_telegram_values($telegram_bot_token, $telegram_bot_chatid, $telegram_active){
         global $telegram_table, $telegram_bot_token_field, $telegram_bot_chat_id_field, $telegram_active_field, $telegram_id_field;
-        
-        if (is_table_empty($telegram_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $telegram_table . ' (' . $telegram_id_field . ', ' . $telegram_bot_token_field . ', ' . $telegram_bot_chat_id_field . ', ' . $telegram_active_field . ' ) VALUES (' . '"1"' . ', "' . $telegram_bot_token . '", "'. $telegram_bot_chatid . '", "' . strval($telegram_active) . '")';
-            execute_query($sql);
-            close_database();
-        }
-        else {        
-            open_connection();
-            $sql = 'UPDATE ' . $telegram_table . ' SET "' . $telegram_bot_token_field . '" = "' . $telegram_bot_token . '" , "' . $telegram_bot_chat_id_field . '" = "' . $telegram_bot_chatid . '", "'. $telegram_active_field . '" = ' . $telegram_active . ' WHERE "' . $telegram_id_field . '" = 1';
-            execute_query($sql);
-            close_database();
-        }
+        db_upsert_first_row($telegram_table, $telegram_id_field, array($telegram_bot_token_field => $telegram_bot_token,
+            $telegram_bot_chat_id_field => $telegram_bot_chatid, $telegram_active_field => intval($telegram_active)));
     }
-    
+
     function write_pushover_values($pushover_user_key, $pushover_api_token, $pushover_active){
         global $pushover_table, $pushover_user_key_field, $pushover_api_token_field, $pushover_active_field, $pushover_id_field;
-
-        if (is_table_empty($pushover_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $pushover_table . ' (' . $pushover_id_field . ', ' . $pushover_user_key_field . ', ' . $pushover_api_token_field . ', ' . $pushover_active_field . ' ) VALUES (' . '"1"' . ', "' . $pushover_user_key . '", "'. $pushover_api_token . '", "' . strval($pushover_active) . '")';
-            execute_query($sql);
-            close_database();
-        }
-        else {
-            open_connection();
-            $sql = 'UPDATE ' . $pushover_table . ' SET "' . $pushover_user_key_field . '" = "' . $pushover_user_key . '" , "' . $pushover_api_token_field . '" = "' . $pushover_api_token . '", "'. $pushover_active_field . '" = ' . $pushover_active . ' WHERE "' . $pushover_id_field . '" = 1';
-            execute_query($sql);
-            close_database();
-        }
+        db_upsert_first_row($pushover_table, $pushover_id_field, array($pushover_user_key_field => $pushover_user_key,
+            $pushover_api_token_field => $pushover_api_token, $pushover_active_field => intval($pushover_active)));
     }
-    
+
     function write_mqtt_values($broker_address, $mqtt_port, $mqtt_username, $mqtt_password, $mqtt_active){
         global $config_mqtt_table, $broker_address_field, $port_field, $username_field, $password_field, $mqtt_active_field, $id_field;
-        
-        if (is_table_empty($config_mqtt_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $config_mqtt_table . ' (' . $id_field . ', ' . $broker_address_field . ', ' . $port_field . ', ' . $username_field . ', ' . $password_field . ', ' . $mqtt_active_field . ' ) VALUES (' . '"1"' . ', "' . $broker_address . '", "'. strval($mqtt_port) . '", "' . $mqtt_username . '", "' . $mqtt_password . '", "' . strval($mqtt_active) . '")';
-            execute_query($sql);
-            close_database();
-        }
-        else {        
-            open_connection();
-            $sql = 'UPDATE ' . $config_mqtt_table . ' SET "' . $broker_address_field . '" = "' . $broker_address . '" , "' . $port_field . '" = "' . strval($mqtt_port) . '" , "' . $username_field . '" = "' . $mqtt_username . '" , "' . $password_field . '" = "' . $mqtt_password . '", "'. $mqtt_active_field . '" = ' . strval($mqtt_active) . ' WHERE "' . $id_field . '" = 1';
-            execute_query($sql);
-            close_database();
-        }
+        db_upsert_first_row($config_mqtt_table, $id_field, array($broker_address_field => $broker_address, $port_field => intval($mqtt_port),
+            $username_field => $mqtt_username, $password_field => $mqtt_password, $mqtt_active_field => intval($mqtt_active)));
     }
-        
+
     function write_dummy_mailserver_values() {
         global $mailserver_table, $mailserver_id_field, $mailserver_server_field, $mailserver_user_field, $mailserver_port_field;
         
@@ -506,70 +577,45 @@
     
     function write_mailserver_values($mailserver_server, $mailserver_user, $mailserver_port){
         global $mailserver_table, $mailserver_id_field, $mailserver_server_field, $mailserver_user_field, $mailserver_port_field;
-        
-        open_connection();
-        $sql = 'UPDATE ' . $mailserver_table . ' SET "' . $mailserver_server_field . '" = "' . $mailserver_server . '" , "' . $mailserver_user_field . '" = "' . $mailserver_user . '" , "' . $mailserver_port_field . '" = "' . $mailserver_port. '" WHERE "' . $mailserver_id_field . '" = 1';
-        execute_query($sql);
-        close_database();
+        db_update_row($mailserver_table, array($mailserver_server_field => $mailserver_server, $mailserver_user_field => $mailserver_user,
+            $mailserver_port_field => intval($mailserver_port)), $mailserver_id_field, 1);
     }
-    
+
     function write_mail_recipient_values($e_mail_recipients_id, $e_mail_recipients_to_mail, $e_mail_recipients_active){
         global $email_recipients_table, $e_mail_recipients_to_mail_field, $e_mail_recipients_active_field, $e_mail_recipients_id_field;
-        
+        $values = array($e_mail_recipients_to_mail_field => $e_mail_recipients_to_mail, $e_mail_recipients_active_field => intval($e_mail_recipients_active));
         if (is_table_empty($email_recipients_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $email_recipients_table . ' (' . $e_mail_recipients_id_field . ', ' . $e_mail_recipients_to_mail_field . ', ' . $e_mail_recipients_active_field . ' ) VALUES (' . '"1"' . ', "' . $e_mail_recipients_to_mail . '", "' . strval($e_mail_recipients_active) . '")';
-            execute_query($sql);
-            close_database();    
+            db_insert_row($email_recipients_table, array($e_mail_recipients_id_field => 1) + $values);
         }
         else {
-            open_connection();
-            $sql = 'UPDATE ' . $email_recipients_table . ' SET "' . $e_mail_recipients_to_mail_field . '" = "' . $e_mail_recipients_to_mail . '" , "' . $e_mail_recipients_active_field . '" = "' . $e_mail_recipients_active . '" WHERE "' . $e_mail_recipients_id_field . '" = ' . $e_mail_recipients_id;
-            execute_query($sql);
-            close_database();
+            db_update_row($email_recipients_table, $values, $e_mail_recipients_id_field, intval($e_mail_recipients_id));
         }
     }
-    
+
     function write_messenger_values($messenger_id, $messenger_exception, $messenger_e_mail, $messenger_pushover, $messenger_telegram, $messenger_alarm, $messenger_raise_exception, $messenger_active ){
         global $messenger_table, $messenger_id_field, $messenger_exception_field, $messenger_e_mail_field, $messenger_pushover_field, $messenger_telegram_field, $messenger_alarm_field, $messenger_raise_exception_field, $messenger_active_field;
-        open_connection();
-        $sql = 'UPDATE ' . $messenger_table . ' SET "' . $messenger_exception_field . '" = "' . $messenger_exception . '" , "' . $messenger_e_mail_field . '" = "' . $messenger_e_mail . '" , "' . $messenger_pushover_field . '" = "' . $messenger_pushover . '" , "' . $messenger_telegram_field . '" = "' . $messenger_telegram . '" , "' . $messenger_alarm_field . '" = "' . $messenger_alarm . '" , "' . $messenger_raise_exception_field . '" = "' . $messenger_raise_exception . '" , "' . $messenger_active_field . '" = "' . $messenger_active . '" WHERE "' . $messenger_id_field . '" = ' . $messenger_id ;
-        
-        execute_query($sql);
-        
-        close_database();
+        db_update_row($messenger_table, array($messenger_exception_field => $messenger_exception, $messenger_e_mail_field => $messenger_e_mail,
+            $messenger_pushover_field => $messenger_pushover, $messenger_telegram_field => $messenger_telegram, $messenger_alarm_field => $messenger_alarm,
+            $messenger_raise_exception_field => $messenger_raise_exception, $messenger_active_field => $messenger_active), $messenger_id_field, intval($messenger_id));
     }
-    
+
     function write_event_values($event_id, $event_event, $event_e_mail, $event_pushover, $event_telegram, $event_alarm, $event_eventtext, $event_active ){
         global $messenger_event_table, $event_id_field, $event_event_field, $event_e_mail_field, $event_pushover_field, $event_telegram_field, $event_alarm_field, $event_eventtext_field, $event_active_field;
-        open_connection();
-        $sql = 'UPDATE ' . $messenger_event_table . ' SET "' . $event_event_field . '" = "' . $event_event . '" , "' . $event_e_mail_field . '" = "' . $event_e_mail . '" , "' . $event_pushover_field . '" = "' . $event_pushover . '" , "' . $event_telegram_field . '" = "' . $event_telegram . '" , "' . $event_alarm_field . '" = "' . $event_alarm . '" , "' . $event_eventtext_field . '" = "' . $event_eventtext . '" , "' . $event_active_field . '" = "' . $event_active . '" WHERE "' . $event_id_field . '" = ' . $event_id ;
-        
-        execute_query($sql);
-        
-        close_database();
+        db_update_row($messenger_event_table, array($event_event_field => $event_event, $event_e_mail_field => $event_e_mail,
+            $event_pushover_field => $event_pushover, $event_telegram_field => $event_telegram, $event_alarm_field => $event_alarm,
+            $event_eventtext_field => $event_eventtext, $event_active_field => $event_active), $event_id_field, intval($event_id));
     }
-    
+
     function write_alarm_values($alarm_id, $alarm_alarm, $alarm_replication, $alarm_sleep, $alarm_high_time, $alarm_low_time, $alarm_waveform, $alarm_frequency ){
         global $alarm_table, $alarm_id_field, $alarm_alarm_field, $alarm_replication_field, $alarm_sleep_field, $alarm_high_time_field, $alarm_low_time_field, $alarm_waveform_field, $alarm_frequency_field;
-        open_connection();
-        $sql = 'UPDATE ' . $alarm_table . ' SET "' . $alarm_alarm_field . '" = "' . $alarm_alarm . '" , "' . $alarm_replication_field . '" = "' . $alarm_replication . '" , "' . $alarm_sleep_field . '" = "' . $alarm_sleep . '" , "' . $alarm_high_time_field . '" = "' . $alarm_high_time . '" , "' . $alarm_low_time_field . '" = "' . $alarm_low_time . '" , "' . $alarm_waveform_field . '" = "' . $alarm_waveform . '" , "' . $alarm_frequency_field . '" = "' . $alarm_frequency . '" WHERE "' . $alarm_id_field . '" = ' . $alarm_id ;
-        
-        execute_query($sql);
-        
-        close_database();
-        
+        db_update_row($alarm_table, array($alarm_alarm_field => $alarm_alarm, $alarm_replication_field => $alarm_replication, $alarm_sleep_field => $alarm_sleep,
+            $alarm_high_time_field => $alarm_high_time, $alarm_low_time_field => $alarm_low_time, $alarm_waveform_field => $alarm_waveform,
+            $alarm_frequency_field => $alarm_frequency), $alarm_id_field, intval($alarm_id));
     }
 
     function write_customtime($new_customtime){
         global $value_field, $key_field, $config_settings_table, $customtime_for_diagrams_key;
-        
-        open_connection();
-        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . $new_customtime . ' WHERE ' . $key_field . ' = "' . $customtime_for_diagrams_key . '";';
-
-        execute_query($sql);
-        
-        close_database();
+        db_update_row($config_settings_table, array($value_field => intval($new_customtime)), $key_field, $customtime_for_diagrams_key);
     }
 
     function write_diagram_modus($diagram_modus_name){
@@ -600,33 +646,25 @@
  
     function add_alarm($alarm_alarm, $alarm_replication, $alarm_sleep, $alarm_high_time, $alarm_low_time, $alarm_waveform, $alarm_frequency ){
         global $alarm_table, $alarm_id_field, $alarm_alarm_field, $alarm_replication_field, $alarm_sleep_field, $alarm_high_time_field, $alarm_low_time_field, $alarm_waveform_field, $alarm_frequency_field;
-        open_connection();
-        $sql = 'INSERT INTO ' . $alarm_table . ' ("' . $alarm_alarm_field . '","' . $alarm_replication_field . '","' . $alarm_sleep_field . '","' . $alarm_high_time_field . '","' . $alarm_low_time_field . '","' . $alarm_waveform_field . '","' . $alarm_frequency_field . '") VALUES ("' . $alarm_alarm .'",' . $alarm_replication .',' . $alarm_sleep .',' . $alarm_high_time .',' . $alarm_low_time .',"' . $alarm_waveform .'",' . $alarm_frequency . ')';
-            
-        execute_query($sql);
-        
-        close_database();        
+        db_insert_row($alarm_table, array($alarm_alarm_field => strval($alarm_alarm), $alarm_replication_field => intval($alarm_replication),
+            $alarm_sleep_field => floatval($alarm_sleep), $alarm_high_time_field => floatval($alarm_high_time), $alarm_low_time_field => floatval($alarm_low_time),
+            $alarm_waveform_field => strval($alarm_waveform), $alarm_frequency_field => floatval($alarm_frequency)));
     }
-    
+
     function add_messenger($add_messenger_exception, $add_checked_messenger_e_mail, $add_checked_messenger_pushover, $add_checked_messenger_telegram, $add_messenger_alarm, $add_checked_messenger_raise_exeption, $add_checked_messenger_active ){
-        global $messenger_table, $messenger_id_field, $messenger_exception_field, $messenger_e_mail_field, $messenger_pushover_field, $messenger_telegram_field, $messenger_alarm_field, $messenger_raise_exception_field, $messenger_active_field;;
-        open_connection();
-        $sql = 'INSERT INTO ' . $messenger_table . ' ("' . $messenger_exception_field . '","' . $messenger_e_mail_field . '","' . $messenger_pushover_field . '","' . $messenger_telegram_field . '","' . $messenger_alarm_field . '","' . $messenger_raise_exception_field . '","' . $messenger_active_field . '") VALUES ("' . $add_messenger_exception .'",' . $add_checked_messenger_e_mail .',' . $add_checked_messenger_pushover .',' . $add_checked_messenger_telegram .',"' . $add_messenger_alarm .'",' . $add_checked_messenger_raise_exeption .',' . $add_checked_messenger_active . ')';
-        execute_query($sql);
-        
-        close_database();
+        global $messenger_table, $messenger_id_field, $messenger_exception_field, $messenger_e_mail_field, $messenger_pushover_field, $messenger_telegram_field, $messenger_alarm_field, $messenger_raise_exception_field, $messenger_active_field;
+        db_insert_row($messenger_table, array($messenger_exception_field => strval($add_messenger_exception), $messenger_e_mail_field => intval($add_checked_messenger_e_mail),
+            $messenger_pushover_field => intval($add_checked_messenger_pushover), $messenger_telegram_field => intval($add_checked_messenger_telegram),
+            $messenger_alarm_field => strval($add_messenger_alarm), $messenger_raise_exception_field => intval($add_checked_messenger_raise_exeption),
+            $messenger_active_field => intval($add_checked_messenger_active)));
     }
-    
+
     function add_mail_recipient($add_e_mail_recipients_to_mail, $add_e_mail_recipients_active){
         global $email_recipients_table, $e_mail_recipients_to_mail_field, $e_mail_recipients_active_field;
-        open_connection();
-        $sql = 'INSERT INTO ' . $email_recipients_table . ' ("'. $e_mail_recipients_to_mail_field . '","' . $e_mail_recipients_active_field . '") VALUES ( "' . $add_e_mail_recipients_to_mail . '" , ' . $add_e_mail_recipients_active . ')';
-
-        execute_query($sql);
-        
-        close_database();
+        db_insert_row($email_recipients_table, array($e_mail_recipients_to_mail_field => strval($add_e_mail_recipients_to_mail),
+            $e_mail_recipients_active_field => intval($add_e_mail_recipients_active)));
     }
-    
+
     function write_agingtable($agingtable){
         global $value_field, $last_change_field, $key_field, $config_settings_table, $agingtable_key;
         
@@ -641,16 +679,17 @@
     
     function delete_row_from_table($tablename, $id_field, $row_id){
         open_connection();
-        $sql = 'DELETE FROM ' . $tablename . ' WHERE  "' . $id_field . '" = ' . $row_id;
+        $sql = 'DELETE FROM ' . db_quote_ident($tablename) . ' WHERE ' . db_quote_ident($id_field) . ' = ' . intval($row_id);
         execute_query($sql);
-        
         close_database();
     }
-    
-  
+
     function delete_agingtable($agingtable){
         global  $config_settings_table, $id_field, $agingtables_table, $agingtable_key;
         
+        if (!preg_match('/^[A-Za-z0-9_-]{1,40}$/', strval($agingtable))) {
+            return FALSE;
+        }
         $id_agingtable_to_delete = get_agingtable_id_by_name($agingtable);
         $id_chosen_agingtable = get_table_value($config_settings_table, $agingtable_key);
 
@@ -660,7 +699,7 @@
         else {
             open_connection();
             
-            $sql = 'DROP TABLE agingtable_' . $agingtable;
+            $sql = 'DROP TABLE ' . db_quote_ident('agingtable_' . $agingtable);
             execute_query($sql);
             
             $sql = 'DELETE FROM ' . $agingtables_table . ' WHERE "' . $id_field . '" = "' . $id_agingtable_to_delete . '"';
@@ -771,8 +810,9 @@
         global $value_field, $last_change_field, $key_field, $loglevel_console_key, $loglevel_file_key, $debug_table;
         
         open_connection();
-        $sql = 'UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . $chosen_loglevel_file . ' WHERE ' . $key_field . ' = "' . $loglevel_file_key . '";';
-        $sql = $sql . ' UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . $chosen_loglevel_console . ' WHERE ' . $key_field . ' = "' . $loglevel_console_key . '";';
+        # zwei getrennte Anweisungen (execute_query fuehrt nur eine aus)
+        execute_query('UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . db_num($chosen_loglevel_file) . ' WHERE ' . $key_field . ' = "' . $loglevel_file_key . '"');
+        $sql = 'UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . db_num($chosen_loglevel_console) . ' WHERE ' . $key_field . ' = "' . $loglevel_console_key . '"';
         execute_query($sql);
         
         close_database();
@@ -815,8 +855,9 @@
         global $value_field, $last_change_field, $key_field, $agingtable_days_in_seconds_debug_key, $measuring_interval_debug_key, $debug_table;
         
         open_connection();
-        $sql = 'UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . $chosen_measuring_interval_debug . ' WHERE ' . $key_field . ' = "' . $measuring_interval_debug_key . '";';
-        $sql = $sql . ' UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . $chosen_agingtable_days_in_seconds_debug . ' WHERE ' . $key_field . ' = "' . $agingtable_days_in_seconds_debug_key . '";';
+        # zwei getrennte Anweisungen (execute_query fuehrt nur eine aus)
+        execute_query('UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . db_num($chosen_measuring_interval_debug) . ' WHERE ' . $key_field . ' = "' . $measuring_interval_debug_key . '"');
+        $sql = 'UPDATE ' . $debug_table . ' SET "' . $value_field . '" = ' . db_num($chosen_agingtable_days_in_seconds_debug) . ' WHERE ' . $key_field . ' = "' . $agingtable_days_in_seconds_debug_key . '"';
         execute_query($sql);
         
         close_database();
@@ -826,7 +867,7 @@
         global $value_field, $key_field, $config_settings_table, $sensorbus_key;
         
         open_connection();
-        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($chosen_busvalue) . ' WHERE ' . $key_field . ' = "' . $sensorbus_key . '";';
+        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($chosen_busvalue) . ' WHERE ' . $key_field . ' = "' . $sensorbus_key . '";';
         execute_query($sql);
         
         close_database();
@@ -836,7 +877,7 @@
         global $value_field, $key_field, $config_settings_table, $sensortype_key;
         
         open_connection();
-        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($chosen_sensorvalue) . ' WHERE ' . $key_field . ' = "' . $sensortype_key . '";';
+        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($chosen_sensorvalue) . ' WHERE ' . $key_field . ' = "' . $sensortype_key . '";';
         execute_query($sql);
         
         close_database();
@@ -846,7 +887,7 @@
         global $value_field, $key_field, $config_settings_table, $sensorsecondtype_key;
         
         open_connection();
-        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($chosen_sensorvalue) . ' WHERE ' . $key_field . ' = "' . $sensorsecondtype_key . '";';
+        $sql = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($chosen_sensorvalue) . ' WHERE ' . $key_field . ' = "' . $sensorsecondtype_key . '";';
         execute_query($sql);
         
         close_database();
@@ -858,9 +899,9 @@
         global $value_field, $last_change_field, $key_field, $config_settings_table, $modus_key, $setpoint_temperature_key, $setpoint_humidity_key, $circulation_air_period_key, $circulation_air_duration_key, $exhaust_air_period_key, $exhaust_air_duration_key;
         open_connection();
 
-        $sql_statement = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $modus_key . '";';
-        $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($setpoint_temperature) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $setpoint_temperature_key .'";';
-        $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($setpoint_humidity) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $setpoint_humidity_key . '";';
+        $sql_statement = 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $modus_key . '";';
+        $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($setpoint_temperature) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $setpoint_temperature_key .'";';
+        $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($setpoint_humidity) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $setpoint_humidity_key . '";';
         $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($circulation_air_period * 60) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $circulation_air_period_key . '";';
         $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($circulation_air_duration * 60) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $circulation_air_duration_key . '";';
         $sql_statement = $sql_statement . 'UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($exhaust_air_period * 60) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $exhaust_air_period_key . '";';
@@ -887,40 +928,40 @@
         
         open_connection();
 
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($cooling_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($heating_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($cooling_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_offset_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($heating_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_offset_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($humidifier_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($dehumidifier_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_hysteresis_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($humidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_offset_key . '"');        
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($dehumidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_hysteresis_offset_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($saturation_point) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $saturation_point_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($delay_humidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $delay_humidify_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($delay_dehumidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_turn_off_delay_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($uv_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $uv_modus_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($cooling_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($heating_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($cooling_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($heating_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($humidifier_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($dehumidifier_hysteresis) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_hysteresis_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($humidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_offset_key . '"');        
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($dehumidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($saturation_point) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $saturation_point_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($delay_humidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $delay_humidify_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($delay_dehumidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $dehumidifier_turn_off_delay_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($uv_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $uv_modus_key . '"');
         get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval(($uv_duration * 60)) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $uv_duration_key . '"');
         get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval(($uv_period *60)) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $uv_period_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_on_uv_hour) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_on_uv_hour_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_on_uv_minute) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_on_uv_minute_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($light_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $light_modus_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_on_uv_hour) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_on_uv_hour_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_on_uv_minute) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_on_uv_minute_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($light_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $light_modus_key . '"');
         get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval(($light_duration * 60)) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $light_duration_key . '"');
         get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval(($light_period * 60)) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $light_period_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_on_light_hour) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $switch_on_light_hour_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_on_light_minute) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $switch_on_light_minute_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($dehumidifier_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $dehumidifier_modus_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($failure_temperature_delta) . ' WHERE ' . $key_field . ' = "' . $failure_temperature_delta_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($failure_humidity_delta) . ' WHERE ' . $key_field . ' = "' . $failure_humidity_delta_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($internal_temperature_low_limit) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_low_limit_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($internal_temperature_high_limit) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_high_limit_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($internal_temperature_hysteresis) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_hysteresis_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($shutdown_on_batlow) . ' WHERE ' . $key_field . ' = "' . $shutdown_on_batlow_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($delay_cooler) . ' WHERE ' . $key_field . ' = "' . $delay_cooler_key . '"'); 
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($dewpoint_check) . ' WHERE ' . $key_field . ' = "' . $dewpoint_check_key . '"');        
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($uv_check) . ' WHERE ' . $key_field . ' = "' . $uv_check_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($delay_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $delay_monitoring_humidifier_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($tolerance_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $tolerance_monitoring_humidifier_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($check_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $check_monitoring_humidifier_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_on_light_hour) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $switch_on_light_hour_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_on_light_minute) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $switch_on_light_minute_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($dehumidifier_modus) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' = "' . $dehumidifier_modus_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($failure_temperature_delta) . ' WHERE ' . $key_field . ' = "' . $failure_temperature_delta_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($failure_humidity_delta) . ' WHERE ' . $key_field . ' = "' . $failure_humidity_delta_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($internal_temperature_low_limit) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_low_limit_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($internal_temperature_high_limit) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_high_limit_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($internal_temperature_hysteresis) . ' WHERE ' . $key_field . ' = "' . $internal_temperature_hysteresis_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($shutdown_on_batlow) . ' WHERE ' . $key_field . ' = "' . $shutdown_on_batlow_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($delay_cooler) . ' WHERE ' . $key_field . ' = "' . $delay_cooler_key . '"'); 
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($dewpoint_check) . ' WHERE ' . $key_field . ' = "' . $dewpoint_check_key . '"');        
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($uv_check) . ' WHERE ' . $key_field . ' = "' . $uv_check_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($delay_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $delay_monitoring_humidifier_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($tolerance_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $tolerance_monitoring_humidifier_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($check_monitoring_humidifier) . ' WHERE ' . $key_field . ' = "' . $check_monitoring_humidifier_key . '"');
         close_database();
         }
 
@@ -928,8 +969,8 @@
         global $config_settings_table, $value_field, $last_change_field, $key_field, $humidifier_hysteresis_offset_key, $delay_humidify_key;
         
         open_connection();
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($delay_humidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $delay_humidify_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($humidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($delay_humidify) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $delay_humidify_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($humidifier_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $humidifier_hysteresis_offset_key . '"');
         close_database();
     }
     
@@ -937,8 +978,8 @@
         global $config_settings_table, $value_field, $last_change_field, $key_field, $cooling_hysteresis_offset_key, $heating_hysteresis_offset_key;
         
         open_connection();
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($cooling_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_offset_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($heating_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($cooling_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $cooling_hysteresis_offset_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($heating_hysteresis_offset) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $heating_hysteresis_offset_key . '"');
         close_database();
     }
        
@@ -955,35 +996,35 @@
         
         open_connection();
         
-      #  get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($sensortype) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $sensortype_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($language) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $language_key . '"');
+      #  get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($sensortype) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $sensortype_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($language) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $language_key . '"');
  
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($temp_sensor1) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat1_sensortype_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($temp_sensor2) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat2_sensortype_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($temp_sensor3) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat3_sensortype_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($temp_sensor4) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat4_sensortype_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_control_uv_light_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_control_uv_light_key . '"');
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($switch_control_light_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_control_light_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($temp_sensor1) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat1_sensortype_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($temp_sensor2) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat2_sensortype_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($temp_sensor3) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat3_sensortype_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($temp_sensor4) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $meat4_sensortype_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_control_uv_light_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_control_uv_light_key . '"');
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($switch_control_light_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $switch_control_light_key . '"');
 
-        get_query_result('UPDATE ' . $config_current_check_table . ' SET "' . $current_check_active_field . '" = ' . strval($current_check_active_admin) . ' , "' . $current_threshold_field . '" = ' . strval($current_threshold_admin) . ' , "' . $repeat_event_cycle_field . '" = ' . strval($repeat_event_cycle_admin) . ' WHERE "' . $id_field . '" = 1');
+        get_query_result('UPDATE ' . $config_current_check_table . ' SET "' . $current_check_active_field . '" = ' . db_num($current_check_active_admin) . ' , "' . $current_threshold_field . '" = ' . db_num($current_threshold_admin) . ' , "' . $repeat_event_cycle_field . '" = ' . db_num($repeat_event_cycle_admin) . ' WHERE "' . $id_field . '" = 1');
       
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($referenceunit_scale1) . ' WHERE ' . $key_field . ' = "' . $referenceunit_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($measuring_interval_scale1) . ' WHERE ' . $key_field . ' = "' . $scale_measuring_interval_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($measuring_duration_scale1) . ' WHERE ' . $key_field . ' = "' . $measuring_duration_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($saving_period_scale1) . ' WHERE ' . $key_field . ' = "' . $saving_period_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($samples_scale1) . ' WHERE ' . $key_field . ' = "' . $samples_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($spikes_scale1) . ' WHERE ' . $key_field . ' = "' . $spikes_key . '"');
-        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . strval($offset_scale1) . ' WHERE ' . $key_field . ' = "' . $offset_key . '"');        
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($take_off_weight_scale1_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $take_off_weight_scale1_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($referenceunit_scale1) . ' WHERE ' . $key_field . ' = "' . $referenceunit_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($measuring_interval_scale1) . ' WHERE ' . $key_field . ' = "' . $scale_measuring_interval_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($measuring_duration_scale1) . ' WHERE ' . $key_field . ' = "' . $measuring_duration_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($saving_period_scale1) . ' WHERE ' . $key_field . ' = "' . $saving_period_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($samples_scale1) . ' WHERE ' . $key_field . ' = "' . $samples_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($spikes_scale1) . ' WHERE ' . $key_field . ' = "' . $spikes_key . '"');
+        get_query_result('UPDATE ' . $settings_scale1_table . ' SET "' . $value_field . '" = ' . db_num($offset_scale1) . ' WHERE ' . $key_field . ' = "' . $offset_key . '"');        
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($take_off_weight_scale1_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $take_off_weight_scale1_key . '"');
         
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($referenceunit_scale2) . ' WHERE ' . $key_field . ' = "' . $referenceunit_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($measuring_interval_scale2) . ' WHERE ' . $key_field . ' = "' . $scale_measuring_interval_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($measuring_duration_scale2) . ' WHERE ' . $key_field . ' = "' . $measuring_duration_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($saving_period_scale2) . ' WHERE ' . $key_field . ' = "' . $saving_period_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($samples_scale2) . ' WHERE ' . $key_field . ' = "' . $samples_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($spikes_scale2) . ' WHERE ' . $key_field . ' = "' . $spikes_key . '"');
-        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . strval($offset_scale2) . ' WHERE ' . $key_field . ' = "' . $offset_key . '"');       
-        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . strval($take_off_weight_scale2_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $take_off_weight_scale2_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($referenceunit_scale2) . ' WHERE ' . $key_field . ' = "' . $referenceunit_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($measuring_interval_scale2) . ' WHERE ' . $key_field . ' = "' . $scale_measuring_interval_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($measuring_duration_scale2) . ' WHERE ' . $key_field . ' = "' . $measuring_duration_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($saving_period_scale2) . ' WHERE ' . $key_field . ' = "' . $saving_period_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($samples_scale2) . ' WHERE ' . $key_field . ' = "' . $samples_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($spikes_scale2) . ' WHERE ' . $key_field . ' = "' . $spikes_key . '"');
+        get_query_result('UPDATE ' . $settings_scale2_table . ' SET "' . $value_field . '" = ' . db_num($offset_scale2) . ' WHERE ' . $key_field . ' = "' . $offset_key . '"');       
+        get_query_result('UPDATE ' . $config_settings_table . ' SET "' . $value_field . '" = ' . db_num($take_off_weight_scale2_admin) . ' , "' . $last_change_field . '" = ' . strval(get_current_time()) . ' WHERE ' . $key_field . ' ="' . $take_off_weight_scale2_key . '"');
         
         close_database();
     }
@@ -1011,10 +1052,11 @@
     }
     
     function set_null_if_empty($value){
-        if ($value == '' OR $value == NULL){
-            $value = 'NULL';
+        # leer oder keine Zahl -> NULL (Wert landet ohne Anfuehrungszeichen im SQL)
+        if ($value === null || trim(strval($value)) === '' || !is_numeric(trim(strval($value)))) {
+            return 'NULL';
         }
-        return $value;
+        return strval(0 + trim(strval($value)));
     }
     //Statistik Tabellen leeren
     function delete_statistic_tables()
@@ -1123,44 +1165,18 @@
     
     function write_backupvalues($backup_nfsvol, $backup_number_of_backups, $backup_name, $backup_nfsopt, $backup_active){
         global $id_field, $backup_table, $backup_nfsvol_field, $backup_number_of_backups_field, $backup_name_field, $backup_nfsopt_field, $backup_active_field;
-        
-        if (is_table_empty($backup_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $backup_table . ' (' . $id_field . ', ' . $backup_nfsvol_field . ', ' . $backup_number_of_backups_field . ', ' . $backup_name_field . ', ' . $backup_nfsopt_field . ', ' . $backup_active_field . ' ) VALUES (' . '"1"' . ', "' . $backup_nfsvol . '", "' .  strval($backup_number_of_backups) . '", "' . $backup_name . '", "' . $backup_nfsopt . '", "' . strval($backup_active) . '")';
-            execute_query($sql);
-            close_database();
-        }
-        else {
-            open_connection();
-            $sql = 'UPDATE ' . $backup_table . ' SET "' . $backup_nfsvol_field . '" = "' . $backup_nfsvol . '" , "' .  $backup_number_of_backups_field . '" = "' . $backup_number_of_backups . '" , "' . $backup_name_field . '" = "' . $backup_name . '" , "' . $backup_nfsopt_field . '" = "' . $backup_nfsopt . '" , "' . $backup_active_field . '" = "' . $backup_active . '" ' . ' WHERE ' . $id_field . ' = 1';
-            execute_query($sql);
-            close_database();
-        }
+        db_upsert_first_row($backup_table, $id_field, array($backup_nfsvol_field => strval($backup_nfsvol), $backup_number_of_backups_field => intval($backup_number_of_backups),
+            $backup_name_field => strval($backup_name), $backup_nfsopt_field => strval($backup_nfsopt), $backup_active_field => intval($backup_active)));
     }
-    
+
     function write_defrost_values($defrost_temperature, $defrost_cycle_hours, $defrost_active, $defrost_circulate_air){
         global $id_field, $defrost_table, $defrost_temperature_field, $defrost_cycle_hours_field, $defrost_active_field, $defrost_circulate_air_field ;
-        
-        if (is_table_empty($defrost_table) == True) {
-            open_connection();
-            $sql = 'INSERT INTO ' . $defrost_table . ' (' . $id_field . ', ' . $defrost_active_field . ', ' . $defrost_temperature_field . ', ' . $defrost_cycle_hours_field . ', ' . $defrost_circulate_air_field . ') VALUES (' . '"1"' . ', "' . strval($defrost_active) . '", "' .  strval($defrost_temperature) . '", "' . strval($defrost_cycle_hours) . '", "' . strval($defrost_circulate_air_field) . '")';
-            execute_query($sql);
-            close_database();
-        }
-        else {
-            open_connection();
-            $sql = 'UPDATE ' . $defrost_table . ' SET "' . $defrost_active_field . '" = "' . $defrost_active . '" , "' .  $defrost_temperature_field . '" = "' . $defrost_temperature . '" , "' . $defrost_cycle_hours_field . '" = "' . $defrost_cycle_hours . '" , "' . $defrost_circulate_air_field . '" = "' . $defrost_circulate_air . '" ' . ' WHERE ' . $id_field . ' = 1';
-            execute_query($sql);
-            close_database();
-        }
+        db_upsert_first_row($defrost_table, $id_field, array($defrost_active_field => intval($defrost_active), $defrost_temperature_field => floatval($defrost_temperature),
+            $defrost_cycle_hours_field => intval($defrost_cycle_hours), $defrost_circulate_air_field => intval($defrost_circulate_air)));
     }
-    
+
     function write_table_value($table, $field_key, $key, $field_value, $value){
-        open_connection();
-        $sql = 'UPDATE ' . $table . ' SET "' . $field_value . '" = "' . $value . '" WHERE "' . $field_key . '" = "' . $key .'"';
-        execute_query($sql);
-        
-        close_database();
+        db_update_row($table, array($field_value => $value), $field_key, $key);
     }
 
     function get_alarm_names(){
