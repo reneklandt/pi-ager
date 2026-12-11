@@ -43,15 +43,7 @@ Die alte Automatik wird mit `python3 -m piager.sim.vergleich [h] [außen] [soll_
    - Bei großem Temperaturunterschied zur Außenluft läuft die Abluft nur in Stößen.
    - Obergrenze ist die maximal erreichbare Feuchte.
 
-Ergebnis im Modell (48 bzw. 72 h, ausgewertet ohne die ersten 6 h):
-
-| Außen / Soll | Kompressorstarts/h | Temperatur im Band | Wechsel Be-/Entfeuchten | Feuchte im Band |
-|---|---|---|---|---|
-| 20 °C / 12 °C 80 % | 2,31 → 0,62 | 50 % → 91 % | 454 → 0 | 61 % → 87 % |
-| 12 °C / 12 °C 80 % | 0,71 → 0,07 | 80 % → 98 % | 879 → 8 | 47 % → 82 % |
-| 8 °C / 12 °C 80 % | – | 94 % → 98 % | 1008 → 32 | 42 % → 80 % |
-| 3 °C / 16 °C 85 % | – | 31 % → 98 % | 1355 → 177 | 46 % → 65 % |
-| 28 °C / 14 °C 75 % | 1,81 → 0,93 | 42 % → 88 % | 142 → 0 | 65 % → 82 % |
+Ergebnisse im Modell: siehe Abschnitt „Ergebnisse Schrankmodell“ weiter unten.
 
 Das Modell ist eine Näherung. Die Lernfunktion passt die Schaltpunkte am echten Schrank an.
 
@@ -97,22 +89,27 @@ Kühlleistung, Abtauen braucht Wärme aus Luft und Heizung.
 
 | Lage (außen / Soll) | Temperatur im Band | Feuchte im Band | Be↔Ent-Wechsel | Kompressor-Laufzeit | Kühlleistung min. | Abtauvorgänge |
 |---|---|---|---|---|---|---|
-| 25 °C / 3 °C 80 % (Sommer, Fleisch) | 1,5 % → 98,8 % | 29 % → 79 % | 1 → 0 | 65 h → 29 h | 26 % → 72 % | 12 → 1 |
-| 20 °C / 3 °C 80 % | 54 % → 100 % | 44 % → 78 % | 65 → 2 | 60 h → 16 h | 55 % → 95 % | 12 → 0 |
-| 12 °C / 3 °C 80 % | 60 % → 99,7 % | 63 % → 84 % | 373 → 2 | 44 h → 9 h | 78 % → 99 % | 12 → 0 |
-| 20 °C / 12 °C 80 % | 59 % → 96 % | 58 % → 85 % | 843 → 12 | 24 h → 4 h | – | 0 → 0 |
-| 12 °C / 12 °C 80 % | 82 % → 98 % | 47 % → 74 % | 1371 → 2 | 4,5 h → 0,3 h | – | 0 → 0 |
-| 3 °C / 16 °C 85 % (Winter, heizen) | 31 % → 97 % | 46 % → 66 % | 1355 → 194 | – | – | – |
-| 28 °C / 14 °C 75 % | 40 % → 93 % | 67 % → 82 % | 344 → 2 | 43 h → 6 h | 60 % → 98 % | 0 → 0 |
+| 25 °C / 3 °C 80 % (Sommer, Fleisch) | 87,3 % → 98,8 % | 33,9 % → 78,7 % | 651 → 0 | 25,0 h → 29,0 h | 96 % → 72 % | 12 → 1 |
+| 20 °C / 3 °C 80 % | 83,4 % → 100 % | 31,6 % → 77,6 % | 743 → 2 | 19,7 h → 16,4 h | 97 % → 95 % | 12 → 0 |
+| 12 °C / 3 °C 80 % | 75,9 % → 99,7 % | 33,0 % → 84,4 % | 809 → 2 | 15,6 h → 8,8 h | 97 % → 99 % | 12 → 0 |
+| 20 °C / 12 °C 80 % | 71,2 % → 96,4 % | 47,9 % → 85,0 % | 1173 → 12 | 6,5 h → 3,7 h | 98 % → 98 % | 0 → 0 |
+| 12 °C / 12 °C 80 % | 82,2 % → 98,0 % | 47,2 % → 74,0 % | 1371 → 2 | 4,5 h → 0,3 h | 98 % → 99 % | 0 → 0 |
+| 3 °C / 16 °C 85 % (Winter, heizen) | 31,4 % → 97,4 % | 45,7 % → 65,5 % | 1355 → 194 | – | – | – |
+| 28 °C / 14 °C 75 % | 75,7 % → 92,7 % | 43,3 % → 82,0 % | 1063 → 2 | 5,2 h → 5,8 h | 98 % → 98 % | 0 → 0 |
 
-Hauptgründe für die kürzeren Laufzeiten im Modell:
-- Die alte Regelung ließ beim Entfeuchten die Abluft auch während des Befeuchtens laufen und holte so warme Außenluft
-  herein.
-- Ihre kurze Kompressorpause von 60 s führte zu vielen kurzen Läufen.
-- Bei 3 °C vereiste der Verdampfer schneller, als die Zeit-Abtauung (endet sofort bei Soll + 4 K) ihn freibekam.
+Die alte Regelung ist mit ihrer Taupunkt-Prüfung (`dewpoint_check`) und der Zeit-Abtauung alle 6 h nachgebildet.
 
-Neu hält die Mindestpause von 300 s den Verdampfer in jeder Pause etwas frei. Die Zahlen stammen aus einem Modell und
-sind keine Messung am echten Schrank.
+Was die Zahlen zeigen:
+- **Feuchte:** Die alte Regelung schaltet Befeuchter und Entfeuchter/Abluft hunderte Male gegeneinander, weil beide
+  Schwellen dicht beieinander liegen. Neu gibt es getrennte Bänder mit Totzone und Wechselsperre.
+- **Temperatur:** Die Zeit-Abtauung hebt die Temperatur alle 6 h auf Soll + 4 K, also 12 Ausreißer in 72 h. Neu wird
+  nur abgetaut, wenn die Kühlleistung wirklich nachlässt. Bei 25 °C außen war das einmal nötig.
+- **Ehrlicher Preis:** Neu läuft der Verdampfer zwischen zwei Abtauvorgängen mit etwas Eis (Kühlleistung bis 72 %).
+  Im Sommer läuft der Kompressor deshalb etwas länger (29 h statt 25 h). Wer das nicht will, setzt
+  `abtauen.leistungsabfall` auf 15–20 % (dann 2–3 Abtauvorgänge, Kühlleistung min. ca. 80 %) oder lässt die
+  Zeit-Abtauung (`abtauen.zyklus`) zusätzlich an.
+
+Die Zahlen stammen aus einem Modell und sind keine Messung am echten Schrank.
 
 ## Weboberfläche (Etappe 3)
 

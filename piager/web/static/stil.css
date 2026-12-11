@@ -168,3 +168,6 @@ body.handy { font-size: 1.05rem; padding-bottom: 5.5rem; }
 .handy-leiste a svg { display: block; margin: 0 auto .15rem; }
 .handy .paar { margin-bottom: .8rem; }
 .band-text { flex-direction: column; gap: .1rem; }
+#schritte td:nth-child(5), #schritte td:nth-child(6) { white-space: nowrap; }
+#schritte td:nth-child(5) input, #schritte td:nth-child(6) input { width: 4.2rem; display: inline-block; }
+#schritte select { max-width: 15rem; }
