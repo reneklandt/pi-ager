@@ -41,6 +41,8 @@ class Gruppe:
     felder: tuple = field(default_factory=tuple)
 
 
+from ..core.sensoren import TYPEN as SENSOREN   # noqa: E402  (nur Datentabelle, keine Hardware)
+
 MODI = ((0, 'Kühlen'), (1, 'Kühlen mit Befeuchten'), (2, 'Heizen mit Befeuchten'),
         (3, 'Automatik mit Befeuchten'), (4, 'Automatik mit Be- und Entfeuchten'))
 
@@ -106,6 +108,12 @@ GRUPPEN = (
                     experte=True,
                     hilfe='Nach dem Kühlen darf so lange nicht geheizt werden (und umgekehrt), solange die '
                           'Temperatur innerhalb der Hysterese der Gegenrichtung bleibt.'),
+               Feld('abtauen_nach', 'int', 0, 'Abtauen nach Dauerlauf', min=0, max=720, einheit='min', experte=True,
+                    hilfe='Läuft der Kompressor länger als diese Zeit ohne Pause, macht er eine Abtaupause, damit der '
+                          'Verdampfer nicht vereist. 0 = aus.'),
+               Feld('abtauen_dauer', 'int', 15, 'Dauer der Abtaupause', min=5, max=60, einheit='min', experte=True,
+                    hilfe='So lange bleibt der Kompressor beim Abtauen aus. Steigt die Temperatur dabei weit über '
+                          'den Sollwert, wird die Pause vorzeitig beendet.'),
            )),
     Gruppe('feuchte', 'Feuchteregelung',
            'Befeuchter und Entfeuchter arbeiten in getrennten Bändern mit einer Totzone dazwischen, sodass sie '
@@ -203,6 +211,17 @@ GRUPPEN = (
                     legacy='delay_monitoring_humidifier'),
                Feld('akku_abschalten', 'bool', False, 'Bei leerem USV-Akku herunterfahren',
                     legacy='shutdown_on_batlow'),
+               Feld('verlauf_tage', 'int', 365, 'Messwerte aufbewahren', min=7, max=3650, einheit='Tage',
+                    hilfe='Ältere Messwerte werden einmal am Tag aus dem Verlauf gelöscht.'),
+           )),
+    Gruppe('sensoren', 'Sensoren',
+           'Klimasensor im Schrank und optionaler Außensensor. Der Außensensor verbessert die Regelung: '
+           'Er bestimmt die Hauptrichtung (Kühlen/Heizen) und ob Abluft entfeuchten kann.',
+           (
+               Feld('innen', 'choice', 'sht3x', 'Sensor im Schrank', auswahl=SENSOREN,
+                    hilfe='Bauart des Klimasensors im Schrank. I²C-Sensoren (SHT, AHT) sind am genauesten.'),
+               Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
+                    hilfe='Zweiter Sensor außerhalb des Schranks (anderer I²C-Adresse als der innere).'),
            )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',

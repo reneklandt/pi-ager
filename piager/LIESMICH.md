@@ -54,3 +54,23 @@ Ergebnis im Modell (48 bzw. 72 h, ausgewertet ohne die ersten 6 h):
 | 28 °C / 14 °C 75 % | 1,81 → 0,93 | 42 % → 88 % | 142 → 0 | 65 % → 82 % |
 
 Das Modell ist eine Näherung. Die Lernfunktion passt die Schaltpunkte am echten Schrank an.
+
+## Regeldienst (Etappe 2)
+
+`python3 -m piager.core.dienst` (systemd: `piager/system/pi-ager.service`, läuft als root wegen GPIO).
+
+| Datei | Inhalt |
+|---|---|
+| `/etc/pi-ager/settings.json` | Einstellungen (nur die Kalibrierung schreibt `feuchte.saettigung`) |
+| `/var/lib/pi-ager/betrieb.json` | Regelung an/aus – übersteht Neustarts |
+| `/var/lib/pi-ager/gelernt.json` | gelernte Schaltpunkt-Verschiebungen (alle 10 min und beim Beenden) |
+| `/var/lib/pi-ager/reifetabelle.json` | laufende Reifetabelle (Name, Start, Versatz) |
+| `/var/lib/pi-ager/verlauf.sqlite3` | Messwerte, Aufbewahrung `grenzen.verlauf_tage` |
+| `/run/pi-ager/zustand.json` | aktueller Zustand für die Weboberfläche |
+| `/run/pi-ager/befehle/*.json` | Befehle der Weboberfläche (start, stop, reifetabelle_start/stop, kalibrierung_start/abbruch, relaistest, licht, uv, summer_aus, gelerntes_vergessen) |
+
+Sicherheit: Fällt der Schranksensor aus, gehen Kühlen, Heizen, Be- und Entfeuchten aus (Summer). UV ist bei offener Tür
+immer aus. Relaistest nur bei gestoppter Regelung, höchstens 60 s. Abtauen nach Dauerlauf (`temperatur.abtauen_nach`).
+Ein Fehler im Zyklus schaltet alle Relais ab, der Dienst läuft weiter.
+
+Test mit Simulation: `PIAGER_HARDWARE=sim PIAGER_TEMPO=60 PIAGER_ETC=/tmp/x/etc PIAGER_VAR=/tmp/x/var PIAGER_RUN=/tmp/x/run python3 -m piager.core.dienst`

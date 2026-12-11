@@ -52,6 +52,9 @@ def einstellungen_aus(db):
         'licht_start': f"{z('switch_on_light_hour', 12):02d}:{z('switch_on_light_minute', 30):02d}",
         'uv_start': f"{z('switch_on_uv_hour', 11):02d}:{z('switch_on_uv_minute', 30):02d}",
     })
+    from ..core.sensoren import ALT_NUMMERN
+    neu['sensoren'] = {'innen': ALT_NUMMERN.get(z('sensortype', 5), 'sht3x'),
+                       'aussen': ALT_NUMMERN.get(z('secondsensortype', 0), 'aus')}
     # alte Mindestpause in Sekunden war 0..120; neuer Mindestwert 60
     return neu, meldungen
 
