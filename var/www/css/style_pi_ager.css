@@ -508,3 +508,17 @@ input:invalid { border: 1px solid red !important}
   margin: 0;
   color: #D6D6D6 !important;
 }
+
+/* lokal 2026-12: bessere Lesbarkeit der Tabellen (Reifetabelle, Parameter, Betriebsdauer) */
+.show_agingtable, .show_humidifier_parms, .show_dehumidifier_parms,
+.show_temperature_control_parms, .show_uptime_table {
+    font-size: 13px;
+    line-height: 1.4;
+}
+.show_agingtable td, .show_humidifier_parms td, .show_dehumidifier_parms td,
+.show_temperature_control_parms td, .show_uptime_table td {
+    padding: 4px 6px;
+}
+.show_agingtable tr:nth-child(even), .show_uptime_table tr:nth-child(even) {
+    background-color: #F7F9FC;
+}

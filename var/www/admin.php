@@ -61,7 +61,7 @@
                                     $res = null;
                                     exec('cat /proc/device-tree/model', $model, $res);
                                     # var_dump($model);
-                                    if (str_contains($model[0], 'Raspberry Pi 5') == false) {
+                                    if (str_contains($model[0] ?? '', 'Raspberry Pi 5') == false) {
                                         $enable_sensor = ' ';
                                     }
                                     else {

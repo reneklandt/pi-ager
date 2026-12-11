@@ -1753,11 +1753,11 @@ msgstr ""
 "<br><br>\n"
 "<b>Primäre Hysterese der Temperaturregelung: </b>\n"
 "<br>Hysterese für die Zwei-Punkt Regelung der Temperatur im Reifeschrank. "
-"(Wertgrenze: 0.5 bis +8° C).\n"
+"(Wertgrenze: 0,5 bis 7 °C).\n"
 "<br><br>\n"
 "<b>Sekundäre Hysterese der Temperaturregelung: </b> \n"
 "<br>Alternative Hysterese für die Zwei-Punkt Regelung der Temperatur im "
-"Reifeschrank. (Wertgrenze: 0.5 bis +8° C).\n"
+"Reifeschrank. (Wertgrenze: 0,5 bis 7 °C).\n"
 "<br><br>\n"
 "<b> Kühl/Heiz-Hysterese Offsets: </b>\n"
 "<br>Ein Hysterese Offset ermöglicht, das Nachlaufen von Kühlung bzw. Heizung "
@@ -4073,7 +4073,7 @@ msgstr "Bitte prüfen Sie die Logs oder gehen Sie auf: <br>"
 
 #: var/www/settings.php:43 var/www/settings.php:91 var/www/settings.php:212
 msgid "after fixing the error you have to reboot the system <br>"
-msgstr "Nach dem Beheben dss Fehlers, muss das System neu gebootet werden!<br>"
+msgstr "Nach dem Beheben des Fehlers muss das System neu gebootet werden!<br>"
 
 #: var/www/settings.php:48
 msgid "stop pi-ager?"
