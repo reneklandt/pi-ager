@@ -15,7 +15,14 @@ Bewusst mit den Traegheiten, die im echten Kuehlschrank das "Nachlaufen" verursa
   Schmelzwaerme kuehlt dabei die Luft. Bei 2-4 °C Solltemperatur reichen die Kompressorpausen dafuer kaum.
 """
 import math
+import os
 from dataclasses import dataclass
+
+# Schrankprofile: (Waermeeintrag durch die Waende, Kaelteleistung Verdampfer->Luft), beide je K und Minute.
+# 'einfach': schlecht gedaemmt, schwacher Verdampfer - kuehlt oft (bisheriges Modell).
+# 'gut': gut gedaemmter Kuehlschrank - kuehlt selten und kurz, wie es Pi-Ager-Schraenke in der Praxis tun.
+# Auswahl ueber PIAGER_SIM_SCHRANK oder Schrank(profil=...).
+PROFILE = {'einfach': (0.004, 0.020), 'gut': (0.0022, 0.028)}
 
 from ..control.feuchte import abs_feuchte
 
@@ -48,8 +55,13 @@ class Schrank:
     leistung_befeuchter: float = 0.6  # g/m3 je Minute
     eis: float = 0.0                 # Eis am Verdampfer (g/m3 Schrankvolumen)
     vereisung: bool = True
+    profil: str = ''                 # '' = PIAGER_SIM_SCHRANK bzw. 'einfach'
 
     EIS_REF = 60.0                  # ~1 Tag Kuehlbetrieb bei 3 °C bis zu einem Drittel weniger Leistung
+
+    def __post_init__(self):
+        self.profil = self.profil or os.environ.get('PIAGER_SIM_SCHRANK', 'einfach')
+        self.waermeeintrag, self.kaelteleistung = PROFILE.get(self.profil, PROFILE['einfach'])
 
     def eisfaktor(self):
         return 1.0 / (1.0 + self.eis / self.EIS_REF) if self.vereisung else 1.0
@@ -78,11 +90,11 @@ class Schrank:
         self.t_heizung += (ziel_h - self.t_heizung) * min(1, m / (1.5 if heizen else 4.0))
         luefter = 1.0 if (umluft or kuehlen or heizen) else 0.4
         # Waermestroeme (K/min auf die Luft)
-        dT = (0.020 * f_eis * (self.t_verdampfer - self.t) * luefter
+        dT = (self.kaelteleistung * f_eis * (self.t_verdampfer - self.t) * luefter
               - 0.05 * schmelzen / max(m, 1e-9)
               + 0.006 * (self.t_heizung - self.t) * luefter
               + 0.050 * (self.t_masse - self.t)
-              + 0.004 * (aussen_t - self.t)
+              + self.waermeeintrag * (aussen_t - self.t)
               + (0.08 * (aussen_t - self.t) if abluft else 0.0))
         self.t += dT * m
         self.t_masse += 0.006 * (self.t - self.t_masse) * m

@@ -226,7 +226,8 @@ GRUPPEN = (
            'sobald die Kühlleistung messbar nachlässt.',
            (
                Feld('zyklus', 'bool', False, 'Abtauen nach Zeit', legacy='@config_defrost.active',
-                    hilfe='Wie im Original: Abtauen in festen Abständen.'),
+                    hilfe='Wie im Original: Abtauen in festen Abständen. Optional und zunächst aus, weil bei '
+                          'nachlassender Kühlleistung ohnehin automatisch abgetaut wird. Wer beides möchte, schaltet es zu.'),
                Feld('zyklus_stunden', 'int', 6, 'Abstand', min=1, max=72, einheit='h',
                     legacy='@config_defrost.cycle_hours'),
                Feld('automatisch', 'bool', True, 'Abtauen bei nachlassender Kühlleistung',
@@ -235,8 +236,11 @@ GRUPPEN = (
                           'Außentemperatur. Fällt die Kühlleistung über mehrere Vorgänge um mehr als den '
                           'eingestellten Anteil, wird abgetaut. Kühlvorgänge mit offener Tür, laufender Abluft '
                           'oder Heizung zählen nicht mit.'),
-               Feld('leistungsabfall', 'int', 30, 'Abtauen ab Leistungsabfall', min=10, max=70, einheit='%',
-                    hilfe='Um so viel muss die Kühlleistung gegenüber dem sauberen Verdampfer gesunken sein.'),
+               Feld('leistungsabfall', 'int', 20, 'Abtauen ab Leistungsabfall', min=10, max=70, einheit='%',
+                    hilfe='Um so viel muss die Kühlleistung gegenüber dem sauberen Verdampfer gesunken sein. Ohne Eis '
+                          'schwankt die Kennzahl um bis zu 10 %. 20 % lässt dazu genug Abstand und taut ab, bevor der '
+                          'Verdampfer deutlich an Leistung verliert. Höhere Werte bedeuten seltener abtauen, aber mehr '
+                          'Eis. Unter 15 % kann ein Wetterumschwung schon ein Abtauen auslösen.'),
                Feld('mindestabstand', 'int', 4, 'Frühestens wieder nach', min=1, max=48, einheit='h', experte=True,
                     hilfe='Schützt vor zu häufigem Abtauen, wenn sich die Kühlleistung aus anderen Gründen ändert.'),
                Feld('temperatur', 'float', 4.0, 'Abtautemperatur über Soll', min=1, max=10, schritt=0.5, einheit='K',

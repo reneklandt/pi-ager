@@ -10,7 +10,7 @@ Neu:
        leistung = Abkuehlrate im Lauf + Erwaermungsrate in der Pause davor   (K/min)
    Die Erwaermungsrate ist die Waermelast von aussen (Sommer: hoch). Rechnet man sie dazu, bleibt die
    Kennzahl bei wechselnder Aussentemperatur nahezu gleich und sinkt nur, wenn der Verdampfer schlechter
-   Waerme aufnimmt - also bei Eis. Bezug: Median der Vorgaenge 2-4 nach dem letzten Abtauen (sauberer
+   Waerme aufnimmt - also bei Eis. Bezug: Median der Vorgaenge 3-8 nach dem letzten Abtauen (sauberer
    Verdampfer). Liegt der Median der letzten 3 Vorgaenge um 'leistungsabfall' % darunter -> Abtauen.
    Vorgaenge mit offener Tuer, Abluft oder Heizung, zu kurze Laeufe und Pausen zaehlen nicht.
    Dauerlauf: Laeuft der Kompressor ungestoert laenger als 3x so lange wie im Bezug (mind. 45 min) und faellt
@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 MIN_LAUF = 120          # s
 MIN_PAUSE = 120         # s
-BEZUG_VORGAENGE = (1, 4)   # Index 1..3 (der erste Lauf nach dem Abtauen startet warm und zaehlt nicht)
+BEZUG_VORGAENGE = (2, 8)   # Vorgaenge 3..8: die ersten laufen nach dem Abtauen/Start warm und waehrend des Lernens
 
 
 def _median(xs):

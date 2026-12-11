@@ -75,7 +75,7 @@ erhalten. Neu kommt dazu:
 - **Erkennung nachlassender Kühlleistung.** Je Kühlvorgang wird gerechnet: Abkühlrate im Lauf + Erwärmungsrate in der
   Pause davor. Die Erwärmungsrate ist die Wärmelast von außen. Im Sommer bei 25 °C ist sie hoch und der Schrank
   erwärmt sich nach jedem Kühlen schnell. Weil beide Raten addiert werden, bleibt die Kennzahl bei Hitze gleich. Sie
-  sinkt nur, wenn Eis den Verdampfer isoliert. Bezugswert sind die Vorgänge 2 bis 4 nach dem letzten Abtauen.
+  sinkt nur, wenn Eis den Verdampfer isoliert. Bezugswert sind die Vorgänge 3 bis 8 nach dem letzten Abtauen.
 - **Dauerlauf.** Schafft der Kompressor das Band nicht mehr (Laufzeit über dem Dreifachen des Bezugs, mindestens
   45 min, und die Temperatur fällt in 20 min um weniger als 0,2 K), wird ebenfalls abgetaut.
 - Vorgänge mit offener Tür, Abluft oder Heizung zählen nicht.
@@ -104,10 +104,27 @@ Was die Zahlen zeigen:
   Schwellen dicht beieinander liegen. Neu gibt es getrennte Bänder mit Totzone und Wechselsperre.
 - **Temperatur:** Die Zeit-Abtauung hebt die Temperatur alle 6 h auf Soll + 4 K, also 12 Ausreißer in 72 h. Neu wird
   nur abgetaut, wenn die Kühlleistung wirklich nachlässt. Bei 25 °C außen war das einmal nötig.
-- **Ehrlicher Preis:** Neu läuft der Verdampfer zwischen zwei Abtauvorgängen mit etwas Eis (Kühlleistung bis 72 %).
-  Im Sommer läuft der Kompressor deshalb etwas länger (29 h statt 25 h). Wer das nicht will, setzt
-  `abtauen.leistungsabfall` auf 15–20 % (dann 2–3 Abtauvorgänge, Kühlleistung min. ca. 80 %) oder lässt die
-  Zeit-Abtauung (`abtauen.zyklus`) zusätzlich an.
+- **Ehrlicher Preis:** Die Tabelle ist mit der Schwelle 30 % gerechnet. Dabei läuft der Verdampfer zwischen zwei
+  Abtauvorgängen mit etwas Eis (Kühlleistung bis 72 %), der Kompressor im Sommer 29 h statt 25 h.
+- **Standard jetzt 20 %:** Ohne Eis schwankt die Kennzahl um höchstens 10 % (Profil „gut“, 28 °C außen / 7 °C Soll,
+  96 h; bei 3 °C Soll höchstens 6 %, im Profil „einfach“ 1–2 %). Der Bezug sind dafür die Kühlvorgänge 3–8 nach dem
+  Abtauen, weil die ersten noch warm und während des Lernens laufen. 20 % lässt also mindestens 10 % Abstand. Bei
+  25 °C / 3 °C (Profil „einfach“) taut die Regelung damit zweimal in 72 h ab, der Kompressor läuft 29 h. Das Eis
+  fällt dabei kurz vor dem Abtauen bis auf 73 % Kühlleistung. Einstellbar unter Einstellungen → Abtauen (10–70 %).
+  Ab Soll 8 °C (`abtauen.grenze`) wird wie im Original gar nicht abgetaut.
+- **Abtauen nach Zeit** ist optional und zunächst aus, auch nach der Übernahme aus der alten Datenbank.
+
+### Schrankprofile im Modell
+
+`PIAGER_SIM_SCHRANK` wählt das Schrankmodell (Simulation, Tests, Emulator):
+
+| Profil | Wärmeeintrag | Kälteleistung | bei 25 °C außen / 3 °C Soll |
+|---|---|---|---|
+| `einfach` (Standard, Tabelle oben) | 0,004 /min | 0,020 /min | Kompressor ca. 40 % der Zeit, vereist deutlich |
+| `gut` (Emulator) | 0,0022 /min | 0,028 /min | ca. 0,9 Starts/h, ca. 11 % Laufzeit, in den Pausen taut das Eis fast ganz ab, kein Abtauen nötig |
+
+Wie stark ein echter Schrank vereist, hängt an der Dämmung, an der Feuchte und daran, wie lange die Pausen sind.
+Mit Messwerten vom echten Gerät (Laufzeit und Pause des Kompressors im Sommer) lässt sich das Profil anpassen.
 
 Die Zahlen stammen aus einem Modell und sind keine Messung am echten Schrank.
 

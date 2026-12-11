@@ -32,13 +32,13 @@ def kuehlzyklen(a, n, lauf_rate, pause_rate=0.05, start=0.0, stoerung=False):
 class AbtauenTest(unittest.TestCase):
     def test_sauber_kein_abtauen(self):
         a = Abtauen()
-        jetzt = kuehlzyklen(a, 10, 0.2)
+        jetzt = kuehlzyklen(a, 12, 0.2)
         self.assertAlmostEqual(a.leistung_prozent(), 100, delta=5)
         self.assertEqual(a.schritt(jetzt, 3.0, 3.0, p(), True)[0], False)
 
     def test_leistungsabfall_loest_aus(self):
         a = Abtauen()
-        jetzt = kuehlzyklen(a, 5, 0.2)
+        jetzt = kuehlzyklen(a, 9, 0.2)                    # Bezug: Vorgaenge 3..8
         jetzt = kuehlzyklen(a, 4, 0.1, start=jetzt)       # Eis: halbe Leistung
         self.assertLess(a.leistung_prozent(), 70)
         aktiv, sperre, heizen, umluft = a.schritt(jetzt, 3.0, 3.0, p(), True)
@@ -55,7 +55,7 @@ class AbtauenTest(unittest.TestCase):
     def test_sommer_waermelast_ist_kein_eis(self):
         """hoehere Aussentemperatur: Pause erwaermt schneller, Lauf kuehlt langsamer - Summe bleibt"""
         a = Abtauen()
-        jetzt = kuehlzyklen(a, 5, 0.2, pause_rate=0.05)
+        jetzt = kuehlzyklen(a, 9, 0.2, pause_rate=0.05)
         jetzt = kuehlzyklen(a, 4, 0.15, pause_rate=0.10, start=jetzt)
         self.assertGreater(a.leistung_prozent(), 90)
 

@@ -82,7 +82,13 @@ def _tabellen_uebernehmen(db, neu, sensortypen, meldungen):
     d = _zeilen(db, 'config_defrost')
     if d:
         d = d[0]
-        neu['abtauen'] = {'zyklus': bool(d.get('active')), 'zyklus_stunden': int(d.get('cycle_hours') or 6),
+        # Abtauen nach Zeit ist in der Neufassung optional und zunaechst aus - die Erkennung nachlassender
+        # Kuehlleistung taut bei Bedarf ab. Abstand, Temperatur und Grenze werden uebernommen.
+        if d.get('active'):
+            meldungen.append('Abtauen nach Zeit war im Original an. Es ist jetzt zunächst aus, weil bei '
+                             'nachlassender Kühlleistung automatisch abgetaut wird. Einschalten unter Einstellungen → '
+                             'Abtauen.')
+        neu['abtauen'] = {'zyklus': False, 'zyklus_stunden': int(d.get('cycle_hours') or 6),
                           'temperatur': float(d.get('temperature') or 4), 'grenze': float(d.get('temp_limit') or 8),
                           'umluft': bool(d.get('circulate_air', 1))}
     def kennlinie(tabelle, abb):

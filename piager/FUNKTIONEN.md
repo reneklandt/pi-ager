@@ -58,5 +58,7 @@ Stand: Etappe 2 (Regeldienst). ✔ = umgesetzt, ◐ = Grundlage da, Oberfläche 
   Übernommene Werte bleiben unverändert.
 - Außerhalb der Stützpunkte gilt der Randwert. Das Original rechnet die Gerade weiter und kam bei 0 °C Soll auf über
   10 % Befeuchterversatz.
+- Abtauen nach Zeit ist optional und zunächst aus, auch nach der Übernahme aus der alten Datenbank (Hinweis in den
+  Übernahme-Meldungen). Abgetaut wird automatisch bei nachlassender Kühlleistung (Standard ab 20 %) oder Dauerlauf.
 - Abtauen endet im Original sofort bei Soll + x. Im Schrankmodell bleibt dabei ein großer Teil des Eises am Verdampfer.
   Neu wird die Abtautemperatur gehalten, Standard 15 min. Mit `halten = 0` verhält es sich wie im Original.

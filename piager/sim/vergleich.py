@@ -170,8 +170,9 @@ START_ZEIT = 1798761600.0        # 1.1.2027 00:00 UTC - feste Modellzeit, damit 
 
 
 def simulieren(neu, stunden=48, aussen_mittel=20.0, soll=12.0, soll_rh=80.0, modus=4, amplitude=4.0,
-               einstellungen=None, vereisung=True, verlauf=None):
-    """verlauf: Liste, in die alle 60 s (zeit_h, t, rh, kuehlen, heizen, befeuchten, eisfaktor) geschrieben wird"""
+               einstellungen=None, vereisung=True, verlauf=None, beobachter=None):
+    """beobachter(dienst, hardware, schritt): nur neue Regelung, z. B. fuer Auswertungen der Abtau-Kennzahl.
+    verlauf: Liste, in die alle 60 s (zeit_h, t, rh, kuehlen, heizen, befeuchten, eisfaktor) geschrieben wird"""
     e = einstellungen or standardwerte()
     pt, pf = dict(e['temperatur']), dict(e['feuchte'])
     stat = Statistik(soll, pt['hysterese_primaer'], soll_rh, pf['hysterese_befeuchten'])
@@ -179,7 +180,7 @@ def simulieren(neu, stunden=48, aussen_mittel=20.0, soll=12.0, soll_rh=80.0, mod
     einschwingen = int(6 * 3600 / DT)           # erste 6 h nicht werten (Lernen/Einschwingen)
     if neu:
         return _simulieren_neu(e, stunden, aussen_mittel, soll, soll_rh, modus, amplitude, vereisung, verlauf,
-                               stat, schritte, einschwingen)
+                               stat, schritte, einschwingen, beobachter)
     aussen = Aussen(mittel=aussen_mittel, amplitude=amplitude)
     s = Schrank(t=soll + 1, t_masse=soll + 1, t_verdampfer=soll + 1, t_heizung=soll + 1, t_sensor=soll + 1,
                 vereisung=vereisung)
@@ -207,7 +208,7 @@ def simulieren(neu, stunden=48, aussen_mittel=20.0, soll=12.0, soll_rh=80.0, mod
 
 
 def _simulieren_neu(e, stunden, aussen_mittel, soll, soll_rh, modus, amplitude, vereisung, verlauf, stat,
-                    schritte, einschwingen):
+                    schritte, einschwingen, beobachter=None):
     from ..core import dienst, hardware
     from ..settings import store
     alt_env = {k: os.environ.get(k) for k in ('PIAGER_ETC', 'PIAGER_VAR', 'PIAGER_RUN', 'PIAGER_HARDWARE')}
@@ -232,6 +233,8 @@ def _simulieren_neu(e, stunden, aussen_mittel, soll, soll_rh, modus, amplitude, 
                 hw.vorspulen(DT)
                 d.zyklus()
                 r = d.relais
+                if beobachter:
+                    beobachter(d, hw, i)
                 t_mess, rh_mess = hw.schrank.t_sensor, hw.schrank.rh_sensor
                 if verlauf is not None and i % 12 == 0:
                     verlauf.append((i * DT / 3600, t_mess, rh_mess, r['kuehlen'], r['heizung'], r['befeuchter'],
