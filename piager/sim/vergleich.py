@@ -45,7 +45,10 @@ class AlteRegelung:
     abtauen: bool = False
     abtauvorgaenge: int = 0
 
-    def schritt(self, jetzt, t, t_aussen, soll, rh, soll_rh, modus):
+    taupunkt_pruefung: bool = True      # dewpoint_check Standard 1, Hysterese 0,2 g/m3
+    _abluft_gesperrt: bool = False
+
+    def schritt(self, jetzt, t, t_aussen, soll, rh, soll_rh, modus, aussen_abs=None):
         if self.abtauen_aktiv and soll < 8.0:
             if not self.abtauen and jetzt - self._abtau_start >= 6 * 3600:
                 self.abtauen, self._abtau_start = True, jetzt
@@ -94,6 +97,13 @@ class AlteRegelung:
         else:
             self.ent = False
         abluft = self.ent                       # Abluft blieb im Original auch bei laufendem Befeuchter an
+        if self.taupunkt_pruefung and aussen_abs is not None:
+            innen = abs_feuchte(t, rh)
+            if aussen_abs >= innen:
+                self._abluft_gesperrt = True
+            elif aussen_abs <= innen - 0.2:
+                self._abluft_gesperrt = False
+            abluft = abluft and not self._abluft_gesperrt
         entf = self.ent and not bef
         return k, h, bef, abluft, entf
 
@@ -183,7 +193,8 @@ def simulieren(neu, stunden=48, aussen_mittel=20.0, soll=12.0, soll_rh=80.0, mod
     for i in range(schritte):
         jetzt = START_ZEIT + i * DT
         ta = aussen.temperatur(jetzt % 86400)
-        k, h, b, ab, en = alt.schritt(jetzt, t_mess, ta, soll, rh_mess, soll_rh, modus)
+        k, h, b, ab, en = alt.schritt(jetzt, t_mess, ta, soll, rh_mess, soll_rh, modus,
+                                      abs_feuchte(ta, aussen.rh))
         t_mess, rh_mess = s.schritt(DT, ta, aussen.rh, k, h, b, ab, en)
         if verlauf is not None and i % 12 == 0:
             verlauf.append((i * DT / 3600, t_mess, rh_mess, k, h, b, s.eisfaktor()))
