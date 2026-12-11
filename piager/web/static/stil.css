@@ -218,3 +218,5 @@ canvas.diagramm.spuren { height: 270px; }
 .regeltabelle .kurz { display: none; }
 @media (max-width: 560px) { .regeltabelle .kurz { display: inline; } .regeltabelle .lang { display: none; }
   .regeltabelle td:first-child { white-space: normal; } }
+.sensorreihe .band { width: 92%; max-width: 300px; }
+.sensorreihe .band-text { width: 92%; max-width: 300px; gap: .5rem; }
