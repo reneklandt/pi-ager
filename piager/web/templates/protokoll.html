@@ -1,0 +1,11 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block inhalt %}
+<div class="karte">
+  <h1>Protokoll</h1>
+  <nav class="chips">{% for d, t in DIENSTE.items() %}<a class="chip {{ 'an' if d == dienst }}" href="{{ url_for('protokoll', dienst=d) }}">{{ t }}</a>{% endfor %}</nav>
+  {{ hilfe('Die letzten 400 Zeilen aus dem Systemprotokoll (journalctl -u ' ~ dienst ~ '). Zum Weitergeben bei Fragen herunterladen; das Protokoll enthält keine Passwörter.') }}
+  <pre class="protokoll">{{ text }}</pre>
+  <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll', dienst=dienst, laden=1) }}">Herunterladen</a><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
+</div>
+{% endblock %}

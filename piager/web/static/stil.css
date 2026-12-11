@@ -215,3 +215,6 @@ canvas.diagramm.spuren { height: 270px; }
 .sensorreihe .band-text { width: 92%; max-width: 300px; gap: .5rem; }
 .feld > * { min-width: 0; }
 .feld select { width: 100%; text-overflow: ellipsis; }
+pre.protokoll { max-height: 70vh; overflow: auto; background: var(--grund); padding: .8rem; border-radius: 10px; font-size: .8rem; white-space: pre-wrap; word-break: break-word; }
+footer.fuss { max-width: 1200px; margin: 0 auto; padding: 0 1rem 2rem; color: var(--leise); font-size: .8rem; text-align: center; }
+footer.fuss a { color: inherit; }

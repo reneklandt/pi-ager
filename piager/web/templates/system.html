@@ -2,6 +2,34 @@
 {% from 'makros.html' import hilfe %}
 {% block inhalt %}
 <div class="raster">
+  <div class="karte breit" id="update">
+    <h2>Update und Datensicherung</h2>
+    <p>Installiert: <b>Version {{ version }}</b>{% if info.modell %} · {{ info.modell }}{% endif %}</p>
+    {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
+      <b>{{ {'pruefen':'Prüfen','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
+      <span>{{ update_status.text }}</span></div>{% else %}<div id="update-status" hidden></div>{% endif %}
+    {{ hilfe('Ablauf: Paket herunterladen (Link unten), hier hochladen. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und zehn Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
+    <p class="leise">Neue Versionen gibt es{% if update_seite %} unter <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% else %} beim Herausgeber{% endif %}. Das Paket <code>pi-ager-neu-VERSION.tar.gz</code> herunterladen und hier einspielen – der Pi selbst lädt nichts aus dem Internet.</p>
+    {% if update_bereit %}
+    <form method="post" action="{{ url_for('update_hochladen') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Update einspielen? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen.">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="file" name="paket" accept=".tar.gz,.tgz,application/gzip" required><button class="haupt">Update einspielen</button>
+    </form>
+    <div class="knopfreihe">
+      <form method="post" action="{{ url_for('system_auftrag', aktion='sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt sichern</button></form>
+      {% if update.versionen|length > 1 %}<form method="post" action="{{ url_for('system_auftrag', aktion='zurueck') }}" data-bestaetigen="Zur vorherigen Version zurückkehren? Die Daten werden vorher gesichert."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Vorherige Version wiederherstellen</button></form>{% endif %}
+    </div>
+    {% else %}
+    <div class="hinweis">Update aus der Oberfläche ist hier nicht eingerichtet (Entwicklung/Emulator). Auf dem Pi: <code>sudo piager-update installieren PAKET</code>.</div>
+    {% endif %}
+    {% if update.versionen %}<p class="leise klein">Versionen auf dem Pi: {% for v in update.versionen %}{{ v.version or v.ordner }}{% if v.aktiv %} (aktiv){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if update.sicherungen %}
+    <details><summary>Datensicherungen ({{ update.sicherungen|length }})</summary>
+      <ul class="liste-meldungen">{% for n in update.sicherungen %}<li><a href="{{ url_for('sicherung_laden', name=n) }}">{{ n }}</a></li>{% endfor %}</ul>
+      <p class="leise klein">Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
+    </details>
+    {% endif %}
+  </div>
   <div class="karte">
     <h2>Einstellungen sichern</h2>
     <p>Alle Einstellungen und Reifetabellen als ZIP – nach einem Update oder auf einem neuen Pi wieder einspielen.</p>
@@ -35,6 +63,39 @@
     <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
   </div>
   <div class="karte">
+    <h2>Raspberry Pi</h2>
+    <table>
+      <tr><td>Modell</td><td>{{ info.modell or '–' }}</td></tr>
+      <tr><td>CPU-Temperatur</td><td>{{ '%.1f °C'|format(info.cpu_temp) if info.cpu_temp is not none else '–' }}</td></tr>
+      <tr><td>Laufzeit</td><td>{{ info.laufzeit or '–' }}</td></tr>
+      <tr><td>Speicher</td><td>{{ info.speicher or '–' }}</td></tr>
+      <tr><td>Software</td><td>{{ version }}</td></tr>
+    </table>
+    {{ hilfe('Wie im Original unter Admin. Vor Neustart und Herunterfahren werden die Daten gesichert. Nach dem Herunterfahren erst den Strom trennen, wenn die grüne LED des Pi nicht mehr blinkt.') }}
+    {% if update_bereit %}
+    <div class="knopfreihe">
+      <form method="post" action="{{ url_for('system_auftrag', aktion='neustart') }}" data-bestaetigen="Raspberry Pi jetzt neu starten?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>
+      <form method="post" action="{{ url_for('system_auftrag', aktion='herunterfahren') }}" data-bestaetigen="Raspberry Pi herunterfahren? Er startet erst wieder, wenn der Strom kurz getrennt wird."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Herunterfahren</button></form>
+    </div>
+    {% endif %}
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
+  </div>
+  <div class="karte" id="ueber">
+    <h2>Über</h2>
+    <p><b>Pi-Ager {{ version }}</b> – inoffizielle Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3. Lizenz GPL v3, keine kommerzielle Nutzung.</p>
+    <table>
+      <tr><td><b>René Klandt</b></td><td>Neufassung MOD: Regelung, Weboberfläche, Installation und Update</td></tr>
+      <tr><td>Tronje the Falconer</td><td>Front- und Backend (Original)</td></tr>
+      <tr><td>Flatmike</td><td>Backend (Original)</td></tr>
+      <tr><td>GSV-Ha-Ma</td><td>Hardware und Tests (Original)</td></tr>
+      <tr><td>GSV-DerBurgermeister</td><td>Backend (Original)</td></tr>
+      <tr><td>phylax2020</td><td>Front- und Backend (Original)</td></tr>
+      <tr><td>Marfinho</td><td>Frontend (Original)</td></tr>
+      <tr><td>GSV-Steinbacher</td><td>Frontend (Original)</td></tr>
+      <tr><td>Tommy_J</td><td>Idee und erste Fassung (Grillsportverein-Forum)</td></tr>
+    </table>
+  </div>
+  <div class="karte">
     <h2>Passwort ändern</h2>
     <form method="post" action="{{ url_for('passwort') }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -46,3 +107,4 @@
   </div>
 </div>
 {% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endblock %}

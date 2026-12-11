@@ -2,7 +2,7 @@
 """
 Klimasensoren (Temperatur und Feuchte) - neu geschriebene Treiber.
 
-I2C (smbus2): SHT3x/SHT85 (0x44/0x45), SHT4x (0x44/0x45/0x46), AHT10/AHT2x/AHT30 (0x38/0x39).
+I2C (smbus2, Bus 3 = GPIO 17/27 wie im Original): SHT3x/SHT85 (0x44/0x45), SHT4x (0x44/0x45/0x46), AHT10/AHT2x/AHT30 (0x38/0x39).
 Andere: DHT11/DHT22 (adafruit_dht), SHT75 (pi_sht1x), Sim (Schrankmodell), MiThermometer
 (Werte aus /run/pi-ager/mithermometer.json, geschrieben vom BLE-Empfaenger).
 
@@ -12,6 +12,8 @@ Ausreisser (Median der letzten 3 Messungen) und meldet Ausfall erst nach mehrere
 import json
 import os
 import time
+
+from . import pfade
 
 TYPEN = (
     ('sht3x', 'SHT3x (0x44)'), ('sht3x_45', 'SHT3x (0x45)'), ('sht85', 'SHT85'),
@@ -38,9 +40,16 @@ def _crc8(daten):
     return crc
 
 
+# Wie im Original: Sensorbus ist ein Software-I2C (Bus 3) an GPIO 17 (SDA) / 27 (SCL), Stecker "Sensor" der Platine.
+# /boot/firmware/config.txt: dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27
+# Der Hardware-Bus 1 (GPIO 2/3) bleibt aus - GPIO 3 schaltet das Heizungsrelais.
+I2C_BUS = int(os.environ.get('PIAGER_I2C_BUS', '3'))
+
+
 class _I2C:
-    def __init__(self, adresse, bus=1):
+    def __init__(self, adresse, bus=None):
         from smbus2 import SMBus, i2c_msg
+        bus = I2C_BUS if bus is None else bus
         self.adresse, self.msg = adresse, i2c_msg
         self.bus = SMBus(bus)
 
@@ -131,11 +140,9 @@ class SHT75:
 
 
 class MiThermometer:
-    DATEI = '/run/pi-ager/mithermometer.json'
-
     def lesen_werte(self):
         try:
-            with open(self.DATEI) as f:
+            with open(os.path.join(pfade.run(), 'mithermometer.json')) as f:
                 d = json.load(f)
         except (OSError, ValueError):
             raise SensorFehler('keine Daten')

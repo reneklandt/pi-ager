@@ -5,6 +5,7 @@
   <h1>Diagramme</h1>
   <div class="knopfreihe" id="zeitraum">
     {% for h, t in ((6,'6 h'),(24,'1 Tag'),(72,'3 Tage'),(168,'1 Woche'),(720,'1 Monat')) %}<button data-stunden="{{ h }}" class="{{ 'haupt' if h == 24 }}">{{ t }}</button>{% endfor %}
+    <a class="knopf" id="csv-link" href="{{ url_for('verlauf_csv', stunden=24) }}" title="Messwerte des gewählten Zeitraums als Tabelle (Excel/LibreOffice)">CSV herunterladen</a>
   </div>
   <h2 class="abstand-oben">Temperatur</h2>
   <div class="legende" data-fuer="diagramm-t"></div>

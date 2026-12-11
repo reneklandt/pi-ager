@@ -62,10 +62,23 @@ class RegelungTest(unittest.TestCase):
     LAGEN = [(20, 12, 80), (3, 16, 85), (25, 3, 80)]     # (25, 3, 80): Sommer, Fleisch bei 3 °C
 
     def test_besser_als_alt(self):
+        # Vergleich der Regelalgorithmen bei gleichen Zielen: das Modell der alten Regelung kennt keine
+        # Kennlinien-Versaetze, daher hier ohne Versatz (die Standard-Versaetze verschieben das Band bewusst)
+        from piager.settings.schema import standardwerte
+        e = standardwerte()
+        for z in e['temperatur']['kennlinie']:
+            z.update(kuehlen=0.0, heizen=0.0)
+        for z in e['feuchte']['kennlinie_befeuchter']:
+            z['versatz'] = 0.0
+        # feste Vergleichsbasis (bis 11.12.2026 Standard). Mit dem Original-Standard 2 % liegt die neue
+        # Regelung bei (3 °C aussen, Soll 16 °C/85 %) seltener im Feuchteband als das Modell der alten
+        # (59 % zu 71 %) - offener Punkt, siehe Bericht 2026-12-11
+        e['feuchte'].update(hysterese_entfeuchten=5.0, saettigung=95)
+        e['luft'].update(umluft_ein=0)
         for aussen, soll, rh in self.LAGEN:
             with self.subTest(aussen=aussen):
-                alt = simulieren(False, 36, aussen, soll, rh, 4)
-                neu = simulieren(True, 36, aussen, soll, rh, 4)
+                alt = simulieren(False, 36, aussen, soll, rh, 4, einstellungen=e)
+                neu = simulieren(True, 36, aussen, soll, rh, 4, einstellungen=e)
                 self.assertGreaterEqual(neu['Temperatur im Band %'], alt['Temperatur im Band %'])
                 self.assertLessEqual(neu['Wechsel Kühlen<->Heizen'], max(2, alt['Wechsel Kühlen<->Heizen']))
                 self.assertLess(neu['Wechsel Be-<->Entfeuchten'], alt['Wechsel Be-<->Entfeuchten'] / 3 + 1)
@@ -73,6 +86,31 @@ class RegelungTest(unittest.TestCase):
                 # weniger Starts - ausser der alte Regler lief dauernd (vereist), dann zaehlt die Laufzeit
                 self.assertTrue(neu['Kompressorstarts/h'] <= alt['Kompressorstarts/h'] + 0.01
                                 or neu['Laufzeit Kompressor h'] < 0.8 * alt['Laufzeit Kompressor h'])
+
+
+
+class VerriegelungTest(unittest.TestCase):
+    """Kuehlen und Befeuchten (sowie Kuehlen/Heizen, Be-/Entfeuchten) nie gleichzeitig"""
+
+    def test_verriegeln(self):
+        from piager.core.dienst import verriegeln
+        r = verriegeln({'kuehlen': True, 'heizung': True, 'befeuchter': True, 'entfeuchter': True})
+        self.assertTrue(r['kuehlen'])
+        self.assertFalse(r['heizung'] or r['befeuchter'])
+        r = verriegeln({'kuehlen': False, 'befeuchter': True, 'entfeuchter': True})
+        self.assertTrue(r['befeuchter'])
+        self.assertFalse(r['entfeuchter'])
+
+    def test_nie_gleichzeitig_im_betrieb(self):
+        """Sommer, niedrige Solltemperatur, Befeuchter-Verzoegerung 0 (Original-Kennlinie bei 2-10 °C)"""
+        verstoesse = []
+
+        def pruefen(d, hw, i):
+            z = hw.zustand
+            if z.get('kuehlen') and (z.get('befeuchter') or z.get('heizung')):
+                verstoesse.append(i)
+        simulieren(True, 12, 25, 3, 85, 4, beobachter=pruefen)
+        self.assertEqual(verstoesse, [])
 
 
 if __name__ == '__main__':

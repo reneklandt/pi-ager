@@ -1,4 +1,6 @@
-# Pi-Ager neu (Branch `neu`)
+# Pi-Ager MOD (Branch `neu`)
+
+Neufassung „MOD“ von René Klandt, Version siehe `VERSION`. Installation, Update und Rückweg: `paket/INSTALLATION.md`.
 
 Neuentwicklung des Pi-Agers in Python. Sie ersetzt PHP und das alte `opt/pi-ager` schrittweise.
 Der alte Stand liegt unverändert auf `main`.

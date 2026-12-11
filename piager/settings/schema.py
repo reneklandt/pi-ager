@@ -91,13 +91,14 @@ GRUPPEN = (
                Feld('lern_intervall', 'int', 30, 'Anpassung alle', min=10, max=240, einheit='min', experte=True,
                     hilfe='Zeitraum, über den Nachlauf und Zykluslängen gemittelt werden, bevor die Schaltpunkte '
                           'um höchstens 0,1 °C verschoben werden.'),
-               Feld('kennlinie', 'kennlinie', [{'soll': t, 'kuehlen': 0.0, 'heizen': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Versatz nach Solltemperatur',
+               Feld('kennlinie', 'kennlinie', [{'soll': t, 'kuehlen': 0.5, 'heizen': -0.5} for t in (2, 6, 10, 14, 18, 22)], 'Versatz nach Solltemperatur',
                     spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('kuehlen', 'Versatz Kühlen', '°C', -3, 3), ('heizen', 'Versatz Heizen', '°C', -3, 3)),
                     legacy='@temperature_control_params', experte=True,
                     hilfe='Wie im Original: Je nach Solltemperatur werden Ein- und Ausschaltpunkt von Kühlung und '
                           'Heizung gemeinsam verschoben (zwischen den Stützpunkten linear gemittelt). Der lernende '
-                          'Teil arbeitet zusätzlich. Neu: Standard ist 0 °C, weil das Lernen den Nachlauf ausgleicht; '
-                          'übernommene Werte aus der alten Datenbank bleiben erhalten.'),
+                          'Teil arbeitet zusätzlich und gleicht ab, was der Versatz nicht trifft. Standard sind die im Betrieb '
+                          'erprobten Werte des Originals (Kühlen +0,5 °C, Heizen −0,5 °C); übernommene Werte aus der alten '
+                          'Datenbank bleiben erhalten.'),
                Feld('kompressor_pause', 'int', 300, 'Mindestpause Kompressor', min=60, max=1800, einheit='s',
                     legacy='delay_cooler',
                     hilfe='So lange bleibt der Kompressor nach dem Abschalten mindestens aus. Schützt den '
@@ -118,23 +119,24 @@ GRUPPEN = (
                Feld('hysterese_befeuchten', 'float', 3.0, 'Hysterese Befeuchten', min=1, max=30, schritt=0.5,
                     einheit='%', legacy='humidifier_hysteresis',
                     hilfe='Breite des Bands für den Befeuchter. Empfehlung 3 %.'),
-               Feld('hysterese_entfeuchten', 'float', 5.0, 'Hysterese Entfeuchten', min=1, max=30, schritt=0.5,
+               Feld('hysterese_entfeuchten', 'float', 2.0, 'Hysterese Entfeuchten', min=1, max=30, schritt=0.5,
                     einheit='%', legacy='dehumidifier_hysteresis',
-                    hilfe='Breite des Bands für Abluft/Entfeuchter. Empfehlung 5 %.'),
-               Feld('saettigung', 'int', 95, 'Maximal erreichbare Feuchte', min=50, max=100, einheit='%',
+                    hilfe='Breite des Bands für Abluft/Entfeuchter. Standard wie im Original 2 %.'),
+               Feld('saettigung', 'int', 93, 'Maximal erreichbare Feuchte', min=50, max=100, einheit='%',
                     legacy='saturation_point',
                     hilfe='Mehr Feuchte schafft der Befeuchter in diesem Schrank nicht. Der Befeuchter schaltet '
                           'spätestens 1 % darunter ab. Mit „Maximale Feuchte messen“ wird der Wert automatisch '
                           'ermittelt.'),
-               Feld('kennlinie_befeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': v, 'versatz': 0.0} for t, v in ((2, 0), (6, 0), (10, 0), (14, 3), (18, 4), (22, 5))], 'Befeuchter nach Solltemperatur',
+               Feld('kennlinie_befeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': v, 'versatz': o} for t, v, o in ((2, 0, 9.0), (6, 0, 6.0), (10, 0, 2.0), (14, 3, -2.0), (18, 4, -2.0), (22, 5, -2.0))], 'Befeuchter nach Solltemperatur',
                     spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('verzoegerung', 'Sperre nach Kühlen', 'min', 0, 60),
                              ('versatz', 'Versatz', '%', -20, 20)),
                     legacy='@humidifier_params',
                     hilfe='Wie im Original: Sperre und Versatz des Befeuchters je nach Solltemperatur. Während der '
                           'Kompressor läuft und so lange danach bleibt der Befeuchter aus – beim Kühlen fällt die '
                           'Feuchte kurz ab und steigt danach von selbst wieder. Der Versatz verschiebt Ein- und '
-                          'Ausschaltpunkt gemeinsam.'),
-               Feld('kennlinie_entfeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': 1, 'versatz': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Entfeuchtung nach Solltemperatur',
+                          'Ausschaltpunkt gemeinsam. Standard sind die erprobten Werte des Originals. Unabhängig von der '
+                          'Sperre läuft der Befeuchter nie gleichzeitig mit dem Kompressor.'),
+               Feld('kennlinie_entfeuchter', 'kennlinie', [{'soll': t, 'verzoegerung': 0, 'versatz': 0.0} for t in (2, 6, 10, 14, 18, 22)], 'Entfeuchtung nach Solltemperatur',
                     spalten=(('soll', 'Solltemperatur', '°C', -2, 30), ('verzoegerung', 'Sperre nach Kühlen', 'min', 0, 60),
                              ('versatz', 'Versatz', '%', -20, 20)), experte=True,
                     legacy='@dehumidifier_params',
@@ -172,9 +174,9 @@ GRUPPEN = (
            'Zeitsteuerung der Lüfter. Die Umluft läuft außerdem immer mit, wenn gekühlt, geheizt oder befeuchtet '
            'wird; die Abluft zusätzlich beim Entfeuchten.',
            (
-               Feld('umluft_ein', 'int', 0, 'Umluft ein', min=0, max=1440, einheit='min',
+               Feld('umluft_ein', 'int', 1440, 'Umluft ein', min=0, max=1440, einheit='min',
                     legacy='circulation_air_duration', legacy_faktor=1 / 60,
-                    hilfe='Laufzeit des Umluftlüfters je Zyklus. 0 = Zeitsteuerung aus.'),
+                    hilfe='Laufzeit des Umluftlüfters je Zyklus. 0 = Zeitsteuerung aus. Standard wie im Original: dauernd ein.'),
                Feld('umluft_aus', 'int', 0, 'Umluft Pause', min=0, max=1440, einheit='min',
                     legacy='circulation_air_period', legacy_faktor=1 / 60,
                     hilfe='Pause zwischen zwei Läufen. 0 bei Laufzeit > 0 = Umluft dauernd ein.'),

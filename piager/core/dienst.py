@@ -46,6 +46,18 @@ def _json_speichern(pfad, daten):
     os.replace(tmp, pfad)
 
 
+
+def verriegeln(r):
+    """Harte Verriegelung direkt vor den Relais - gilt unabhaengig von allen Einstellungen.
+    Kuehlen senkt die Feuchte; Befeuchten dabei wuerde am kalten Verdampfer sofort kondensieren
+    (Vereisung, Nebel). Kuehlen und Heizen gegeneinander, Be- und Entfeuchten gegeneinander sind sinnlos."""
+    r = dict(r)
+    for a, b in (('kuehlen', 'heizung'), ('kuehlen', 'befeuchter'), ('befeuchter', 'entfeuchter')):
+        if r.get(a) and r.get(b):
+            log.warning('Verriegelung: %s und %s gleichzeitig angefordert - %s bleibt aus', a, b, b)
+            r[b] = False
+    return r
+
 class Dienst:
     def __init__(self, hw=None):
         self.hw = hw or hardware.erzeugen()
@@ -317,6 +329,7 @@ class Dienst:
         if self.laeuft and sensor_ok:
             self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'])
 
+        r = verriegeln(r)
         for x, an in r.items():
             self.hw.setze(x, an)
             if an:

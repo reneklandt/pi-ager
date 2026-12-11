@@ -1,0 +1,26 @@
+[Unit]
+Description=Pi-Ager Regeldienst (Neufassung)
+After=local-fs.target time-sync.target
+# nie gleichzeitig mit dem Original (gleiche Relais)
+Conflicts=pi-ager_main.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.core.dienst
+Restart=always
+RestartSec=5
+# laeuft als root: GPIO, I2C und Herunterfahren bei leerem USV-Akku
+Group=www-data
+UMask=0002
+RuntimeDirectory=pi-ager
+RuntimeDirectoryMode=2775
+RuntimeDirectoryPreserve=yes
+StateDirectory=pi-ager
+StateDirectoryMode=2775
+ConfigurationDirectory=pi-ager
+ConfigurationDirectoryMode=2775
+
+[Install]
+WantedBy=multi-user.target

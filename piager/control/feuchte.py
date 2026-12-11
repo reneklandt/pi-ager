@@ -121,7 +121,7 @@ class FeuchteRegler:
         # wirklich zu niedrig bleibt (und umgekehrt)
         if bef and not self.befeuchten and jetzt - self._ent_aus_zeit < WECHSELSPERRE and rh > s['bef_ein'] - weit:
             bef = False
-        bef_wirksam = bef and not sperre
+        bef_wirksam = bef and not sperre and not kompressor     # nie waehrend des Kuehlens, auch bei Verzoegerung 0
 
         ent = self.entfeuchten
         if modus == 4:

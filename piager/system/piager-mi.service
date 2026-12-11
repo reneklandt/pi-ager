@@ -1,0 +1,17 @@
+[Unit]
+Description=Pi-Ager MiThermometer-Empfang (Bluetooth LE)
+After=bluetooth.target piager-regelung.service
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.core.mithermometer
+Group=www-data
+UMask=0002
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -157,7 +157,8 @@ class TemperaturRegler:
             mittel = sum(liste) / len(liste)
             schritt = max(-LERN_SCHRITT, min(LERN_SCHRITT, LERN_VERSTAERKUNG * mittel))
             wert = self.gelernt.setdefault(st, {}).get(schl, 0.0)
-            self.gelernt[st][schl] = round(max(0.0, min(grenze, wert + schritt)), 3)
+            # negativ = Schaltpunkt nach aussen (wenn der Versatz der Kennlinie mehr ausgleicht als noetig)
+            self.gelernt[st][schl] = round(max(-grenze, min(grenze, wert + schritt)), 3)
         self._fehler = {}
 
     def _geschaltet(self, jetzt, geraet, an, t, soll, t_aussen, p, haupt):

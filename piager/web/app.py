@@ -8,11 +8,15 @@ Weboberflaeche des Pi-Agers (Flask).
 Liest den Zustand aus /run/pi-ager/zustand.json, schickt Befehle ueber /run/pi-ager/befehle und
 schreibt Einstellungen nur ueber settings.store (atomar, geprueft).
 """
+import csv
 import functools
 import io
 import json
 import os
+import re
 import secrets
+import shutil
+import subprocess
 import sys
 import time
 import zipfile
@@ -35,11 +39,68 @@ SEITEN = (('uebersicht', 'Übersicht'), ('diagramme', 'Diagramme'), ('reifetabel
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
 
 
+def _version():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'VERSION')) as f:
+            return f.read().strip()
+    except OSError:
+        return 'Entwicklung'
+
+
+VERSION = _version()
+PROTOKOLL_DIENSTE = (('piager-regelung', 'Regelung'), ('piager-web', 'Weboberfläche'), ('piager-mi', 'MiThermometer'),
+                     ('piager-update', 'Update'))
+PROTOKOLL_DIENSTE = dict(PROTOKOLL_DIENSTE)
+
+
+def store_var():
+    return os.environ.get('PIAGER_VAR', '/var/lib/pi-ager')
+
+
+def journal(dienst, zeilen):
+    """letzte Zeilen aus dem systemd-Journal (Weboberflaeche ist dafuer in der Gruppe systemd-journal)"""
+    if not shutil.which('journalctl'):
+        return 'journalctl nicht vorhanden.'
+    try:
+        r = subprocess.run(['journalctl', '-u', dienst, '-n', str(zeilen), '--no-pager', '-o', 'short-iso'],
+                           capture_output=True, text=True, timeout=10)
+        return (r.stdout or r.stderr or 'leer').strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f'Protokoll nicht lesbar: {e}'
+
+
+def systeminfo():
+    """wie im Original (Admin: Systemdetails) - Modell, Temperatur, Laufzeit, Speicher"""
+    info = {}
+    try:
+        with open('/proc/device-tree/model') as f:
+            info['modell'] = f.read().strip('\x00 \n')
+    except OSError:
+        info['modell'] = None
+    try:
+        with open('/sys/class/thermal/thermal_zone0/temp') as f:
+            info['cpu_temp'] = round(int(f.read()) / 1000, 1)
+    except (OSError, ValueError):
+        info['cpu_temp'] = None
+    try:
+        with open('/proc/uptime') as f:
+            s = float(f.read().split()[0])
+        info['laufzeit'] = f'{int(s // 86400)} d {int(s % 86400 // 3600)} h'
+    except (OSError, ValueError):
+        info['laufzeit'] = None
+    try:
+        du = shutil.disk_usage(store_var() if os.path.isdir(store_var()) else '/')
+        info['speicher'] = f'{du.free / 1e9:.1f} GB frei von {du.total / 1e9:.1f} GB'
+    except OSError:
+        info['speicher'] = None
+    return info
+
+
 def erzeugen():
     app = Flask(__name__)
     app.secret_key = auth.schluessel()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
-                      PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=2 * 1024 * 1024)
+                      PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
     # ------------------------------------------------------------ Hilfen
     def angemeldet():
@@ -81,7 +142,7 @@ def erzeugen():
         if 'csrf' not in session:
             session['csrf'] = secrets.token_hex(16)
         return {'angemeldet': angemeldet(), 'csrf': session['csrf'], 'SEITEN': SEITEN, 'GERAETE': GERAETE,
-                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI)}
+                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION}
 
     @app.after_request
     def sicherheit(antwort):
@@ -179,6 +240,28 @@ def erzeugen():
         return jsonify({'bis': bis, 'von': bis - stunden * 3600, 'stunden': stunden, 'daten': daten,
                         'schaltungen': schaltungen,
                         'geraete': [g for g, _ in GERAETE]})
+
+    @app.route('/diagramme/csv')
+    @lesen_noetig
+    def verlauf_csv():
+        stunden = min(24 * 400, max(1, request.args.get('stunden', 24, type=float)))
+        bis = (austausch.zustand_lesen() or {}).get('zeit') or time.time()
+        try:
+            daten = verlauf.Verlauf().lesen(bis - stunden * 3600, bis, punkte=10 ** 9)
+        except Exception:
+            daten = []
+        puffer = io.StringIO()
+        w = csv.writer(puffer, delimiter=';')
+        w.writerow(['Zeit', 'Temperatur °C', 'Feuchte %', 'Temperatur außen °C', 'Feuchte außen %', 'Soll °C',
+                    'Soll %'] + [t for _, t in GERAETE])
+        zahl = lambda x: '' if x is None else f'{x:.2f}'.replace('.', ',')
+        for d in daten:
+            m = d.get('relais') or 0
+            w.writerow([time.strftime('%d.%m.%Y %H:%M:%S', time.localtime(d['zeit']))] +
+                       [zahl(d.get(k)) for k in ('t', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh')] +
+                       [1 if m >> i & 1 else 0 for i in range(len(GERAETE))])
+        return send_file(io.BytesIO(('\ufeff' + puffer.getvalue()).encode('utf-8')), mimetype='text/csv',
+                         as_attachment=True, download_name=time.strftime('pi-ager-verlauf-%Y-%m-%d.csv'))
 
     # ------------------------------------------------------------ Aktionen
     @app.route('/aktion/<name>', methods=['POST'])
@@ -301,7 +384,101 @@ def erzeugen():
     @app.route('/system')
     @login_noetig
     def system():
-        return render_template('system.html', seite='system', zustand=austausch.zustand_lesen() or {})
+        from ..werkzeuge import update as upd
+        return render_template('system.html', seite='system', zustand=austausch.zustand_lesen() or {},
+                               version=VERSION, info=systeminfo(), update=upd.liste(), update_status=update_status(),
+                               update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
+                               update_seite=store.laden()['system'].get('update_seite', ''))
+
+    # ---- Update, Datensicherung, Neustart: ausgefuehrt von root ueber piager-update.path
+    def _update_dir():
+        return os.path.join(store_var(), 'update')
+
+    def update_status():
+        try:
+            with open(os.path.join(_update_dir(), 'status.json'), encoding='utf-8') as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def auftrag_ablegen(aktion):
+        d = _update_dir()
+        if not (os.path.isdir(d) and os.access(d, os.W_OK)):
+            raise ValueError('Der Update-Dienst ist nicht eingerichtet (piager-update.path, siehe INSTALLATION.md).')
+        if os.path.exists(os.path.join(d, 'auftrag.json')):
+            raise ValueError('Es läuft bereits ein Auftrag.')
+        tmp = os.path.join(d, '.auftrag.tmp')
+        with open(tmp, 'w') as f:
+            json.dump({'aktion': aktion, 'zeit': time.time()}, f)
+        os.replace(tmp, os.path.join(d, 'auftrag.json'))
+
+    @app.route('/system/update', methods=['POST'])
+    @login_noetig
+    def update_hochladen():
+        datei = request.files.get('paket')
+        try:
+            if not datei or not datei.filename.endswith(('.tar.gz', '.tgz')):
+                raise ValueError('Bitte das Paket pi-ager-neu-….tar.gz auswählen.')
+            d = os.path.join(_update_dir(), 'eingang')
+            if not os.access(d, os.W_OK):
+                raise ValueError('Der Update-Dienst ist nicht eingerichtet (piager-update.path, siehe INSTALLATION.md).')
+            ziel = os.path.join(d, 'paket.tar.gz')
+            datei.save(ziel + '.tmp')
+            from ..werkzeuge import update as upd
+            try:
+                _, v = upd.pruefen(ziel + '.tmp')
+            except upd.Fehler as e:
+                os.remove(ziel + '.tmp')
+                raise ValueError(str(e))
+            os.replace(ziel + '.tmp', ziel)
+            auftrag_ablegen('installieren')
+            flash(f'Paket {v} angenommen. Vor dem Update werden alle Daten gesichert; der Fortschritt steht unten.')
+        except ValueError as e:
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + '#update')
+
+    @app.route('/system/auftrag/<aktion>', methods=['POST'])
+    @login_noetig
+    def system_auftrag(aktion):
+        if aktion not in ('zurueck', 'sichern', 'neustart', 'herunterfahren'):
+            abort(404)
+        try:
+            auftrag_ablegen(aktion)
+            flash({'zurueck': 'Die vorherige Version wird wiederhergestellt (vorher Datensicherung).',
+                   'sichern': 'Datensicherung wird erstellt.',
+                   'neustart': 'Daten werden gesichert, dann startet der Pi neu. Die Seite ist etwa eine Minute weg.',
+                   'herunterfahren': 'Daten werden gesichert, dann fährt der Pi herunter. Danach erst den Strom trennen.'}[aktion])
+        except ValueError as e:
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else ''))
+
+    @app.route('/system/update/status')
+    @login_noetig
+    def update_status_api():
+        return jsonify({'status': update_status(), 'version': VERSION, 'laeuft':
+                        os.path.exists(os.path.join(_update_dir(), 'auftrag.json'))})
+
+    @app.route('/system/sicherung/<name>')
+    @login_noetig
+    def sicherung_laden(name):
+        if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name):
+            abort(404)
+        pfad = os.path.join(store_var(), 'sicherungen', name)
+        if not os.path.isfile(pfad):
+            abort(404)
+        return send_file(pfad, as_attachment=True, download_name='pi-ager-sicherung_' + name)
+
+    @app.route('/system/protokoll')
+    @login_noetig
+    def protokoll():
+        dienst = request.args.get('dienst', 'piager-regelung')
+        if dienst not in PROTOKOLL_DIENSTE:
+            abort(404)
+        text = journal(dienst, 400)
+        if request.args.get('laden'):
+            return send_file(io.BytesIO(text.encode()), mimetype='text/plain', as_attachment=True,
+                             download_name=time.strftime(f'{dienst}-%Y-%m-%d.log'))
+        return render_template('protokoll.html', seite='system', dienst=dienst, text=text, DIENSTE=PROTOKOLL_DIENSTE)
 
     @app.route('/system/passwort', methods=['POST'])
     @login_noetig

@@ -1,0 +1,9 @@
+[Unit]
+Description=Pi-Ager: Auftrag der Weboberflaeche ausfuehren
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.update auftrag
+TimeoutStartSec=900

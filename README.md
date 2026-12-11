@@ -43,6 +43,8 @@ We use [SemVer](http://semver.org/) for versioning. For the versions available, 
  
  **Tommy_J** - *Initial work* - [Tommy_J](https://www.grillsportverein.de/forum/members/tommy_j.54659/)
 
+ **René Klandt** - *Neufassung „MOD“: Regelung, Weboberfläche, Installation/Update (Branch `neu`)* - [reneklandt](https://github.com/reneklandt)
+
 See also the list of [contributors](https://github.com/Tronje-the-Falconer/Pi-Ager/contributors) who participated in this project.
 
 ## License:

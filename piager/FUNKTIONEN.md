@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Etappe 2 (Regeldienst). ✔ = umgesetzt, ◐ = Grundlage da, Oberfläche folgt (Etappe 3), ○ = folgt (Etappe 4).
+Stand: Version 2026.12.0-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -24,15 +24,15 @@ Stand: Etappe 2 (Regeldienst). ✔ = umgesetzt, ◐ = Grundlage da, Oberfläche 
 | Licht per Hand (10 min) | `status_light_manual` | Befehl `licht`/`uv` mit Minuten | ✔ |
 | Schalter an GPIO 22 steuert UV aus / Licht an | `switch_control_uv_light`, `switch_control_light` | `licht.schalter_uv`, `licht.schalter_licht`; neu: „Tür offen“ sperrt Lernen und Abtauerkennung | ✔ |
 | Abtauen nach Zeit: Heizung an, Kompressor aus, bis Soll + x, nur unter Grenze, Umluft wählbar | `config_defrost` | `abtauen.zyklus*`, `temperatur`, `grenze`, `umluft`. Neu: Abtauen bei nachlassender Kühlleistung oder Dauerlauf, Temperatur halten, Abtropfzeit, Höchstdauer | ✔ |
-| Reifetabellen mit Start ab Schritt/Stunde, Fortschritt übersteht Neustart | `agingtable_*` | Dateien in `/etc/pi-ager/reifetabellen/`, Fortschritt in `/var/lib/pi-ager` | ✔ (Editor ◐) |
+| Reifetabellen mit Start ab Schritt/Stunde, Fortschritt übersteht Neustart | `agingtable_*` | Dateien in `/etc/pi-ager/reifetabellen/`, Fortschritt in `/var/lib/pi-ager` | ✔ |
 | Meldung bei Abweichung von der Reifetabelle | `failure_temperature_delta`, `failure_humidity_delta` | `grenzen.tabelle_abweichung_*` | ✔ |
 | Grenzwerte innen mit Hysterese, gleitender Mittelwert | `internal_temperature_*`, `temp_avg_maxlen` | `grenzen.*`, `sensoren.mittelung` | ✔ |
 | Befeuchterüberwachung | `*_monitoring_humidifier` | `grenzen.befeuchter_*` | ✔ |
 | USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow` | Meldungen, `grenzen.akku_abschalten` | ✔ |
-| Sensoren: DHT11/22, SHT75, SHT85, SHT3x(-mod), AHT1x(-mod), AHT2x, AHT30, SHT4x A/B/C, MiThermometer | `sensortype`, `secondsensortype` | `sensoren.innen/aussen` | ✔ (MiThermometer-BLE-Empfang ○) |
+| Sensoren: DHT11/22, SHT75, SHT85, SHT3x(-mod), AHT1x(-mod), AHT2x, AHT30, SHT4x A/B/C, MiThermometer | `sensortype`, `secondsensortype` | `sensoren.innen/aussen`; I²C wie im Original auf Bus 3 (GPIO 17/27); MiThermometer über eigenen Dienst `piager-mi` (bleak, pvvx/ATC1441), Name aus `atc_device_name` | ✔ |
 | Feuchtekorrektur je Sensor | `humidity_offset` | `sensoren.feuchte_versatz_innen/aussen` | ✔ |
 | Betriebsstundenzähler UV und Pi-Ager | `time_meter` | `/var/lib/pi-ager/betriebsstunden.json`, neu für alle Relais | ✔ |
-| Messwertverlauf | `all_sensors` | `/var/lib/pi-ager/verlauf.sqlite3` | ✔ (Diagramme ◐) |
+| Messwertverlauf | `all_sensors` | `/var/lib/pi-ager/verlauf.sqlite3`, Diagramme mit Schaltspuren, CSV-Export | ✔ |
 | Relais-/Summer-Test | Admin-Seite | Befehl `relaistest`, Summer quittieren | ✔ |
 
 ## Zubehör und System
@@ -47,15 +47,21 @@ Stand: Etappe 2 (Regeldienst). ✔ = umgesetzt, ◐ = Grundlage da, Oberfläche 
 | MQTT | Etappe 4 | ○ |
 | NFS-Sicherung | Etappe 4. Für Einstellungen reicht die Sicherung von `/etc/pi-ager` | ○ |
 | Webcam | Etappe 3/4 | ○ |
-| Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Netzwerk), Changelog | Etappe 3 | ◐ |
+| Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. Netzwerk/WLAN/AP-Einrichtung bleibt beim Betriebssystem bzw. Image | ✔ (Netzwerk –) |
+| Licht/UV von Hand ein/aus | Einstellungen → Betrieb: an für Zeit, aus, Automatik | ✔ |
+| Update, Datensicherung | neu: Update aus der Oberfläche oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg | ✔ |
+| Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |
 | phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
 | Sprachen | Deutsch jetzt, Englisch folgt | ◐ |
 | Debug: Messintervall, Reifetabellenstunde in Sekunden | `PIAGER_TEMPO` (Zeitraffer) und Simulation | ✔ |
 
 ## Bewusste Abweichungen
 
-- Die Kennlinien-Versätze stehen in der Neufassung standardmäßig auf 0, weil das Lernen den Nachlauf ausgleicht.
-  Übernommene Werte bleiben unverändert.
+- Kühlen und Befeuchten (ebenso Kühlen/Heizen, Be-/Entfeuchten) laufen nie gleichzeitig: harte Verriegelung direkt vor den Relais, unabhängig von allen Einstellungen. Im Original verhinderte das nur die Befeuchter-Verzögerung, die bei 2–10 °C Soll auf 0 stand.
+- Standardwerte sind die im Betrieb erprobten Werte des Originals (Kennlinien, Hysteresen, Sättigung 93 %, Umluft dauernd). Ausnahme: Mindestpause Kompressor 300 s statt 60 s (Kompressorschutz).
+- Start/Stopp und Reifetabellen nur unter Einstellungen → Betrieb (mit Rückfrage), damit während einer Reifung nichts aus Versehen geändert wird.
+
+- Die Kennlinien-Versätze sind Startwerte; das Lernen gleicht ab, was sie nicht treffen (auch nach außen).
 - Außerhalb der Stützpunkte gilt der Randwert. Das Original rechnet die Gerade weiter und kam bei 0 °C Soll auf über
   10 % Befeuchterversatz.
 - Abtauen nach Zeit ist optional und zunächst aus, auch nach der Übernahme aus der alten Datenbank (Hinweis in den

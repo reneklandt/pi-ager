@@ -1,0 +1,9 @@
+[Unit]
+Description=Pi-Ager: Auftraege der Weboberflaeche (Update, Sicherung, Neustart)
+
+[Path]
+PathExists=/var/lib/pi-ager/update/auftrag.json
+Unit=piager-update.service
+
+[Install]
+WantedBy=multi-user.target
