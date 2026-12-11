@@ -1,6 +1,6 @@
 'use strict';
 let stunden = 24;
-const neu = () => zeichneVerlauf(stunden, 'diagramm-t', 'diagramm-rh');
+const neu = () => zeichneVerlauf(stunden, 'diagramm-t', 'diagramm-rh', 'diagramm-spuren');
 document.querySelectorAll('#zeitraum button').forEach(b => b.addEventListener('click', () => {
   stunden = +b.dataset.stunden;
   document.querySelectorAll('#zeitraum button').forEach(x => x.classList.toggle('haupt', x === b));

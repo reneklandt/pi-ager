@@ -20,6 +20,41 @@ function band(name, wert, unten, oben, ziel_u, ziel_o) {
   });
 }
 
+// Regeltabelle wie im Original: Ist / Soll / Ein / Aus / Hysterese je Gerät
+const AKTIV = {0: ['kuehlen'], 1: ['kuehlen', 'befeuchten'], 2: ['heizen', 'befeuchten'],
+               3: ['kuehlen', 'heizen', 'befeuchten'], 4: ['kuehlen', 'heizen', 'befeuchten', 'entfeuchten']};
+function regeltabelle(z, m, s, fs, fi) {
+  const rows = document.querySelectorAll('tr[data-regel]'); if (!rows.length) return;
+  const aktiv = new Set(AKTIV[z.modus] || []);
+  if (fi.entfeuchtung_vorhanden === false) aktiv.delete('entfeuchten');
+  const abtauen = z.abtauen && z.abtauen.phase && z.abtauen.phase !== 'aus';
+  const werte = {
+    kuehlen: {ist: m.t, soll: m.soll_t, ein: s.kuehlen_ein, aus: s.kuehlen_aus, e: '°C', n: 2},
+    heizen: {ist: m.t, soll: m.soll_t, ein: s.heizen_ein, aus: s.heizen_aus, e: '°C', n: 2},
+    befeuchten: {ist: m.rh, soll: m.soll_rh, ein: fs.bef_ein, aus: fs.bef_aus, e: '%', n: 1},
+    entfeuchten: {ist: m.rh, soll: m.soll_rh, ein: fs.ent_ein, aus: fs.ent_aus, e: '%', n: 1}};
+  rows.forEach(tr => {
+    const k = tr.dataset.regel, w = werte[k], f = n => tr.querySelector(`[data-feld="${n}"]`);
+    tr.hidden = !aktiv.has(k);
+    const an = tr.dataset.geraete.split(' ').some(g => (z.relais || {})[g]);
+    f('punkt').className = 'status-punkt ' + (an ? 'an' : 'aus');
+    let status = an ? 'ein' : 'aus';
+    if (abtauen && k === 'kuehlen') status = 'gesperrt (Abtauen)';
+    if (abtauen && k === 'heizen' && an) status = 'ein (Abtauen)';
+    if (k === 'entfeuchten' && fi.abluft_taupunkt_gesperrt) status += ' · Abluft gesperrt (Taupunkt)';
+    f('status').textContent = status;
+    const mit = (v, n) => v == null ? '–' : zahl(v, n) + ' ' + w.e;
+    f('ist').textContent = mit(w.ist, 1); f('soll').textContent = mit(w.soll, w.e === '%' ? 0 : 1);
+    f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
+    f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' K');
+    const ri = (z.temperatur || {}).richtung;
+    f('zusatz').textContent = (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
+  });
+  setze('modus-kurz', MODI[z.modus] ? '· ' + MODI[z.modus] : '');
+  const ri = (z.temperatur || {}).richtung;
+  setze('richtung-text', ri ? `Hauptrichtung ${ri === 'kuehlen' ? 'Kühlen' : 'Heizen'}: ${m.t_aussen != null ? 'aus der Außentemperatur' : 'aus dem Temperaturverlauf in den Pausen'}. Die Gegenrichtung greift erst an der sekundären Hysterese ein.` : '');
+}
+
 function zeit(t) { return new Date(t * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}); }
 
 async function laden() {
@@ -45,6 +80,7 @@ async function laden() {
     band('t', m.t, m.soll_t - 4, m.soll_t + 4, Math.min(lo, hi), Math.max(lo, hi));
     band('rh', m.rh, m.soll_rh - 15, m.soll_rh + 15, fs.bef_ein, z.modus === 4 ? fs.ent_ein : fs.bef_aus);
   }
+  regeltabelle(z, m, s, fs, fi);
   document.querySelectorAll('[data-geraet]').forEach(c => c.classList.toggle('an', !!(z.relais || {})[c.dataset.geraet]));
   const a = z.abtauen || {};
   setze('abtau-phase', {aus: 'bereit', abtauen: 'taut ab', abtropfen: 'tropft ab'}[a.phase] || '–');

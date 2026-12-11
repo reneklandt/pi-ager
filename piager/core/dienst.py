@@ -82,6 +82,7 @@ class Dienst:
         self.bef_seit = None
         self.bef_rh_start = None
         self.letzte_speicherung = 0.0
+        self._letzte_maske = None          # Schaltwechsel sofort speichern (genaue Schaltzeiten im Diagramm)
         self.letztes_aufraeumen = 0.0
         self.letztes_lernsichern = self.uhr()
         self.ende = False
@@ -329,9 +330,10 @@ class Dienst:
             self.ende = True
 
         werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh}
-        if jetzt - self.letzte_speicherung >= sy['speichern_alle'] and t is not None:
+        m = verlauf.maske(r)
+        if t is not None and (jetzt - self.letzte_speicherung >= sy['speichern_alle'] or m != self._letzte_maske):
             self.verlauf.speichern(jetzt, werte, r)
-            self.letzte_speicherung = jetzt
+            self.letzte_speicherung, self._letzte_maske = jetzt, m
         if jetzt - self.letztes_aufraeumen >= 86400:
             self.verlauf.aufraeumen(jetzt - g['verlauf_tage'] * 86400)
             self.letztes_aufraeumen = jetzt

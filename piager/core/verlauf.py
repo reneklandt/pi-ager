@@ -8,6 +8,10 @@ from . import pfade
 GERAETE = ('kuehlen', 'heizung', 'befeuchter', 'entfeuchter', 'abluft', 'umluft', 'licht', 'uv')
 
 
+def maske(relais):
+    return sum(1 << i for i, g in enumerate(GERAETE) if relais.get(g))
+
+
 class Verlauf:
     def __init__(self, pfad=None):
         self.pfad = pfad or pfade.datei(pfade.var(), 'verlauf.sqlite3')
@@ -28,12 +32,11 @@ class Verlauf:
             db.close()
 
     def speichern(self, zeit, werte, relais):
-        maske = sum(1 << i for i, g in enumerate(GERAETE) if relais.get(g))
         with self._db() as db:
             db.execute('INSERT OR REPLACE INTO messwerte (zeit, t, rh, t_aussen, rh_aussen, soll_t, soll_rh, relais, '
                        'waage1, waage2, fleisch1, fleisch2, fleisch3, fleisch4) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                        (int(zeit), werte.get('t'), werte.get('rh'), werte.get('t_aussen'), werte.get('rh_aussen'),
-                        werte.get('soll_t'), werte.get('soll_rh'), maske, werte.get('waage1'), werte.get('waage2'),
+                        werte.get('soll_t'), werte.get('soll_rh'), maske(relais), werte.get('waage1'), werte.get('waage2'),
                         werte.get('fleisch1'), werte.get('fleisch2'), werte.get('fleisch3'), werte.get('fleisch4')))
 
     def lesen(self, von, bis, punkte=600):
@@ -46,6 +49,19 @@ class Verlauf:
         spalten = ('zeit', 't', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh', 'relais', 'waage1', 'waage2',
                    'fleisch1', 'fleisch2', 'fleisch3', 'fleisch4')
         return [dict(zip(spalten, z[:len(spalten)])) for z in zeilen]
+
+    def schaltungen(self, von, bis, hoechstens=20000):
+        """alle Schaltwechsel im Zeitraum, ungeduennt: [(zeit, relais), ...], erster Eintrag = Stand bei 'von'"""
+        with self._db() as db:
+            vorher = db.execute('SELECT zeit, relais FROM messwerte WHERE zeit < ? ORDER BY zeit DESC LIMIT 1',
+                                (von,)).fetchone()
+            zeilen = db.execute('SELECT zeit, relais FROM (SELECT zeit, relais, lag(relais) OVER (ORDER BY zeit) AS '
+                                'vor FROM messwerte WHERE zeit BETWEEN ? AND ?) WHERE vor IS NULL OR vor != relais '
+                                'ORDER BY zeit LIMIT ?', (von, bis, hoechstens)).fetchall()
+        aus = [list(z) for z in zeilen]
+        if vorher is not None and (not aus or aus[0][0] > von):
+            aus.insert(0, [int(von), vorher[1]])
+        return aus
 
     def aufraeumen(self, aelter_als):
         with self._db() as db:

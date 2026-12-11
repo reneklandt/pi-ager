@@ -171,3 +171,50 @@ body.handy { font-size: 1.05rem; padding-bottom: 5.5rem; }
 #schritte td:nth-child(5), #schritte td:nth-child(6) { white-space: nowrap; }
 #schritte td:nth-child(5) input, #schritte td:nth-child(6) input { width: 4.2rem; display: inline-block; }
 #schritte select { max-width: 15rem; }
+
+/* Diagramme: Legende zum Ausblenden, Tooltip, Schaltspuren */
+.diagramm-box { position: relative; }
+canvas.diagramm { touch-action: pan-y; cursor: crosshair; }
+canvas.diagramm.spuren { height: 270px; }
+.legende { gap: .4rem; }
+.legende-knopf { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem; border-radius: 999px;
+                 font-size: .9rem; color: var(--text); background: var(--grund); }
+.legende-knopf i { display: inline-block; width: 1.1rem; height: 4px; border-radius: 2px; margin: 0; }
+.legende-knopf i.strich { opacity: .6; }
+.legende-knopf.aus { color: var(--leise); text-decoration: line-through; opacity: .55; }
+.tooltip { position: absolute; z-index: 5; pointer-events: none; background: var(--karte); color: var(--text);
+           border: 1px solid var(--linie); border-radius: 10px; box-shadow: var(--schatten); padding: .45rem .7rem;
+           font-size: .85rem; line-height: 1.45; white-space: nowrap; }
+.tooltip i { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: .4rem;
+             border: 2px solid transparent; vertical-align: -1px; }
+
+/* Startseite: Sensorwerte wie im Original, Regeltabelle */
+.sensorreihe { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; text-align: center; }
+.sensorreihe > div { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+.sensorreihe .symbol { width: 34px; height: 34px; fill: none; stroke: var(--leise); stroke-width: 1.6;
+                       stroke-linecap: round; stroke-linejoin: round; }
+.sensorreihe .messwert { font-size: 2.3rem; font-weight: 700; line-height: 1.1; }
+.sensorreihe.aussen .messwert { font-size: 1.6rem; font-weight: 600; }
+.sensorreihe .messwert small { font-size: .5em; font-weight: 500; color: var(--leise); }
+.sensorreihe .messwert.t { color: #b4552c; } .sensorreihe .messwert.rh { color: #3c6e8f; } .sensorreihe .messwert.abs { color: #4f7a3a; }
+.sensorreihe .beschriftung { font-size: .85rem; color: var(--leise); }
+.karte hr { border: 0; border-top: 1px solid var(--linie); margin: 1rem 0; }
+.karte h2 small { font-size: .8rem; font-weight: 400; }
+.tabelle-scroll { overflow-x: auto; }
+.regeltabelle td, .regeltabelle th { white-space: nowrap; }
+.regeltabelle td:nth-child(n+3), .regeltabelle th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.klein { font-size: .85rem; }
+@media (prefers-color-scheme: dark) {
+  .sensorreihe .messwert.t { color: #e08a63; } .sensorreihe .messwert.rh { color: #7fb0d1; } .sensorreihe .messwert.abs { color: #8fbf73; }
+}
+@media (max-width: 560px) { .sensorreihe .messwert { font-size: 1.7rem; } .sensorreihe.aussen .messwert { font-size: 1.25rem; } }
+.regeltabelle .status-punkt.aus { background: transparent; border: 2px solid var(--leise); box-sizing: border-box; }
+@media (max-width: 560px) {
+  .regeltabelle th, .regeltabelle td { padding: .45rem .3rem; font-size: .9rem; }
+  .regeltabelle [data-feld="status"], .regeltabelle [data-feld="zusatz"], .regeltabelle [data-feld="ist"],
+  .regeltabelle th:nth-child(3), .regeltabelle [data-feld="soll"], .regeltabelle th:nth-child(4) { display: none; }
+  .regeltabelle th:nth-child(2) { font-size: 0; }
+}
+.regeltabelle .kurz { display: none; }
+@media (max-width: 560px) { .regeltabelle .kurz { display: inline; } .regeltabelle .lang { display: none; }
+  .regeltabelle td:first-child { white-space: normal; } }

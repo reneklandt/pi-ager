@@ -7,12 +7,15 @@
     {% for h, t in ((6,'6 h'),(24,'1 Tag'),(72,'3 Tage'),(168,'1 Woche'),(720,'1 Monat')) %}<button data-stunden="{{ h }}" class="{{ 'haupt' if h == 24 }}">{{ t }}</button>{% endfor %}
   </div>
   <h2 class="abstand-oben">Temperatur</h2>
-  <canvas class="diagramm" id="diagramm-t"></canvas>
-  <div class="legende"><span><i class="farbe-t"></i>innen</span><span><i class="farbe-a"></i>außen</span><span><i class="farbe-k"></i>Kühlung</span><span><i class="farbe-h"></i>Heizung</span></div>
+  <div class="legende" data-fuer="diagramm-t"></div>
+  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-t"></canvas><div class="tooltip" data-fuer="diagramm-t" hidden></div></div>
   <h2 class="abstand-oben">Luftfeuchte</h2>
-  <canvas class="diagramm" id="diagramm-rh"></canvas>
-  <div class="legende"><span><i class="farbe-rh"></i>innen</span><span><i class="farbe-a"></i>außen</span><span><i class="farbe-b"></i>Befeuchter</span><span><i class="farbe-abt"></i>Entfeuchter</span></div>
-  {{ hilfe('Die Linien zeigen die gespeicherten Messwerte (Abstand unter Einstellungen → System). Die farbigen Streifen am unteren Rand zeigen, wann Kühlung, Heizung und Befeuchter liefen. Gestrichelt: Sollwert.') }}
+  <div class="legende" data-fuer="diagramm-rh"></div>
+  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-rh"></canvas><div class="tooltip" data-fuer="diagramm-rh" hidden></div></div>
+  <h2 class="abstand-oben">Schaltzustände</h2>
+  <div class="legende" data-fuer="diagramm-spuren"></div>
+  <div class="diagramm-box"><canvas class="diagramm spuren" id="diagramm-spuren"></canvas><div class="tooltip" data-fuer="diagramm-spuren" hidden></div></div>
+  {{ hilfe('Ein Klick auf einen Eintrag der Legende blendet die Linie oder Spur aus und wieder ein; der Browser merkt sich die Auswahl. Mit der Maus (am Handy mit dem Finger) über dem Diagramm erscheinen die genauen Werte zu diesem Zeitpunkt, die senkrechte Linie läuft in allen Diagrammen mit. Unter „Schaltzustände“ hat jedes Gerät eine eigene Spur wie im Original: oben = ein, unten = aus. Der Tooltip zeigt, von wann bis wann das Gerät ein- bzw. ausgeschaltet war. Schaltwechsel werden sofort gespeichert, die Zeiten sind also auch bei langen Zeiträumen genau.') }}
 </div>
 {% endblock %}
 {% block skript %}<script src="{{ url_for('static', filename='diagramm.js') }}"></script><script src="{{ url_for('static', filename='diagramme.js') }}"></script>{% endblock %}

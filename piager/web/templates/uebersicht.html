@@ -2,27 +2,47 @@
 {% from 'makros.html' import hilfe %}
 {% block inhalt %}
 <div class="raster" id="uebersicht">
-  <div class="karte">
-    <h2>Temperatur</h2>
-    <div class="wert"><span data-z="t">–</span> <small>°C</small></div>
-    <div class="soll">Soll <b data-z="soll_t">–</b> °C · <span data-z="richtung"></span></div>
-    <div class="band" data-band="t"><div class="ziel"></div><div class="marke-ist"></div></div>
-    <div class="band-text"><span data-z="t_ein"></span><span data-z="t_aus"></span></div>
-    {{ hilfe('Der grüne Bereich ist das Band, in dem die Regelung die Temperatur hält (Hysterese der Hauptrichtung). Die Schaltpunkte darunter sind die aktuell gelernten Ein- und Ausschaltpunkte – sie wandern so, dass das Band voll genutzt wird und der Kompressor lange Pausen bekommt.', 'Was bedeutet das Band?') }}
+  <div class="karte breit">
+    <h2>Innen <small class="leise">({{ sensor_innen }})</small></h2>
+    <div class="sensorreihe innen">
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v8"/></svg>
+        <span class="messwert t"><span data-z="t">–</span> <small>°C</small></span><span class="beschriftung">Temperatur · Soll <b data-z="soll_t">–</b> °C</span></div>
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>
+        <span class="messwert rh"><span data-z="rh">–</span> <small>%</small></span><span class="beschriftung">Luftfeuchte · Soll <b data-z="soll_rh">–</b> %</span></div>
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/><path d="M9 15h6"/></svg>
+        <span class="messwert abs"><span data-z="abs_innen">–</span> <small>g/m³</small></span><span class="beschriftung">absolute Feuchte</span></div>
+    </div>
+    {% if sensor_aussen %}
+    <hr>
+    <h2>Außen <small class="leise">({{ sensor_aussen }})</small></h2>
+    <div class="sensorreihe aussen">
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v8"/></svg>
+        <span class="messwert"><span data-z="t_aussen">–</span> <small>°C</small></span><span class="beschriftung">Temperatur</span></div>
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>
+        <span class="messwert"><span data-z="rh_aussen">–</span> <small>%</small></span><span class="beschriftung">Luftfeuchte</span></div>
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/><path d="M9 15h6"/></svg>
+        <span class="messwert"><span data-z="abs_aussen">–</span> <small>g/m³</small></span><span class="beschriftung">absolute Feuchte</span></div>
+    </div>
+    {% endif %}
   </div>
-  <div class="karte">
-    <h2>Luftfeuchte</h2>
-    <div class="wert"><span data-z="rh">–</span> <small>%</small></div>
-    <div class="soll">Soll <b data-z="soll_rh">–</b> % · absolut <span data-z="abs_innen">–</span> g/m³</div>
-    <div class="band" data-band="rh"><div class="ziel"></div><div class="marke-ist"></div></div>
-    <div class="band-text"><span data-z="bef"></span><span data-z="ent"></span></div>
-    {{ hilfe('Befeuchter und Entfeuchtung haben getrennte Bänder mit einer Totzone dazwischen – so arbeiten sie nie gegeneinander. Die maximal erreichbare Feuchte begrenzt den Befeuchter nach oben.', 'Wie wird die Feuchte geregelt?') }}
-  </div>
-  <div class="karte">
-    <h2>Außen</h2>
-    <div class="wert"><span data-z="t_aussen">–</span> <small>°C</small></div>
-    <div class="soll"><span data-z="rh_aussen">–</span> % · absolut <span data-z="abs_aussen">–</span> g/m³</div>
-    {{ hilfe('Mit Außensensor entscheidet der Pi-Ager, ob überwiegend gekühlt oder geheizt werden muss, und lässt die Abluft nur laufen, wenn die Außenluft trockener ist (Taupunktprüfung).') }}
+  <div class="karte breit">
+    <h2>Temperatur- und Feuchteregelung <small class="leise" data-z="modus-kurz"></small></h2>
+    <div class="tabelle-scroll">
+    <table class="regeltabelle">
+      <thead><tr><th>Gerät</th><th>Status</th><th>Ist</th><th>Soll</th><th>Ein</th><th>Aus</th><th><span class="lang">Hysterese</span><span class="kurz">Hyst.</span></th></tr></thead>
+      <tbody>
+        {% for key, name, geraete in (('kuehlen', 'Kühlung', 'kuehlen'), ('heizen', 'Heizung', 'heizung'), ('befeuchten', 'Befeuchter', 'befeuchter'), ('entfeuchten', 'Entfeuchtung', 'entfeuchter abluft')) %}
+        <tr data-regel="{{ key }}" data-geraete="{{ geraete }}">
+          <td><b>{{ name }}</b> <small class="leise" data-feld="zusatz"></small></td>
+          <td><span class="status-punkt" data-feld="punkt"></span> <span data-feld="status">–</span></td>
+          <td data-feld="ist">–</td><td data-feld="soll">–</td><td data-feld="ein">–</td><td data-feld="aus">–</td><td data-feld="hyst">–</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="leise klein" data-z="richtung-text"></p>
+    {{ hilfe('Wie im Original: Ein- und Ausschaltpunkt je Gerät. Die Werte sind die aktuell gültigen Schaltpunkte – sie enthalten die Kennlinie nach Solltemperatur und das, was die Regelung über den Nachlauf gelernt hat. Die Hysterese ist der Abstand zwischen Ein und Aus. Geräte, die in der gewählten Betriebsart nicht arbeiten, sind ausgeblendet.', 'Was bedeuten Ein und Aus?') }}
   </div>
   <div class="karte">
     <h2>Betrieb</h2>

@@ -140,8 +140,13 @@ def erzeugen():
     @app.route('/')
     @lesen_noetig
     def uebersicht():
-        return render_template('uebersicht.html', seite='uebersicht', e=store.laden(),
-                               tabellen=store.tabellen())
+        e = store.laden()
+        from ..core.sensoren import TYPEN
+        namen = dict(TYPEN)
+        return render_template('uebersicht.html', seite='uebersicht', e=e, tabellen=store.tabellen(),
+                               sensor_innen=namen.get(e['sensoren']['innen'], e['sensoren']['innen']),
+                               sensor_aussen=(namen.get(e['sensoren']['aussen'], e['sensoren']['aussen'])
+                                              if e['sensoren']['aussen'] != 'aus' else None))
 
     @app.route('/handy')
     @lesen_noetig
@@ -167,10 +172,13 @@ def erzeugen():
         z = austausch.zustand_lesen() or {}
         bis = z.get('zeit') or time.time()
         try:
-            daten = verlauf.Verlauf().lesen(bis - stunden * 3600, bis, punkte=800)
+            v = verlauf.Verlauf()
+            daten = v.lesen(bis - stunden * 3600, bis, punkte=800)
+            schaltungen = v.schaltungen(bis - stunden * 3600, bis)
         except Exception:          # Verlauf noch nicht angelegt
-            daten = []
-        return jsonify({'bis': bis, 'stunden': stunden, 'daten': daten,
+            daten, schaltungen = [], []
+        return jsonify({'bis': bis, 'von': bis - stunden * 3600, 'stunden': stunden, 'daten': daten,
+                        'schaltungen': schaltungen,
                         'geraete': [g for g, _ in GERAETE]})
 
     # ------------------------------------------------------------ Aktionen

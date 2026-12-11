@@ -1,58 +1,233 @@
-// Schlankes Liniendiagramm auf <canvas> ohne fremde Bibliotheken (der Pi-Ager läuft oft offline)
+// Diagramme auf <canvas> ohne fremde Bibliotheken (der Pi-Ager läuft oft offline).
+// - Linien lassen sich über die Legende aus- und einblenden (wird im Browser gemerkt)
+// - Maus/Finger über dem Diagramm: Fadenkreuz in allen Diagrammen, genaue Werte im Tooltip
+// - Schaltzustände je Gerät als eigene Spur wie im Original, mit exakten Schaltzeiten
+(() => {   // gekapselt: die Handyseite laedt dieses Skript zusammen mit uebersicht.js
 'use strict';
-const BIT = {kuehlen: 0, heizung: 1, befeuchter: 2, entfeuchter: 3, abluft: 4};
+const GERAETE_BITS = ['kuehlen', 'heizung', 'befeuchter', 'entfeuchter', 'abluft', 'umluft', 'licht', 'uv'];
+const SPUREN = [
+  {geraet: 'kuehlen', name: 'Kühlung', farbe: '#3c6e8f'}, {geraet: 'heizung', name: 'Heizung', farbe: '#b4552c'},
+  {geraet: 'befeuchter', name: 'Befeuchter', farbe: '#4f7a3a'}, {geraet: 'entfeuchter', name: 'Entfeuchter', farbe: '#b7861b'},
+  {geraet: 'abluft', name: 'Abluft', farbe: '#7a6a9a'}, {geraet: 'umluft', name: 'Umluft', farbe: '#5f8f8a'},
+  {geraet: 'licht', name: 'Licht', farbe: '#c9a227'}, {geraet: 'uv', name: 'UV', farbe: '#8a4fa0'}];
+const SERIEN = {
+  t: [{feld: 't', name: 'innen', farbe: '#b4552c', einheit: '°C'},
+      {feld: 't_aussen', name: 'außen', farbe: '#8a7b6c', breite: 1.5, einheit: '°C'},
+      {feld: 'soll_t', name: 'Soll', farbe: '#b4552c', strich: true, breite: 1.5, einheit: '°C'}],
+  rh: [{feld: 'rh', name: 'innen', farbe: '#3c6e8f', einheit: '%'},
+       {feld: 'rh_aussen', name: 'außen', farbe: '#8a7b6c', breite: 1.5, einheit: '%'},
+       {feld: 'soll_rh', name: 'Soll', farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}]};
+const RAND = {L: 88, R: 14, O: 10, U: 26};   // links Platz fuer Spurnamen, alle Diagramme gleich ausgerichtet
 const farbe = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const zahl = (v, n = 1) => v == null ? '–' : Number(v).toFixed(n).replace('.', ',');
+const uhr = t => new Date(t * 1000).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+const datumUhr = t => new Date(t * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+const dauerText = s => s < 3600 ? Math.round(s / 60) + ' min' : zahl(s / 3600, 1) + ' h';
 
-function linien(canvas, daten, serien, streifen, einheit) {
+let ausgeblendet;
+try { ausgeblendet = new Set(JSON.parse(localStorage.getItem('piager-ausgeblendet') || '[]')); } catch (e) { ausgeblendet = new Set(); }
+const merken = () => { try { localStorage.setItem('piager-ausgeblendet', JSON.stringify([...ausgeblendet])); } catch (e) { /* privat */ } };
+
+const D = {daten: [], von: 0, bis: 1, intervalle: {}, diagramme: [], hoverZeit: null};
+
+// Ein-Intervalle je Gerät aus den (ungedünnten) Schaltwechseln
+function intervalle(schaltungen, bis) {
+  const aus = {};
+  GERAETE_BITS.forEach((g, bit) => {
+    const liste = []; let start = null;
+    schaltungen.forEach(([zeit, maske]) => {
+      const an = !!(maske & (1 << bit));
+      if (an && start === null) start = zeit;
+      if (!an && start !== null) { liste.push([start, zeit]); start = null; }
+    });
+    if (start !== null) liste.push([start, bis, true]);   // läuft noch
+    aus[g] = liste;
+  });
+  return aus;
+}
+
+function zustandBei(g, t) {
+  const liste = D.intervalle[g] || [];
+  for (let i = 0; i < liste.length; i++) {
+    const [a, b, offen] = liste[i];
+    if (t >= a && t <= b) return {an: true, von: a, bis: b, offen};
+    if (a > t) return {an: false, von: i ? liste[i - 1][1] : D.von, bis: a};
+  }
+  return {an: false, von: liste.length ? liste[liste.length - 1][1] : D.von, bis: D.bis, offen: true};
+}
+
+function naechster(t) {
+  const d = D.daten; if (!d.length) return null;
+  let lo = 0, hi = d.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (d[m].zeit < t) lo = m; else hi = m; }
+  const n = Math.abs(d[lo].zeit - t) <= Math.abs(d[hi].zeit - t) ? d[lo] : d[hi];
+  return Math.abs(n.zeit - t) <= Math.max(300, (D.bis - D.von) / 150) ? n : null;   // in Datenluecken nichts anzeigen
+}
+
+function vorbereiten(canvas, hoehe) {
+  if (hoehe) canvas.style.height = hoehe + 'px';
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight || 300;
   canvas.width = w * dpr; canvas.height = h * dpr;
-  const c = canvas.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, h);
-  const L = 48, R = 12, O = 10, U = 46, sh = 6;
-  const werte = []; serien.forEach(s => daten.forEach(d => { if (d[s.feld] != null) werte.push(d[s.feld]); }));
-  if (!daten.length || !werte.length) { c.fillStyle = farbe('--leise'); c.font = '16px sans-serif'; c.fillText('Noch keine Messwerte', L, h / 2); return; }
-  let lo = Math.min(...werte), hi = Math.max(...werte);
-  const rand = Math.max(0.5, (hi - lo) * 0.1); lo -= rand; hi += rand;
-  const t0 = daten[0].zeit, t1 = daten[daten.length - 1].zeit || t0 + 1;
-  const x = t => L + (t - t0) / Math.max(1, t1 - t0) * (w - L - R);
-  const y = v => O + (1 - (v - lo) / (hi - lo)) * (h - O - U);
-  c.strokeStyle = farbe('--linie'); c.fillStyle = farbe('--leise'); c.font = '13px sans-serif'; c.lineWidth = 1;
-  const schritt = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4)));
-  const st = [1, 2, 5, 10].map(f => f * schritt).find(s => (hi - lo) / s <= 6) || schritt * 10;
-  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
-    c.beginPath(); c.moveTo(L, y(v)); c.lineTo(w - R, y(v)); c.stroke();
-    c.fillText(v.toFixed(st < 1 ? 1 : 0).replace('.', ',') + einheit, 2, y(v) + 4);
+  const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  return {c, w, h};
+}
+const xVon = (w, t) => RAND.L + (t - D.von) / Math.max(1, D.bis - D.von) * (w - RAND.L - RAND.R);
+const zeitVon = (w, x) => D.von + (x - RAND.L) / (w - RAND.L - RAND.R) * (D.bis - D.von);
+
+function zeitachse(c, w, h) {
+  c.fillStyle = farbe('--leise'); c.font = '12px sans-serif';
+  const dauer = D.bis - D.von;
+  const n = w < 520 ? 2 : 4;
+  for (let i = 0; i <= n; i++) {
+    const t = D.von + dauer * i / n, txt = dauer > 2 * 86400 ? datumUhr(t) : uhr(t), tw = c.measureText(txt).width;
+    c.fillText(txt, Math.min(w - RAND.R - tw, Math.max(RAND.L, xVon(w, t) - tw / 2)), h - 6);
   }
-  const dauer = t1 - t0;
-  for (let i = 0; i <= 4; i++) {
-    const t = t0 + dauer * i / 4, d = new Date(t * 1000);
-    const txt = dauer > 2 * 86400 ? d.toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'}) + ' ' + d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})
-                                  : d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
-    c.fillText(txt, Math.min(w - R - c.measureText(txt).width, Math.max(L, x(t) - c.measureText(txt).width / 2)), h - 4);
-  }
-  // Gerätestreifen
-  streifen.forEach((s, i) => {
-    c.fillStyle = s.farbe; const yy = h - U + 8 + i * (sh + 2);
-    daten.forEach((d, j) => { if (d.relais & (1 << BIT[s.geraet])) { const xa = x(d.zeit), xb = j + 1 < daten.length ? x(daten[j + 1].zeit) : xa + 1; c.fillRect(xa, yy, Math.max(1, xb - xa), sh); } });
-  });
-  serien.forEach(s => {
-    c.strokeStyle = s.farbe; c.lineWidth = s.breite || 2; c.setLineDash(s.strich ? [6, 5] : []);
-    c.beginPath(); let an = false;
-    daten.forEach(d => { const v = d[s.feld]; if (v == null) { an = false; return; } if (!an) { c.moveTo(x(d.zeit), y(v)); an = true; } else c.lineTo(x(d.zeit), y(v)); });
-    c.stroke();
-  });
-  c.setLineDash([]);
 }
 
-async function zeichneVerlauf(stunden, idT, idRH) {
-  const r = await (await fetch('/api/verlauf?stunden=' + stunden)).json();
-  const d = r.daten || [];
-  if (idT) linien(document.getElementById(idT), d, [
-      {feld: 'soll_t', farbe: '#b4552c88', strich: true, breite: 1.5},
-      {feld: 't_aussen', farbe: '#8a7b6c', breite: 1.5}, {feld: 't', farbe: '#b4552c'}],
-    [{geraet: 'kuehlen', farbe: '#3c6e8f99'}, {geraet: 'heizung', farbe: '#b4552c99'}], ' °');
-  if (idRH) linien(document.getElementById(idRH), d, [
-      {feld: 'soll_rh', farbe: '#3c6e8f88', strich: true, breite: 1.5},
-      {feld: 'rh_aussen', farbe: '#8a7b6c', breite: 1.5}, {feld: 'rh', farbe: '#3c6e8f'}],
-    [{geraet: 'befeuchter', farbe: '#4f7a3a99'}, {geraet: 'entfeuchter', farbe: '#b7861b99'}], ' %');
+function fadenkreuz(c, w, oben, unten) {
+  if (D.hoverZeit == null) return;
+  const x = xVon(w, D.hoverZeit);
+  c.strokeStyle = farbe('--leise'); c.lineWidth = 1; c.setLineDash([3, 3]);
+  c.beginPath(); c.moveTo(x, oben); c.lineTo(x, unten); c.stroke(); c.setLineDash([]);
+}
+
+function zeichneLinien(dg) {
+  const {c, w, h} = vorbereiten(dg.canvas);
+  const serien = dg.serien.filter(s => !ausgeblendet.has(dg.id + ':' + s.feld));
+  const werte = [];
+  serien.forEach(s => D.daten.forEach(d => { if (d[s.feld] != null) werte.push(d[s.feld]); }));
+  if (!werte.length) {
+    c.fillStyle = farbe('--leise'); c.font = '16px sans-serif';
+    c.fillText(D.daten.length ? 'Alle Linien ausgeblendet' : 'Noch keine Messwerte', RAND.L, h / 2); return;
+  }
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  const r = Math.max(0.5, (hi - lo) * 0.1); lo -= r; hi += r;
+  const y = v => RAND.O + (1 - (v - lo) / (hi - lo)) * (h - RAND.O - RAND.U);
+  c.strokeStyle = farbe('--linie'); c.fillStyle = farbe('--leise'); c.font = '12px sans-serif'; c.lineWidth = 1;
+  const grob = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4)));
+  const st = [1, 2, 5, 10].map(f => f * grob).find(s => (hi - lo) / s <= 6) || grob * 10;
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+    c.beginPath(); c.moveTo(RAND.L, y(v)); c.lineTo(w - RAND.R, y(v)); c.stroke();
+    c.fillText(zahl(v, st < 1 ? 1 : 0) + ' ' + dg.serien[0].einheit, 2, y(v) + 4);
+  }
+  zeitachse(c, w, h);
+  serien.forEach(s => {
+    c.strokeStyle = s.farbe; c.globalAlpha = s.strich ? 0.6 : 1; c.lineWidth = s.breite || 2; c.setLineDash(s.strich ? [6, 5] : []);
+    c.beginPath(); let an = false;
+    D.daten.forEach(d => { const v = d[s.feld]; if (v == null) { an = false; return; }
+      const xx = xVon(w, d.zeit); if (!an) { c.moveTo(xx, y(v)); an = true; } else c.lineTo(xx, y(v)); });
+    c.stroke();
+  });
+  c.setLineDash([]); c.globalAlpha = 1;
+  fadenkreuz(c, w, RAND.O, h - RAND.U);
+  if (D.hoverZeit != null) {
+    const d = naechster(D.hoverZeit);
+    if (d) serien.forEach(s => { if (d[s.feld] == null) return;
+      c.fillStyle = s.farbe; c.strokeStyle = farbe('--karte'); c.lineWidth = 2;
+      c.beginPath(); c.arc(xVon(w, d.zeit), y(d[s.feld]), 4.5, 0, 2 * Math.PI); c.fill(); c.stroke(); });
+  }
+}
+
+const SPUR_H = 30;
+function zeichneSpuren(dg) {
+  const spuren = SPUREN.filter(s => !ausgeblendet.has(dg.id + ':' + s.geraet));
+  const {c, w, h} = vorbereiten(dg.canvas, Math.max(1, spuren.length) * SPUR_H + RAND.U + 6);
+  if (!spuren.length) { c.fillStyle = farbe('--leise'); c.font = '16px sans-serif'; c.fillText('Alle Spuren ausgeblendet', RAND.L, 20); return; }
+  c.font = '12px sans-serif';
+  spuren.forEach((s, i) => {
+    const oben = 4 + i * SPUR_H, an = oben + 5, aus = oben + SPUR_H - 7;
+    c.strokeStyle = farbe('--linie'); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(RAND.L, aus + 0.5); c.lineTo(w - RAND.R, aus + 0.5); c.stroke();
+    c.fillStyle = farbe('--text'); c.fillText(s.name, 2, oben + SPUR_H / 2 + 3);
+    // Ein-Phasen gefüllt, Kante als Stufenlinie wie im Original
+    c.fillStyle = s.farbe + '55'; c.strokeStyle = s.farbe; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(RAND.L, aus);
+    (D.intervalle[s.geraet] || []).forEach(([a, b]) => {
+      const xa = xVon(w, Math.max(a, D.von)), xb = Math.max(xa + 1, xVon(w, Math.min(b, D.bis)));
+      c.fillRect(xa, an, xb - xa, aus - an);
+      c.lineTo(xa, aus); c.lineTo(xa, an); c.lineTo(xb, an); c.lineTo(xb, aus);
+    });
+    c.lineTo(w - RAND.R, aus); c.stroke();
+  });
+  zeitachse(c, w, h);
+  fadenkreuz(c, w, 0, h - RAND.U);
+}
+
+function tooltip(dg, ev) {
+  const tip = dg.tip; if (!tip) return;
+  if (D.hoverZeit == null) { tip.hidden = true; return; }
+  const zeilen = [];
+  const kopf = document.createElement('b'); kopf.textContent = datumUhr(D.hoverZeit); zeilen.push(kopf);
+  if (dg.art === 'spuren') {
+    SPUREN.filter(s => !ausgeblendet.has(dg.id + ':' + s.geraet)).forEach(s => {
+      const z = zustandBei(s.geraet, D.hoverZeit), el = document.createElement('div');
+      const punkt = document.createElement('i'); punkt.style.background = z.an ? s.farbe : 'transparent'; punkt.style.borderColor = s.farbe;
+      const ende = z.offen ? 'jetzt' : uhr(z.bis);
+      el.append(punkt, `${s.name}: ${z.an ? 'ein' : 'aus'} ${uhr(z.von)}–${ende} (${dauerText(z.bis - z.von)})`);
+      zeilen.push(el);
+    });
+  } else {
+    const d = naechster(D.hoverZeit);
+    dg.serien.filter(s => !ausgeblendet.has(dg.id + ':' + s.feld)).forEach(s => {
+      const el = document.createElement('div'), punkt = document.createElement('i'); punkt.style.background = s.farbe;
+      el.append(punkt, `${s.name}: ${d && d[s.feld] != null ? zahl(d[s.feld], s.einheit === '%' ? 1 : 2) + ' ' + s.einheit : 'keine Messwerte'}`); zeilen.push(el);
+    });
+    const laufen = SPUREN.filter(s => zustandBei(s.geraet, D.hoverZeit).an).map(s => s.name);
+    const el = document.createElement('div'); el.className = 'leise'; el.textContent = 'läuft: ' + (laufen.join(', ') || 'nichts'); zeilen.push(el);
+  }
+  tip.replaceChildren(...zeilen); tip.hidden = false;
+  const box = dg.canvas.parentElement.getBoundingClientRect(), cb = dg.canvas.getBoundingClientRect();
+  const x = ev.clientX - box.left, links = x + 16 + tip.offsetWidth > box.width ? x - 16 - tip.offsetWidth : x + 16;
+  tip.style.left = Math.max(0, links) + 'px'; tip.style.top = (cb.top - box.top + 8) + 'px';
+}
+
+function alleZeichnen() {
+  RAND.L = D.diagramme.some(d => d.art === 'spuren') ? 88 : 52; D.diagramme.forEach(dg => dg.art === 'spuren' ? zeichneSpuren(dg) : zeichneLinien(dg)); }
+
+function legende(dg) {
+  const box = document.querySelector(`.legende[data-fuer="${dg.id}"]`); if (!box) return;
+  const eintraege = dg.art === 'spuren' ? SPUREN.map(s => ({key: s.geraet, name: s.name, farbe: s.farbe}))
+                                         : dg.serien.map(s => ({key: s.feld, name: s.name, farbe: s.farbe, strich: s.strich}));
+  box.replaceChildren(...eintraege.map(e => {
+    const b = document.createElement('button'), i = document.createElement('i');
+    b.type = 'button'; b.className = 'legende-knopf'; i.style.background = e.farbe; if (e.strich) i.classList.add('strich');
+    b.append(i, e.name); b.title = 'Ein-/ausblenden';
+    const k = dg.id + ':' + e.key;
+    b.classList.toggle('aus', ausgeblendet.has(k)); b.setAttribute('aria-pressed', String(!ausgeblendet.has(k)));
+    b.addEventListener('click', () => {
+      if (ausgeblendet.has(k)) ausgeblendet.delete(k); else ausgeblendet.add(k);
+      merken(); b.classList.toggle('aus', ausgeblendet.has(k)); b.setAttribute('aria-pressed', String(!ausgeblendet.has(k)));
+      alleZeichnen();
+    });
+    return b;
+  }));
+}
+
+function anmelden(id, art, serien) {
+  const canvas = document.getElementById(id); if (!canvas) return;
+  let dg = D.diagramme.find(x => x.id === id);
+  if (dg) return;
+  dg = {id, art, serien, canvas, tip: canvas.parentElement.querySelector(`.tooltip[data-fuer="${id}"]`)};
+  D.diagramme.push(dg); legende(dg);
+  const bewegen = ev => {
+    const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left;
+    D.hoverZeit = (x < RAND.L || x > r.width - RAND.R) ? null : zeitVon(r.width, x);
+    alleZeichnen(); D.diagramme.forEach(o => { if (o.tip) o.tip.hidden = true; }); tooltip(dg, ev);
+  };
+  canvas.addEventListener('pointermove', bewegen);
+  canvas.addEventListener('pointerdown', bewegen);
+  canvas.addEventListener('pointerleave', () => { D.hoverZeit = null; alleZeichnen(); if (dg.tip) dg.tip.hidden = true; });
+}
+
+async function zeichneVerlauf(stunden, idT, idRH, idSpuren) {
+  let r;
+  try { r = await (await fetch('/api/verlauf?stunden=' + stunden)).json(); } catch (e) { return; }
+  D.daten = r.daten || []; D.bis = r.bis || (Date.now() / 1000); D.von = r.von || (D.bis - stunden * 3600);
+  D.intervalle = intervalle(r.schaltungen || [], D.bis);
+  if (idT) anmelden(idT, 'linien', SERIEN.t);
+  if (idRH) anmelden(idRH, 'linien', SERIEN.rh);
+  if (idSpuren) anmelden(idSpuren, 'spuren', null);
+  alleZeichnen();
 }
 window.zeichneVerlauf = zeichneVerlauf;
+})();
