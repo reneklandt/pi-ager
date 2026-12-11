@@ -1,0 +1,18 @@
+# Pi-Ager zum Testen: Weboberfläche + originales main.py mit nachgebildeter Hardware (emu/), Port 8081
+services:
+  piager-dev:
+    build: .
+    image: piager-dev:local
+    container_name: piager-dev
+    restart: unless-stopped
+    environment:
+      - EMU_TEMPO=10          # Zeitraffer des Schrankmodells
+      - TZ=Europe/Berlin
+    ports:
+      - "8081:80"
+    volumes:
+      - ./www:/var/www
+      - ./opt:/opt/pi-ager
+      - ./emu:/emu:ro
+      - ./emu/gpio:/usr/local/bin/gpio:ro
+      - ./sudowebscript-emu.sh:/var/sudowebscript.sh:ro

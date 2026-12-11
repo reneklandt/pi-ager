@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+"""Nachbildung des WiringPi-Befehls `gpio -g read <pin>` für die Weboberfläche (liest den Emulator-Zustand)."""
+import json, sys
+STATUS = "/var/www/emu/status.json"
+a = sys.argv[1:]
+if a and a[0] == "-g":
+    a = a[1:]
+if len(a) >= 2 and a[0] == "read":
+    try:
+        with open(STATUS) as f:
+            pins = json.load(f).get("pins", {})
+        print(pins.get(a[1], 1))
+    except (OSError, ValueError):
+        print(1)
+else:
+    sys.exit(0)
