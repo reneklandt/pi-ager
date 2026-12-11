@@ -35,7 +35,7 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'TÃ
              'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch',
              'abtauen': 'Abtauen', 'reifetabelle': 'Reifetabelle', 'reifetabelle_ende': 'Reifetabelle fertig',
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
-             'speicher': 'Speicher'}
+             'notbetrieb': 'Notbetrieb', 'speicher': 'Speicher'}
 SEITEN = (('uebersicht', 'Ãœbersicht'), ('diagramme', 'Diagramme'), ('reifetabellen', 'Reifetabellen'),
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
 

@@ -27,6 +27,8 @@ from ..settings import store
 
 log = logging.getLogger('piager')
 GERAETE = tuple(hardware.RELAIS)
+NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
+NOTBETRIEB_TAKT = 20 * 60         # s
 
 
 def _json_laden(pfad, standard):
@@ -102,6 +104,9 @@ class Dienst:
         self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
         self.stunde = collections.deque()          # (zeit, t, rh) der letzten 60 min fuer den Stundenmittelwert
         self._kuehlen_seit = None
+        self.kuehl_verlauf = collections.deque()  # (zeit, kuehlen) der letzten 6 h fuer den Notbetrieb
+        self._sensor_weg_seit = None
+        self._notbetrieb_anteil = 0.0
         self.bef_rh_start = None
         self.letzte_speicherung = 0.0
         self._letzte_maske = None          # Schaltwechsel sofort speichern (genaue Schaltzeiten im Diagramm)
@@ -269,6 +274,11 @@ class Dienst:
 
         info_t, info_f = {}, {}
         abt_aktiv = False
+        notbetrieb = False
+        if sensor_ok:
+            self._sensor_weg_seit = None
+        elif self._sensor_weg_seit is None:
+            self._sensor_weg_seit = jetzt
         if self.relaistest:
             geraet, bis = self.relaistest
             if jetzt < bis and not self.laeuft:
@@ -289,7 +299,8 @@ class Dienst:
             aussen_abs = abs_feuchte(ta, rha) if ta is not None and rha is not None else None
             kal = self.kalib.schritt(jetzt, rh, t)
             bef, abl, ent = self.feuchte.schritt(jetzt, rh, t, soll_rh, pf, modus, kuehlen or abt_aktiv, aussen_abs,
-                                                 pt['lern_intervall'], kalibrierung=kal, soll_t=soll_t, aussen_t=ta)
+                                                 pt['lern_intervall'], kalibrierung=kal, soll_t=soll_t, aussen_t=ta,
+                                                 heizbetrieb=self.temp.richtung == 'heizen' and (ta is None or ta <= soll_t - 3))
             if abt_aktiv:
                 bef = abl = ent = False
             r['befeuchter'], r['abluft'], r['entfeuchter'] = bef, abl, ent
@@ -325,15 +336,46 @@ class Dienst:
             if abt_aktiv:
                 r['umluft'] = abt_umluft
             else:
-                r['abluft'] = r['abluft'] or zeitsteuerung.zyklus(jetzt, self.start, lu['abluft_ein'],
-                                                                  lu['abluft_aus'])
+                zeit_abluft = zeitsteuerung.zyklus(jetzt, self.start, lu['abluft_ein'], lu['abluft_aus'])
+                if zeit_abluft and lu.get('abluft_zeit_pruefen', True):
+                    # Original: Abluft nach Zeit laeuft immer. Neu: nicht gegen den Befeuchter und nicht, wenn die
+                    # Aussenluft absolut feuchter ist (Taupunktpruefung wie bei der Entfeuchtung)
+                    innen_abs = abs_feuchte(t, rh) if rh is not None else None
+                    feuchter = (pf['abs_feuchte_pruefen'] and aussen_abs is not None and innen_abs is not None
+                                and aussen_abs > innen_abs)
+                    if bef or feuchter:
+                        zeit_abluft = False
+                r['abluft'] = r['abluft'] or zeit_abluft
+        elif self.laeuft and self._notbetrieb_moeglich(jetzt, g, modus):
+            # Notbetrieb: Schranksensor ausgefallen, Kuehlen im Takt des zuletzt beobachteten Kuehlanteils,
+            # damit das Fleisch nicht warm wird. Heizen und Feuchte bleiben aus.
+            an = self._notbetrieb_takt(jetzt)
+            if self.temp.kuehlen and not an:
+                self.temp._aus_seit['kuehlen'] = jetzt
+            self.temp.kuehlen, self.temp.heizen = an, False
+            self.feuchte.befeuchten = self.feuchte.entfeuchten = False
+            lu = wirksam['luft']
+            r['kuehlen'] = an
+            r['umluft'] = an or zeitsteuerung.zyklus(jetzt, self.start, lu['umluft_ein'], lu['umluft_aus'])
+            self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
+            if self.kalib.aktiv:
+                self.kalib.abbrechen(jetzt, 'Sensor ausgefallen')
+            notbetrieb = True
         else:
+            if self.temp.kuehlen:
+                self.temp._aus_seit['kuehlen'] = jetzt
             self.temp.kuehlen = self.temp.heizen = False
             self.feuchte.befeuchten = self.feuchte.entfeuchten = False
             self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
             if self.kalib.aktiv:
                 self.kalib.abbrechen(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
         self.melden('abtauen', abt_aktiv, f'Abtauen ({self.abtau.grund})')
+        self.melden('notbetrieb', notbetrieb, f'Notbetrieb: Schranksensor ausgefallen, Kühlung im Takt '
+                    f'({self._notbetrieb_anteil:.0%} Laufzeit wie zuletzt beobachtet). Sensor prüfen!')
+        if self.laeuft and sensor_ok and not self.relaistest:
+            self.kuehl_verlauf.append((jetzt, bool(r['kuehlen'])))
+            while self.kuehl_verlauf and self.kuehl_verlauf[0][0] < jetzt - NOTBETRIEB_FENSTER:
+                self.kuehl_verlauf.popleft()
 
         # Licht und UV laufen unabhaengig von der Regelung
         if not self.relaistest:
@@ -422,6 +464,25 @@ class Dienst:
                 'stand_einstellungen': self.stand, 'simulation': self.sim})
         except OSError as fehler:
             log.error('Zustand nicht schreibbar: %s', fehler)
+
+    def _notbetrieb_moeglich(self, jetzt, g, modus):
+        """nur wenn eingeschaltet, Betriebsart mit Kuehlung, Sensor seit 2 min weg und genug Kuehldaten"""
+        if not g.get('notbetrieb', True) or modus == 2 or self._sensor_weg_seit is None:
+            return False
+        if jetzt - self._sensor_weg_seit < 120 or len(self.kuehl_verlauf) < 2:
+            return False
+        if self.kuehl_verlauf[-1][0] - self.kuehl_verlauf[0][0] < NOTBETRIEB_FENSTER / 2:
+            return False          # zu wenig beobachtet (z. B. kurz nach dem Start)
+        anteil = sum(1 for _, k in self.kuehl_verlauf if k) / len(self.kuehl_verlauf)
+        if anteil < 0.02:
+            return False          # es wurde zuletzt nicht gekuehlt (Winter): nichts tun ist sicherer
+        self._notbetrieb_anteil = min(0.6, max(0.1, anteil))
+        return True
+
+    def _notbetrieb_takt(self, jetzt):
+        """20-min-Takt: Kuehlen fuer Anteil x 20 min (mind. 2 min, Pause mind. 8 min = Kompressorschutz)"""
+        lage = (jetzt - self._sensor_weg_seit) % NOTBETRIEB_TAKT
+        return lage < self._notbetrieb_anteil * NOTBETRIEB_TAKT
 
     def notaus(self):
         """alles aus und die Regler wissen es - sonst schaltet der naechste Zyklus den Kompressor ohne Pause wieder ein"""

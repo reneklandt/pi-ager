@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.1-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 2026.12.2-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -61,6 +61,9 @@ Stand: Version 2026.12.1-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 - Standardwerte sind die im Betrieb erprobten Werte des Originals (Kennlinien, Hysteresen, Sättigung 93 %, Umluft dauernd). Ausnahme: Mindestpause Kompressor 300 s statt 60 s (Kompressorschutz).
 - Start/Stopp und Reifetabellen nur unter Einstellungen → Betrieb (mit Rückfrage), damit während einer Reifung nichts aus Versehen geändert wird.
 - Fehler im Regelzyklus schalten alle Relais aus (Notaus) und die Regler merken sich das, damit der Kompressor danach trotzdem seine Mindestpause einhält. Schreibfehler (SD-Karte voll oder defekt) erzeugen die Meldung „Speicher“, die Regelung läuft weiter.
+- Notbetrieb bei Ausfall des Schranksensors (`grenzen.notbetrieb`, Standard an): Nach 2 min ohne Werte kühlt der Pi-Ager im 20-min-Takt mit dem Laufzeitanteil der letzten 6 h (10–60 %) weiter. Heizung und Feuchte bleiben aus. Ohne Kühl-Vorgeschichte bleibt alles aus wie im Original.
+- Abluft nach Zeit pausiert, solange der Befeuchter läuft oder die Außenluft absolut feuchter ist (`luft.abluft_zeit_pruefen`, Standard an; aus = wie im Original).
+- Feuchte auf Solltemperatur beziehen (`feuchte.auf_solltemperatur`, Standard aus wie im Original): Mit „beim Heizen“ regelt der Pi-Ager im Heizbetrieb bei mind. 3 °C kälterer Umgebung die Feuchte, die bei Solltemperatur herrschen würde. Beim Kühlen gilt immer die gemessene Feuchte, denn der Verdampfer entfeuchtet wirklich. Modell 3/16/85: 4 statt 170 Be-/Entfeuchtungswechsel in 72 h, Mittel +0,1 statt −1,0 %. In Übergangslagen (12/12) bringt es nichts, daher nicht Standard.
 - Übersicht zeigt zusätzlich den Mittelwert der letzten Stunde (Forum: Momentanwerte pendeln mit den Hysteresen; das Original zeigt im Monitor einen Mittelwert über 40–50 min).
 - Umluft beim Kühlen optional verzögert (`luft.umluft_verzoegerung_kuehlen`, Standard 0 = wie im Original), damit Restwasser am noch warmen Verdampfer nicht sofort als Feuchtespitze in den Schrank geblasen wird (Forum-Wunsch, Kühlschränke mit dynamischer Kühlung).
 

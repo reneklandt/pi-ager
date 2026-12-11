@@ -161,11 +161,16 @@ GRUPPEN = (
                           'Hysterese darunter liegt, darf die Abluft wieder laufen.'),
                Feld('abs_feuchte_hysterese', 'float', 0.2, 'Hysterese Taupunktprüfung', min=0, max=5, schritt=0.1,
                     einheit='g/m³', legacy='humidity_check_hysteresis', experte=True),
-               Feld('auf_solltemperatur', 'bool', False, 'Feuchte auf Solltemperatur beziehen',
-                    hilfe='Wenn die Temperatur im Band pendelt, schwankt die relative Feuchte mit (etwa 6 % je Grad), '
-                          'obwohl die Wassermenge in der Luft gleich bleibt. Mit dieser Option regelt der Pi-Ager die '
-                          'Feuchte, die bei Solltemperatur herrschen würde. So reagieren Befeuchter und Entfeuchter '
-                          'nicht auf jeden Kühl- oder Heizzyklus.'),
+               Feld('auf_solltemperatur', 'choice', 'aus', 'Feuchte auf Solltemperatur beziehen',
+                    auswahl=(('aus', 'nie (wie im Original)'), ('heizen', 'beim Heizen, wenn es draußen mind. 3 °C kälter ist'),
+                             ('immer', 'immer')),
+                    hilfe='Neu, Standard aus wie im Original. Heizt der Pi-Ager (Winter), kühlt der Schrank nach jedem '
+                          'Heizen von selbst ab. Dabei steigt die relative Feuchte, obwohl die Wassermenge gleich bleibt '
+                          '(etwa 6 % je Grad), und Befeuchter und Entfeuchtung schalten gegeneinander. Mit „beim Heizen“ '
+                          'regelt der Pi-Ager in dieser Lage die Feuchte, die bei Solltemperatur herrschen würde (im Modell '
+                          'bei 3 °C außen / 16 °C Soll 4 statt 170 Wechsel in 3 Tagen). Bei ähnlicher Außen- und '
+                          'Solltemperatur bringt es nichts. Beim Kühlen gilt immer die gemessene Feuchte: Der Verdampfer '
+                          'schlägt Wasser nieder und entfeuchtet wirklich. „Immer“ ist nur für Sonderfälle gedacht.'),
                Feld('lernen', 'bool', True, 'Schaltpunkte anpassen (lernend)',
                     hilfe='Verschiebt die Abschaltpunkte anhand des beobachteten Nachlaufs von Befeuchter und '
                           'Entfeuchtung.'),
@@ -186,6 +191,10 @@ GRUPPEN = (
                Feld('abluft_aus', 'int', 0, 'Abluft Pause', min=0, max=1440, einheit='min',
                     legacy='exhaust_air_period', legacy_faktor=1 / 60,
                     hilfe='Pause zwischen zwei Läufen. 0 bei Laufzeit > 0 = Abluft dauernd ein.'),
+               Feld('abluft_zeit_pruefen', 'bool', True, 'Abluft nach Zeit nur, wenn sie hilft',
+                    hilfe='Neu. Im Original läuft die Abluft nach Zeit immer. Mit dieser Option pausiert sie, solange der '
+                          'Befeuchter läuft und – bei eingeschalteter Taupunktprüfung – solange die Außenluft absolut '
+                          'feuchter ist als die Luft im Schrank. Aus = wie im Original.'),
                Feld('uv_umluft', 'bool', False, 'Umluft während UV', legacy='uv_check',
                     hilfe='Wie im Original: Solange die UV-Lampe leuchtet, läuft die Umluft mit.'),
                Feld('umluft_verzoegerung_kuehlen', 'int', 0, 'Umluft beim Kühlen verzögern', min=0, max=30,
@@ -294,6 +303,12 @@ GRUPPEN = (
                     legacy='delay_monitoring_humidifier'),
                Feld('akku_abschalten', 'bool', False, 'Bei leerem USV-Akku herunterfahren',
                     legacy='shutdown_on_batlow'),
+               Feld('notbetrieb', 'bool', True, 'Notbetrieb bei Ausfall des Schranksensors',
+                    hilfe='Neu. Liefert der Schranksensor länger als 2 min keine Werte, kühlt der Pi-Ager im 20-min-Takt '
+                          'mit dem Laufzeitanteil der letzten 6 Stunden weiter (10–60 %), damit das Fleisch nicht warm '
+                          'wird. Heizung, Befeuchter und Entfeuchtung bleiben aus, eine Meldung erscheint. Wurde zuletzt '
+                          'nicht gekühlt (Winter) oder läuft die Regelung noch keine 3 Stunden, bleibt alles aus wie im '
+                          'Original.'),
                Feld('uv_wartung_stunden', 'int', 5000, 'Wartungshinweis UV-Lampe nach', min=0, max=20000,
                     einheit='h', experte=True,
                     hilfe='Neu: UV-C-Röhren lassen nach einigen tausend Stunden deutlich nach, und in der feuchten Luft '

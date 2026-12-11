@@ -80,6 +80,40 @@ class StundenmittelTest(DienstBasis):
         self.assertTrue(len(m) > 0)
 
 
+class NotbetriebTest(DienstBasis):
+    def _sensor_weg(self):
+        self.d.innen.lesen = lambda: (None, None)
+
+    def test_kuehlt_im_takt_nach_sensorausfall(self):
+        from piager.settings import store
+        store.aendern({'betrieb': {'soll_temperatur': 3, 'modus': 4}})
+        self.schritte(int(4 * 3600 / 30), dt=30)          # 4 h normal kuehlen (aussen 20 °C)
+        self.assertTrue(any(k for _, k in self.d.kuehl_verlauf))
+        self._sensor_weg()
+        an = []
+        for _ in range(int(3600 / 30)):
+            self.hw.vorspulen(30); self.d.zyklus(); an.append(self.hw.zustand['kuehlen'])
+            self.assertFalse(self.hw.zustand['heizung'] or self.hw.zustand['befeuchter'])
+        self.assertTrue(self.aktiv('notbetrieb'))
+        self.assertTrue(0.05 < sum(an) / len(an) < 0.65, sum(an) / len(an))
+
+    def test_ohne_vorgeschichte_alles_aus(self):
+        self.schritte(5)
+        self._sensor_weg()
+        self.schritte(40, dt=30)
+        self.assertFalse(self.aktiv('notbetrieb'))
+        self.assertFalse(self.hw.zustand['kuehlen'])
+
+
+class AbluftZeitTest(unittest.TestCase):
+    def test_schema(self):
+        from piager.settings.schema import standardwerte
+        e = standardwerte()
+        self.assertTrue(e['luft']['abluft_zeit_pruefen'])
+        self.assertTrue(e['grenzen']['notbetrieb'])
+        self.assertEqual(e['feuchte']['auf_solltemperatur'], 'aus')
+
+
 class FeuchteBaenderTest(unittest.TestCase):
     def test_nie_ueberlappend(self):
         for soll in (70, 80, 85, 90):

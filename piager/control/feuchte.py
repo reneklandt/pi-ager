@@ -86,7 +86,7 @@ class FeuchteRegler:
     info: dict = field(default_factory=dict)
 
     def schritt(self, jetzt, rh, t, soll, p, modus, kompressor, aussen_abs=None, lern_intervall=30,
-                kalibrierung=False, soll_t=None, aussen_t=None):
+                kalibrierung=False, soll_t=None, aussen_t=None, heizbetrieb=False):
         """
         p: Gruppe 'feuchte'. kompressor: laeuft gerade. aussen_abs: absolute Aussenfeuchte g/m3.
         Liefert (befeuchter, abluft, entfeuchter).
@@ -98,9 +98,13 @@ class FeuchteRegler:
         ohne_entfeuchtung = mit == 'keins'
         if ohne_entfeuchtung and modus == 4:
             modus = 3          # keine Geraete zum Entfeuchten: volles Band fuer den Befeuchter, keine Totzone
-        if p.get('auf_solltemperatur', False) and soll_t is not None:
-            # Feuchte, die bei Solltemperatur herrschen wuerde: Temperaturzyklen aendern die relative
-            # Feuchte, nicht aber die Wassermenge - darauf soll der Befeuchter nicht reagieren.
+        bezug = p.get('auf_solltemperatur', 'aus')
+        bezug = {True: 'immer', False: 'aus'}.get(bezug, bezug)
+        if soll_t is not None and (bezug == 'immer' or (bezug == 'heizen' and heizbetrieb and not kompressor)):
+            # Feuchte, die bei Solltemperatur herrschen wuerde. Beim Heizen sinnvoll: Kuehlt der Schrank nach dem
+            # Heizen von selbst ab, steigt die relative Feuchte bei gleicher Wassermenge. Beim aktiven Kuehlen
+            # dagegen schlaegt der Verdampfer Wasser nieder (er wirkt als Entfeuchter), die Feuchte sinkt wirklich -
+            # dort gilt immer die gemessene Feuchte.
             rh = min(100.0, 100.0 * abs_feuchte(t, rh) / abs_feuchte(soll_t, 100.0))
         if kompressor:
             self._kompressor_aus = jetzt
@@ -128,14 +132,14 @@ class FeuchteRegler:
         sperre = jetzt - self._kompressor_aus < p.get('befeuchter_verzoegerung', 5) * 60
         # Wechselsperre: nach dem Entfeuchten erst befeuchten, wenn die Feuchte nach dem Nachlauf
         # wirklich zu niedrig bleibt (und umgekehrt)
-        if bef and not self.befeuchten and jetzt - self._ent_aus_zeit < WECHSELSPERRE and rh > s['bef_ein'] - weit:
+        if bef and not self.befeuchten and jetzt - self._ent_aus_zeit < p.get('wechselsperre', WECHSELSPERRE / 60) * 60 and rh > s['bef_ein'] - weit:
             bef = False
         bef_wirksam = bef and not sperre and not kompressor     # nie waehrend des Kuehlens, auch bei Verzoegerung 0
 
         ent = self.entfeuchten
         if modus == 4:
             # waehrend der Kompressor laeuft, entfeuchtet er selbst - Abluft/Entfeuchter erst danach
-            if rh >= s['ent_ein'] and jetzt - self._nur_kompressor > max(60, p.get('entfeuchten_verzoegerung', 1) * 60) and (self.entfeuchten or jetzt - self._bef_aus_zeit >= WECHSELSPERRE
+            if rh >= s['ent_ein'] and jetzt - self._nur_kompressor > max(60, p.get('entfeuchten_verzoegerung', 1) * 60) and (self.entfeuchten or jetzt - self._bef_aus_zeit >= p.get('wechselsperre', WECHSELSPERRE / 60) * 60
                                        or rh > s['ent_ein'] + weit):
                 ent = True
             elif rh <= s['ent_aus']:
