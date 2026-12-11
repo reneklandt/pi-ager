@@ -1229,6 +1229,8 @@
                                         }
                                     </script>
                                 </div>
+                                <a id="relay_test"></a>
+                                <?php include 'modules/relay_test.php'; ?>
                                 <?php
                                     if ($loglevel_console == 10 and $loglevel_file == 10){
                                         echo '<hr>';

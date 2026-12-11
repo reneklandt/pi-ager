@@ -4166,3 +4166,35 @@ msgstr ""
 #: var/www/webcam.php:38
 msgid "light switch"
 msgstr ""
+
+# lokal: Relaistest
+msgid "relay test"
+msgstr "Relay test"
+
+# lokal: Relaistest
+msgid "relay test helptext"
+msgstr "Switches a single relay on for 10 seconds to check the wiring. Only possible while the Pi-Ager is stopped on the settings page. After the control stops and after each test, the compressor is locked for 5 minutes to protect it."
+
+# lokal: Relaistest
+msgid "relay test: main.py is not running"
+msgstr "main.py is not running – relay test not possible."
+
+# lokal: Relaistest
+msgid "relay test: stop the pi-ager first"
+msgstr "The Pi-Ager is running. Stop it on the settings page before testing relays."
+
+# lokal: Relaistest
+msgid "compressor protection: available in %d min"
+msgstr "Compressor protection: available in %d min"
+
+# lokal: Relaistest
+msgid "test 10 s"
+msgstr "Test 10 s"
+
+# lokal: Relaistest
+msgid "switch off now"
+msgstr "Switch off now"
+
+# lokal: Relaistest
+msgid "compressor"
+msgstr "Compressor"

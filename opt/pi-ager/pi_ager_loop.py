@@ -17,6 +17,7 @@ import pi_ager_init
 import math
 
 import pi_ager_gpio_config
+import pi_ager_relay_test
 # import pi_ager_organization
 import pi_ager_mcp3204
 from time import ctime as convert
@@ -110,6 +111,7 @@ def autostart_loop():
     
     # global logger 
     try:
+        pi_ager_relay_test.init()
         while not system_shutdown:
             status_pi_ager = pi_ager_database.get_table_value(pi_ager_names.current_values_table, pi_ager_names.status_pi_ager_key)
             second_sensor_type = int(pi_ager_database.get_table_value(pi_ager_names.config_settings_table, pi_ager_names.sensorsecondtype_key))
@@ -122,11 +124,15 @@ def autostart_loop():
                 if (second_sensor_type == Mi_Thermometer_type_from_dictionary):
                     start_mi_thermometer()
                 doMainLoop()
+                pi_ager_relay_test.melde_kompressor_aus()
 
             cl_fact_logger.get_instance().check_website_logfile()
             # init defrost state off
             pi_ager_database.write_startstop_status_in_database(pi_ager_names.status_defrost_key, 0)
-            time.sleep(5)
+            # Relaistest (Admin) bearbeiten, solange der Pi-Ager gestoppt ist
+            for _ in range(10):
+                pi_ager_relay_test.bearbeiten(status_pi_ager)
+                time.sleep(0.5)
     except Exception as cx_error:
         cl_fact_logic_messenger().get_instance().handle_exception(cx_error)
 

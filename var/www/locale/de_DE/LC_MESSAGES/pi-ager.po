@@ -5080,3 +5080,35 @@ msgstr "Licht Schalter"
 
 #~ msgid "testmail adress"
 #~ msgstr "Test E-Mailadresse"
+
+# lokal: Relaistest
+msgid "relay test"
+msgstr "Relaistest"
+
+# lokal: Relaistest
+msgid "relay test helptext"
+msgstr "Schaltet ein einzelnes Relais für 10 Sekunden ein, um die Verdrahtung zu prüfen. Nur möglich, wenn der Pi-Ager auf der Seite Einstellungen gestoppt ist. Der Kompressor ist nach dem Stopp der Regelung und nach jedem Test 5 Minuten gesperrt, damit er nicht beschädigt wird."
+
+# lokal: Relaistest
+msgid "relay test: main.py is not running"
+msgstr "main.py läuft nicht – der Relaistest ist nicht möglich."
+
+# lokal: Relaistest
+msgid "relay test: stop the pi-ager first"
+msgstr "Der Pi-Ager läuft. Für den Relaistest zuerst auf der Seite Einstellungen stoppen."
+
+# lokal: Relaistest
+msgid "compressor protection: available in %d min"
+msgstr "Kompressorschutz: wieder möglich in %d Min."
+
+# lokal: Relaistest
+msgid "test 10 s"
+msgstr "10 s testen"
+
+# lokal: Relaistest
+msgid "switch off now"
+msgstr "Sofort ausschalten"
+
+# lokal: Relaistest
+msgid "compressor"
+msgstr "Kompressor"
