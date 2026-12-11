@@ -1,0 +1,122 @@
+# -*- coding: utf-8 -*-
+"""
+Einmalige Uebernahme der Einstellungen und Reifetabellen aus der alten Datenbank
+(/var/www/config/pi-ager.sqlite3, Pi-Ager 4.x) in /etc/pi-ager/.
+
+  python3 -m piager.settings.migrate_sqlite [pfad.sqlite3] [--trocken]
+
+Liest die Datenbank nur (read-only). Bestehende Dateien in /etc/pi-ager werden nicht
+ueberschrieben, ausser mit --ueberschreiben.
+"""
+import os
+import sqlite3
+import sys
+
+from . import schema, store
+
+ALTE_DB = '/var/www/config/pi-ager.sqlite3'
+ZEIT_MODUS = {0: 'aus', 1: 'zyklus', 2: 'uhrzeit'}
+ENTFEUCHTEN = {1: 'abluft', 2: 'abluft_entfeuchter', 3: 'entfeuchter'}
+
+
+def _config(db):
+    werte = {}
+    for key, value in db.execute('SELECT key, value FROM config c WHERE id = (SELECT MAX(id) FROM config i WHERE i.key = c.key)'):
+        werte[key] = value
+    return werte
+
+
+def einstellungen_aus(db):
+    alt = _config(db)
+    neu = {}
+    meldungen = []
+    for g, f in schema.alle_felder():
+        if f.legacy and alt.get(f.legacy) is not None:
+            wert = alt[f.legacy]
+            if f.typ in ('int', 'float'):
+                wert = float(wert) * f.legacy_faktor
+                if f.min is not None and wert < f.min:
+                    meldungen.append(f'{g.name}.{f.name}: {wert:g} unter Minimum, auf {f.min:g} gesetzt')
+                    wert = f.min
+                if f.max is not None and wert > f.max:
+                    meldungen.append(f'{g.name}.{f.name}: {wert:g} über Maximum, auf {f.max:g} gesetzt')
+                    wert = f.max
+            elif f.typ == 'choice':
+                wert = int(float(wert))
+            neu.setdefault(g.name, {})[f.name] = wert
+    z = lambda k, d=0: int(float(alt.get(k) if alt.get(k) is not None else d))
+    neu.setdefault('feuchte', {})['entfeuchten_mit'] = ENTFEUCHTEN.get(z('dehumidifier_modus', 2), 'abluft_entfeuchter')
+    neu.setdefault('licht', {}).update({
+        'licht_modus': ZEIT_MODUS.get(z('light_modus'), 'aus'),
+        'uv_modus': ZEIT_MODUS.get(z('uv_modus'), 'aus'),
+        'licht_start': f"{z('switch_on_light_hour', 12):02d}:{z('switch_on_light_minute', 30):02d}",
+        'uv_start': f"{z('switch_on_uv_hour', 11):02d}:{z('switch_on_uv_minute', 30):02d}",
+    })
+    # alte Mindestpause in Sekunden war 0..120; neuer Mindestwert 60
+    return neu, meldungen
+
+
+def reifetabellen_aus(db):
+    tabellen = {}
+    namen = [r[0] for r in db.execute('SELECT name FROM agingtables ORDER BY id')]
+    for name in namen:
+        sicher = ''.join(c for c in name if c.isalnum() or c in ' _.()-')[:40] or 'Tabelle'
+        try:
+            zeilen = db.execute(f'SELECT * FROM "agingtable_{name}" ORDER BY id').fetchall()
+            spalten = [d[0] for d in db.execute(f'SELECT * FROM "agingtable_{name}" LIMIT 0').description]
+        except sqlite3.Error:
+            continue
+        schritte, beschreibung = [], ''
+        for zeile in zeilen:
+            r = dict(zip(spalten, zeile))
+            s = {}
+            if r.get('modus') is not None: s['modus'] = int(r['modus'])
+            if r.get('setpoint_temperature') is not None: s['soll_temperatur'] = float(r['setpoint_temperature'])
+            if r.get('setpoint_humidity') is not None: s['soll_feuchte'] = float(r['setpoint_humidity'])
+            for alt, neu_name in (('circulation_air_duration', 'umluft_ein'), ('circulation_air_period', 'umluft_aus'),
+                                  ('exhaust_air_duration', 'abluft_ein'), ('exhaust_air_period', 'abluft_aus')):
+                if r.get(alt) is not None:
+                    s[neu_name] = min(1440, round(float(r[alt]) / 60))
+            s['stunden'] = max(1, int(r.get('hours') or 1))
+            if r.get('comment'):
+                if not beschreibung and len(schritte) == 0:
+                    beschreibung = str(r['comment'])
+                s['notiz'] = str(r['comment'])
+            schritte.append(s)
+        if schritte:
+            tabellen[sicher] = {'schritte': schritte, 'beschreibung': beschreibung}
+    return tabellen
+
+
+def main(argv):
+    pfad = next((a for a in argv if not a.startswith('--')), ALTE_DB)
+    trocken = '--trocken' in argv
+    ueberschreiben = '--ueberschreiben' in argv
+    db = sqlite3.connect(f'file:{pfad}?mode=ro', uri=True)
+    einstellungen, meldungen = einstellungen_aus(db)
+    tabellen = reifetabellen_aus(db)
+    for m in meldungen:
+        print('Hinweis:', m)
+    print(f'{sum(len(v) for v in einstellungen.values())} Einstellungen, {len(tabellen)} Reifetabellen gelesen')
+    if trocken:
+        return 0
+    if os.path.exists(store.pfad_einstellungen()) and not ueberschreiben:
+        print('settings.json existiert bereits - nicht überschrieben (--ueberschreiben)')
+    else:
+        store.speichern(einstellungen)
+        print('geschrieben:', store.pfad_einstellungen())
+    vorhanden = set(store.tabellen())
+    for name, t in tabellen.items():
+        if name in vorhanden and not ueberschreiben:
+            print('Reifetabelle existiert bereits:', name)
+            continue
+        try:
+            store.tabelle_speichern(name, t)
+            print('Reifetabelle:', name, len(t['schritte']), 'Schritte')
+        except store.Fehler as e:
+            print('Reifetabelle übersprungen:', name, e)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

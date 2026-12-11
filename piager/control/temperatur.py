@@ -1,0 +1,229 @@
+# -*- coding: utf-8 -*-
+"""
+Temperaturregelung (neu) - reine Rechenlogik ohne Hardware.
+
+Warum neu: In der alten Automatik waren die Baender von Kuehlen und Heizen symmetrisch um
+den Sollwert gelegt (Heizen aus erst bei Soll + Hysterese/2). Die Heizung schob die
+Temperatur so ueber die Einschaltschwelle der Kuehlung, die Kuehlung danach unter die der
+Heizung - beide wechselten sich ab ("Hochschaukeln"). Zusaetzlich liefen Kompressor und
+Heizung nach dem Abschalten nach und verliessen das Band.
+
+Prinzip jetzt:
+1. Hauptrichtung (Kuehlen oder Heizen) aus der Aussentemperatur (mit 1 K Abstand, damit sie
+   nicht flattert), ohne Aussensensor aus dem Temperaturverlauf in den Pausen.
+2. Die Hauptrichtung regelt im Band Soll +/- primaere Hysterese/2.
+3. Die Gegenrichtung greift erst bei Soll -/+ sekundaere Hysterese/2 ein und schaltet schon am
+   Rand des Hauptbands wieder ab - nie ueber den Sollwert hinaus. Danach ist sie fuer die
+   Wechselsperre blockiert.
+4. Lernen: Nach jedem Ein- und Ausschalten wird der Nachlauf (wie weit die Temperatur danach
+   noch weiterlief) gemessen. Alle lern_intervall Minuten werden die Schaltpunkte um hoechstens
+   0,1 K so verschoben, dass die Temperatur das Band voll nutzt, ohne es zu verlassen - das
+   ergibt die laengsten Zyklen. Gelernt wird je Aussentemperatur-Stufe (Abstand innen/aussen
+   in 5-K-Schritten), weil der Nachlauf davon abhaengt.
+5. Kompressorschutz: Mindestpause und Mindestlaufzeit.
+"""
+from dataclasses import dataclass, field
+
+KUEHLEN, HEIZEN = 'kuehlen', 'heizen'
+LERN_SCHRITT = 0.1          # K je Intervall
+LERN_VERSTAERKUNG = 0.5
+RICHTUNG_ABSTAND = 1.0      # K Aussentemperatur um den Sollwert
+
+
+@dataclass
+class Beobachtung:
+    """laufende Nachlaufmessung nach einem Schaltvorgang"""
+    art: str            # 'ein' | 'aus'
+    geraet: str         # KUEHLEN | HEIZEN
+    ziel: float         # Bandgrenze, die die Temperatur gerade erreichen soll
+    extrem: float
+    stufe: str
+    start: float
+
+
+@dataclass
+class TemperaturRegler:
+    kuehlen: bool = False
+    heizen: bool = False
+    richtung: str = KUEHLEN
+    gelernt: dict = field(default_factory=dict)       # {stufe: {'kuehlen_ein': x, 'kuehlen_aus': y, ...}}
+    _seit: dict = field(default_factory=lambda: {KUEHLEN: -1e9, HEIZEN: -1e9})   # letzte Umschaltung
+    _aus_seit: dict = field(default_factory=lambda: {KUEHLEN: -1e9, HEIZEN: -1e9})
+    _beob: list = field(default_factory=list)
+    _fehler: dict = field(default_factory=dict)       # {(stufe, schluessel): [fehler, ...]}
+    _naechste_anpassung: float = None
+    _drift: float = 0.0                                # gleitende Steigung in Pausen (K/h)
+    _letzt: tuple = None
+    info: dict = field(default_factory=dict)
+
+    # ---------------------------------------------------------------- Hilfen
+    @staticmethod
+    def stufe(t_aussen, soll):
+        if t_aussen is None:
+            return 'ohne'
+        return str(int(round((t_aussen - soll) / 5.0)) * 5)
+
+    def _lern(self, stufe, schluessel):
+        return self.gelernt.get(stufe, {}).get(schluessel, 0.0)
+
+    def _richtung_bestimmen(self, jetzt, t, t_aussen, soll, p):
+        if p['richtung'] in (KUEHLEN, HEIZEN):
+            self.richtung = p['richtung']
+            return
+        if t_aussen is not None:
+            if t_aussen > soll + RICHTUNG_ABSTAND:
+                self.richtung = KUEHLEN
+            elif t_aussen < soll - RICHTUNG_ABSTAND:
+                self.richtung = HEIZEN
+            return
+        # ohne Aussensensor: Steigung in Pausen (beide aus) als gleitender Mittelwert
+        if not self.kuehlen and not self.heizen and self._letzt is not None:
+            t0, temp0 = self._letzt
+            dt_h = (jetzt - t0) / 3600.0
+            if 0 < dt_h < 0.1 and jetzt - max(self._aus_seit.values()) > 600:
+                steigung = (t - temp0) / dt_h
+                self._drift += (steigung - self._drift) * min(1.0, dt_h / 0.5)
+                if self._drift > 0.05:
+                    self.richtung = KUEHLEN
+                elif self._drift < -0.05:
+                    self.richtung = HEIZEN
+
+    def schwellen(self, soll, t_aussen, p, modus):
+        """Schaltpunkte {kuehlen_ein, kuehlen_aus, heizen_ein, heizen_aus} (None = Geraet nicht aktiv)"""
+        h1, h2 = p['hysterese_primaer'], max(p['hysterese_sekundaer'], p['hysterese_primaer'])
+        st = self.stufe(t_aussen, soll)
+        oben, unten = soll + h1 / 2.0, soll - h1 / 2.0
+        mindest = max(0.3, 0.3 * h1)
+        s = {'kuehlen_ein': None, 'kuehlen_aus': None, 'heizen_ein': None, 'heizen_aus': None}
+
+        def haupt_kuehlen():
+            ein = oben - self._lern(st, 'kuehlen_ein')
+            aus = unten + self._lern(st, 'kuehlen_aus') + p['offset_kuehlen']
+            return ein, min(aus, ein - mindest)
+
+        def haupt_heizen():
+            ein = unten + self._lern(st, 'heizen_ein')
+            aus = oben - self._lern(st, 'heizen_aus') + p['offset_heizen']
+            return ein, max(aus, ein + mindest)
+
+        if modus in (0, 1):
+            s['kuehlen_ein'], s['kuehlen_aus'] = haupt_kuehlen()
+        elif modus == 2:
+            s['heizen_ein'], s['heizen_aus'] = haupt_heizen()
+        else:
+            if self.richtung == KUEHLEN:
+                s['kuehlen_ein'], s['kuehlen_aus'] = haupt_kuehlen()
+                s['heizen_ein'] = soll - h2 / 2.0
+                s['heizen_aus'] = max(unten, s['heizen_ein'] + mindest)
+            else:
+                s['heizen_ein'], s['heizen_aus'] = haupt_heizen()
+                s['kuehlen_ein'] = soll + h2 / 2.0
+                s['kuehlen_aus'] = min(oben, s['kuehlen_ein'] - mindest)
+        return s
+
+    # ---------------------------------------------------------------- Lernen
+    def _beobachten(self, jetzt, t):
+        rest = []
+        for b in self._beob:
+            if b.art == 'aus':          # nach dem Abschalten laeuft die Temperatur weiter in Wirkrichtung
+                weiter = t < b.extrem if b.geraet == KUEHLEN else t > b.extrem
+                if weiter:
+                    b.extrem = t
+                umkehr = (t > b.extrem + 0.1) if b.geraet == KUEHLEN else (t < b.extrem - 0.1)
+            else:                       # nach dem Einschalten laeuft sie noch entgegen
+                weiter = t > b.extrem if b.geraet == KUEHLEN else t < b.extrem
+                if weiter:
+                    b.extrem = t
+                umkehr = (t < b.extrem - 0.1) if b.geraet == KUEHLEN else (t > b.extrem + 0.1)
+            if umkehr or jetzt - b.start > 3 * 3600:
+                # Fehler > 0: Band verlassen -> Schaltpunkt frueher; < 0: Band nicht genutzt -> spaeter
+                if b.geraet == KUEHLEN:
+                    fehler = (b.ziel - b.extrem) if b.art == 'aus' else (b.extrem - b.ziel)
+                else:
+                    fehler = (b.extrem - b.ziel) if b.art == 'aus' else (b.ziel - b.extrem)
+                self._fehler.setdefault((b.stufe, f'{b.geraet}_{b.art}'), []).append(fehler)
+            else:
+                rest.append(b)
+        self._beob = rest
+
+    def _anpassen(self, h1):
+        grenze = 0.8 * h1
+        for (st, schl), liste in self._fehler.items():
+            if not liste:
+                continue
+            mittel = sum(liste) / len(liste)
+            schritt = max(-LERN_SCHRITT, min(LERN_SCHRITT, LERN_VERSTAERKUNG * mittel))
+            wert = self.gelernt.setdefault(st, {}).get(schl, 0.0)
+            self.gelernt[st][schl] = round(max(0.0, min(grenze, wert + schritt)), 3)
+        self._fehler = {}
+
+    def _geschaltet(self, jetzt, geraet, an, t, soll, t_aussen, p, haupt):
+        self._seit[geraet] = jetzt
+        if not an:
+            self._aus_seit[geraet] = jetzt
+        if not p['lernen'] or not haupt:
+            return
+        h1 = p['hysterese_primaer']
+        st = self.stufe(t_aussen, soll)
+        if geraet == KUEHLEN:
+            ziel = soll - h1 / 2.0 if not an else soll + h1 / 2.0
+        else:
+            ziel = soll + h1 / 2.0 if not an else soll - h1 / 2.0
+        self._beob = [b for b in self._beob if b.geraet != geraet]
+        self._beob.append(Beobachtung('ein' if an else 'aus', geraet, ziel, t, st, jetzt))
+
+    # ---------------------------------------------------------------- Zyklus
+    def schritt(self, jetzt, t, t_aussen, soll, p, modus):
+        """
+        jetzt: Sekunden (monoton), t: Innentemperatur, t_aussen: Aussentemperatur oder None,
+        p: Gruppe 'temperatur' der Einstellungen, modus 0..4. Liefert (kuehlen, heizen).
+        """
+        if self._naechste_anpassung is None:
+            self._naechste_anpassung = jetzt + p['lern_intervall'] * 60
+        if modus in (3, 4):
+            self._richtung_bestimmen(jetzt, t, t_aussen, soll, p)
+        self._letzt = (jetzt, t)
+        s = self.schwellen(soll, t_aussen, p, modus)
+        haupt = KUEHLEN if modus in (0, 1) else HEIZEN if modus == 2 else self.richtung
+        h2 = max(p['hysterese_sekundaer'], p['hysterese_primaer'])
+        notfall = 1.0 + h2 / 2.0        # ausserhalb davon gelten Sperren nicht
+
+        kuehlen, heizen = self.kuehlen, self.heizen
+        # Kuehlen
+        if s['kuehlen_ein'] is None:
+            kuehlen = False
+        elif kuehlen:
+            lauf = jetzt - self._seit[KUEHLEN]
+            if t <= s['kuehlen_aus'] and (lauf >= p['kompressor_mindestlauf'] or t < soll - notfall):
+                kuehlen = False
+        elif t >= s['kuehlen_ein']:
+            pause_ok = jetzt - self._aus_seit[KUEHLEN] >= p['kompressor_pause']
+            sperre = (haupt == HEIZEN and jetzt - self._aus_seit[HEIZEN] < p['wechselsperre'] * 60
+                      and t < soll + notfall)
+            if pause_ok and not sperre and not heizen:
+                kuehlen = True
+        # Heizen
+        if s['heizen_ein'] is None:
+            heizen = False
+        elif heizen:
+            if t >= s['heizen_aus']:
+                heizen = False
+        elif t <= s['heizen_ein'] and not kuehlen:
+            sperre = (haupt == KUEHLEN and jetzt - self._aus_seit[KUEHLEN] < p['wechselsperre'] * 60
+                      and t > soll - notfall)
+            if not sperre:
+                heizen = True
+
+        if kuehlen != self.kuehlen:
+            self._geschaltet(jetzt, KUEHLEN, kuehlen, t, soll, t_aussen, p, haupt == KUEHLEN)
+        if heizen != self.heizen:
+            self._geschaltet(jetzt, HEIZEN, heizen, t, soll, t_aussen, p, haupt == HEIZEN)
+        self.kuehlen, self.heizen = kuehlen, heizen
+
+        if p['lernen']:
+            self._beobachten(jetzt, t)
+            if jetzt >= self._naechste_anpassung:
+                self._anpassen(p['hysterese_primaer'])
+                self._naechste_anpassung = jetzt + p['lern_intervall'] * 60
+        self.info = {'richtung': self.richtung, 'schwellen': s, 'stufe': self.stufe(t_aussen, soll)}
+        return kuehlen, heizen
