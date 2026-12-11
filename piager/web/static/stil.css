@@ -218,3 +218,9 @@ canvas.diagramm.spuren { height: 270px; }
 pre.protokoll { max-height: 70vh; overflow: auto; background: var(--grund); padding: .8rem; border-radius: 10px; font-size: .8rem; white-space: pre-wrap; word-break: break-word; }
 footer.fuss { max-width: 1200px; margin: 0 auto; padding: 0 1rem 2rem; color: var(--leise); font-size: .8rem; text-align: center; }
 footer.fuss a { color: inherit; }
+.karte.doppelt { grid-column: span 2; }
+@media (max-width: 640px) { .karte.doppelt { grid-column: auto; } }
+.symbolknopf { padding: .15rem .55rem; min-width: 0; line-height: 1.2; }
+td.zahl { white-space: nowrap; }
+.mittel1h { display: block; font-size: .85em; }
+.mittel1h:empty { display: none; }

@@ -4,8 +4,9 @@ const MODI = {0: 'Kühlen', 1: 'Kühlen mit Befeuchten', 2: 'Heizen mit Befeucht
               4: 'Automatik mit Be- und Entfeuchten'};
 const NAMEN = {sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
                temp_min: 'Temperatur tief', befeuchter: 'Befeuchter', zu_feucht: 'Feuchte hoch', abtauen: 'Abtauen',
-               tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig'};
-const WARN = new Set(['abtauen', 'tuer', 'reifetabelle_ende', 'netz']);
+               tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig',
+               wartung: 'Wartung', speicher: 'Speicher voll?'};
+const WARN = new Set(['abtauen', 'tuer', 'reifetabelle_ende', 'netz', 'wartung']);
 const zahl = (x, n = 1) => (x === null || x === undefined) ? '–' : Number(x).toFixed(n).replace('.', ',');
 const setze = (k, v) => document.querySelectorAll(`[data-z="${k}"]`).forEach(e => e.textContent = v);
 
@@ -63,6 +64,9 @@ async function laden() {
   if (!z || !z.zeit) { setze('laeuft', 'Regeldienst antwortet nicht'); return; }
   const m = z.messwerte || {}, ti = z.temperatur || {}, fi = z.feuchte || {}, s = ti.schwellen || {}, fs = fi.schwellen || {};
   setze('t', zahl(m.t)); setze('rh', zahl(m.rh, 0)); setze('soll_t', zahl(m.soll_t)); setze('soll_rh', zahl(m.soll_rh, 0));
+  const m1 = z.mittel_1h || {}, reif = m1.minuten >= 10;
+  setze('t_1h', reif && m1.t != null ? `Ø 1 h ${zahl(m1.t)} °C` : '');
+  setze('rh_1h', reif && m1.rh != null ? `Ø 1 h ${zahl(m1.rh, 0)} %` : '');
   setze('t_aussen', zahl(m.t_aussen)); setze('rh_aussen', zahl(m.rh_aussen, 0));
   setze('abs_innen', zahl(z.abs_innen)); setze('abs_aussen', zahl(z.abs_aussen));
   const alt = z.alter > 30;

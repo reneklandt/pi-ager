@@ -2,8 +2,9 @@
 """
 Feuchteregelung (neu) - reine Rechenlogik ohne Hardware.
 
-- Befeuchter und Entfeuchtung (Abluft/Entfeuchter) haben getrennte Baender mit Totzone.
-  Sie laufen nie gleichzeitig; der Befeuchter hat Vorrang.
+- Befeuchter und Entfeuchtung (Abluft/Entfeuchter) haben getrennte Baender wie im Original.
+  Sie laufen nie gleichzeitig. Ueberlappen die Baender, hat das naeher am Sollwert liegende Vorrang
+  (bei Gleichstand der Befeuchter, wie im Original).
 - Obergrenze ist die maximal erreichbare Feuchte (Saettigung - 1 %).
 - Waehrend der Kompressor laeuft und fuer die Sperrzeit danach bleibt der Befeuchter aus.
   Beim Kuehlen faellt die Feuchte kurz, danach steigt sie von selbst wieder.
@@ -44,13 +45,21 @@ def schwellen(soll, h, d, saettigung, modus, lern_aus=0.0, lern_ent_aus=0.0, ver
     if ent_ein - ent_aus < band:
         ent_aus = max(0.0, ent_ein - band)
     if modus == 4:
-        luecke = max(MIN_BAND, min(h, d) / 4.0)
+        # Ueberlappen sich die Baender, behaelt das Band Vorrang, dessen Mitte naeher am Sollwert liegt (bei
+        # Gleichstand der Befeuchter wie im Original); das andere weicht aus. So bleibt der Mittelwert am Soll,
+        # auch wenn ein Kennlinien-Versatz ein Band verschiebt (Original: Befeuchter +9 % bei 2 °C).
+        luecke = max(1.0, min(h, d) / 4.0)
         if bef_aus > ent_ein - luecke:
-            bef_aus = max(1.0, ent_ein - luecke)
-            if bef_aus - bef_ein < MIN_BAND:
-                bef_ein = max(0.0, bef_aus - MIN_BAND)
+            if abs(versatz_bef) <= abs(versatz_ent):
+                ent_ein = min(top, bef_aus + luecke)
+            if bef_aus > ent_ein - luecke:
+                bef_aus = max(1.0, ent_ein - luecke)
+                if bef_aus - bef_ein < MIN_BAND:
+                    bef_ein = max(0.0, bef_aus - MIN_BAND)
         if ent_aus < bef_ein + luecke:
-            ent_aus = min(ent_ein - 1.0, bef_ein + luecke)
+            ent_aus = bef_ein + luecke
+        if ent_ein - ent_aus < 1.0:
+            ent_aus = ent_ein - 1.0
     r = lambda x: round(x, 2)
     return {'bef_ein': r(bef_ein), 'bef_aus': r(bef_aus), 'ent_ein': r(ent_ein), 'ent_aus': r(ent_aus)}
 
@@ -154,7 +163,7 @@ class FeuchteRegler:
                     mittel = sum(self._fehler) / len(self._fehler)
                     alt = self.gelernt.get('bef_aus', 0.0)
                     neu = alt + max(-LERN_SCHRITT, min(LERN_SCHRITT, 0.5 * mittel))
-                    self.gelernt['bef_aus'] = round(max(0.0, min(0.8 * p['hysterese_befeuchten'], neu)), 2)
+                    self.gelernt['bef_aus'] = round(max(-0.8 * p['hysterese_befeuchten'], min(0.8 * p['hysterese_befeuchten'], neu)), 2)   # negativ = spaeter abschalten (Versatz zu gross)
                     self._fehler = []
                 if self._fehler_ent:
                     mittel = sum(self._fehler_ent) / len(self._fehler_ent)

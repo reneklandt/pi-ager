@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.0-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 2026.12.1-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -14,7 +14,7 @@ Stand: Version 2026.12.0-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 | Kühl-/Heizhysterese, Kompressorpause | `cooling_hysteresis`, `heating_hysteresis`, `delay_cooler` | `temperatur.*`; neu: lernende Schaltpunkte, Hauptrichtung nach Außentemperatur, Mindestlaufzeit, Wechselsperre | ✔ |
 | Versatz Kühlen/Heizen je Solltemperatur (Kennlinie, linear) | `temperature_control_params` | `temperatur.kennlinie`, verschiebt wie im Original beide Schaltpunkte | ✔ |
 | Befeuchter: Hysterese, Versatz, Sperre nach Kühlen je Solltemperatur | `humidifier_hysteresis`, `humidifier_params` | `feuchte.hysterese_befeuchten`, `feuchte.kennlinie_befeuchter` | ✔ |
-| Entfeuchtung: Hysterese, Versatz, Sperre je Solltemperatur | `dehumidifier_hysteresis`, `dehumidifier_params` | `feuchte.hysterese_entfeuchten`, `feuchte.kennlinie_entfeuchter`; neu: Totzone zum Befeuchter | ✔ |
+| Entfeuchtung: Hysterese, Versatz, Sperre je Solltemperatur | `dehumidifier_hysteresis`, `dehumidifier_params` | `feuchte.hysterese_entfeuchten`, `feuchte.kennlinie_entfeuchter`; getrennte Bänder wie im Original, bei Überlappung hat das näher am Soll liegende Band Vorrang | ✔ |
 | Entfeuchten mit Abluft / Abluft+Entfeuchter / Entfeuchter, Nachlauf | `dehumidifier_modus`, `dehumidifier_turn_off_delay` | `feuchte.entfeuchten_mit`, neu zusätzlich „nichts davon vorhanden“ | ✔ |
 | Taupunktprüfung (Abluft aus bei feuchterer Außenluft, Hysterese) | `dewpoint_check`, `humidity_check_hysteresis` | `feuchte.abs_feuchte_pruefen`, `feuchte.abs_feuchte_hysterese` | ✔ |
 | Maximal erreichbare Feuchte (Sättigung) | `saturation_point` | `feuchte.saettigung`, neu: automatische Messung | ✔ |
@@ -28,10 +28,10 @@ Stand: Version 2026.12.0-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 | Meldung bei Abweichung von der Reifetabelle | `failure_temperature_delta`, `failure_humidity_delta` | `grenzen.tabelle_abweichung_*` | ✔ |
 | Grenzwerte innen mit Hysterese, gleitender Mittelwert | `internal_temperature_*`, `temp_avg_maxlen` | `grenzen.*`, `sensoren.mittelung` | ✔ |
 | Befeuchterüberwachung | `*_monitoring_humidifier` | `grenzen.befeuchter_*` | ✔ |
-| USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow` | Meldungen, `grenzen.akku_abschalten` | ✔ |
+| USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow`, `bat_low_count_max` | Meldungen, `grenzen.akku_abschalten`; wie im Original erst nach 3 gleichen Messungen | ✔ |
 | Sensoren: DHT11/22, SHT75, SHT85, SHT3x(-mod), AHT1x(-mod), AHT2x, AHT30, SHT4x A/B/C, MiThermometer | `sensortype`, `secondsensortype` | `sensoren.innen/aussen`; I²C wie im Original auf Bus 3 (GPIO 17/27); MiThermometer über eigenen Dienst `piager-mi` (bleak, pvvx/ATC1441), Name aus `atc_device_name` | ✔ |
 | Feuchtekorrektur je Sensor | `humidity_offset` | `sensoren.feuchte_versatz_innen/aussen` | ✔ |
-| Betriebsstundenzähler UV und Pi-Ager | `time_meter` | `/var/lib/pi-ager/betriebsstunden.json`, neu für alle Relais | ✔ |
+| Betriebsstundenzähler UV und Pi-Ager | `time_meter` | `/var/lib/pi-ager/betriebsstunden.json`, neu für alle Relais, Zurücksetzen unter System, Wartungsmeldung UV (`grenzen.uv_wartung_stunden`, Standard 5000 h) | ✔ |
 | Messwertverlauf | `all_sensors` | `/var/lib/pi-ager/verlauf.sqlite3`, Diagramme mit Schaltspuren, CSV-Export | ✔ |
 | Relais-/Summer-Test | Admin-Seite | Befehl `relaistest`, Summer quittieren | ✔ |
 
@@ -57,9 +57,12 @@ Stand: Version 2026.12.0-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 
 ## Bewusste Abweichungen
 
-- Kühlen und Befeuchten (ebenso Kühlen/Heizen, Be-/Entfeuchten) laufen nie gleichzeitig: harte Verriegelung direkt vor den Relais, unabhängig von allen Einstellungen. Im Original verhinderte das nur die Befeuchter-Verzögerung, die bei 2–10 °C Soll auf 0 stand.
+- Kühlen und Befeuchten (ebenso Kühlen/Heizen, Be-/Entfeuchten) laufen nie gleichzeitig: harte Verriegelung direkt vor den Relais, unabhängig von allen Einstellungen. Das Original sperrt den Befeuchter ebenfalls, solange gekühlt wird (auch bei Verzögerung 0). Die Neufassung prüft es zusätzlich ein zweites Mal direkt vor den Relais.
 - Standardwerte sind die im Betrieb erprobten Werte des Originals (Kennlinien, Hysteresen, Sättigung 93 %, Umluft dauernd). Ausnahme: Mindestpause Kompressor 300 s statt 60 s (Kompressorschutz).
 - Start/Stopp und Reifetabellen nur unter Einstellungen → Betrieb (mit Rückfrage), damit während einer Reifung nichts aus Versehen geändert wird.
+- Fehler im Regelzyklus schalten alle Relais aus (Notaus) und die Regler merken sich das, damit der Kompressor danach trotzdem seine Mindestpause einhält. Schreibfehler (SD-Karte voll oder defekt) erzeugen die Meldung „Speicher“, die Regelung läuft weiter.
+- Übersicht zeigt zusätzlich den Mittelwert der letzten Stunde (Forum: Momentanwerte pendeln mit den Hysteresen; das Original zeigt im Monitor einen Mittelwert über 40–50 min).
+- Umluft beim Kühlen optional verzögert (`luft.umluft_verzoegerung_kuehlen`, Standard 0 = wie im Original), damit Restwasser am noch warmen Verdampfer nicht sofort als Feuchtespitze in den Schrank geblasen wird (Forum-Wunsch, Kühlschränke mit dynamischer Kühlung).
 
 - Die Kennlinien-Versätze sind Startwerte; das Lernen gleicht ab, was sie nicht treffen (auch nach außen).
 - Außerhalb der Stützpunkte gilt der Randwert. Das Original rechnet die Gerade weiter und kam bei 0 °C Soll auf über

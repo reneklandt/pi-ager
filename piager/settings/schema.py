@@ -188,6 +188,12 @@ GRUPPEN = (
                     hilfe='Pause zwischen zwei Läufen. 0 bei Laufzeit > 0 = Abluft dauernd ein.'),
                Feld('uv_umluft', 'bool', False, 'Umluft während UV', legacy='uv_check',
                     hilfe='Wie im Original: Solange die UV-Lampe leuchtet, läuft die Umluft mit.'),
+               Feld('umluft_verzoegerung_kuehlen', 'int', 0, 'Umluft beim Kühlen verzögern', min=0, max=30,
+                    einheit='min', experte=True,
+                    hilfe='Neu (Wunsch aus dem Forum): Bei Kühlschränken mit Lüfter am Verdampfer verteilt die Umluft '
+                          'zu Beginn des Kühlens das Kondensat, die Feuchte springt hoch. Dann läuft die Umluft erst '
+                          'nach dieser Zeit mit. 0 = wie im Original sofort. Auch die Zeitsteuerung der Umluft '
+                          'pausiert so lange.'),
            )),
     Gruppe('licht', 'Licht und UV',
            'Zeitsteuerung von Licht und UV-Lampe, Licht per Hand für 10 min, und wie im Original die Kopplung an den '
@@ -288,6 +294,11 @@ GRUPPEN = (
                     legacy='delay_monitoring_humidifier'),
                Feld('akku_abschalten', 'bool', False, 'Bei leerem USV-Akku herunterfahren',
                     legacy='shutdown_on_batlow'),
+               Feld('uv_wartung_stunden', 'int', 5000, 'Wartungshinweis UV-Lampe nach', min=0, max=20000,
+                    einheit='h', experte=True,
+                    hilfe='Neu: UV-C-Röhren lassen nach einigen tausend Stunden deutlich nach, und in der feuchten Luft '
+                          'korrodieren Lüfter und Fassung (Erfahrung aus dem Forum). Nach dieser Laufzeit erscheint '
+                          'ein Hinweis. Nach dem Tausch die UV-Stunden unter System zurücksetzen. 0 = kein Hinweis.'),
                Feld('verlauf_tage', 'int', 365, 'Messwerte aufbewahren', min=7, max=3650, einheit='Tage',
                     hilfe='Ältere Messwerte werden einmal am Tag aus dem Verlauf gelöscht.'),
            )),
@@ -296,7 +307,10 @@ GRUPPEN = (
            'Er bestimmt die Hauptrichtung (Kühlen/Heizen) und ob Abluft entfeuchten kann.',
            (
                Feld('innen', 'choice', 'sht3x', 'Sensor im Schrank', auswahl=SENSOREN,
-                    hilfe='Bauart des Klimasensors im Schrank. I²C-Sensoren (SHT, AHT) sind am genauesten.'),
+                    hilfe='Bauart des Klimasensors im Schrank. I²C-Sensoren (SHT, AHT) sind am genauesten. '
+                          'Einbauort (Erfahrung aus dem Forum): etwa auf halber Höhe in der Nähe des Fleisches, nicht '
+                          'ganz oben (zwischen oben und unten liegen oft 3–4 °C) und nicht am Verdampfer, an der '
+                          'Heizung oder im Nebel des Befeuchters. Kabel nicht parallel zu 230-V-Leitungen führen.'),
                Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
                     hilfe='Zweiter Sensor außerhalb des Schranks (anderer I²C-Adresse als der innere).'),
                Feld('mithermometer', 'str', '', 'MiThermometer (Name oder MAC)', legacy='@atc_device_name',

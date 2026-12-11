@@ -40,7 +40,8 @@ Die alte Automatik wird mit `python3 -m piager.sim.vergleich [h] [außen] [soll_
    - Gelernt wird je Außentemperaturstufe (5 °C).
 4. **Kompressorschutz:** Mindestpause und Mindestlaufzeit.
 5. **Feuchte:**
-   - Befeuchten und Entfeuchten haben getrennte Bänder mit Totzone und Wechselsperre. Der Nachlauf beider wird gelernt.
+   - Befeuchten und Entfeuchten haben getrennte Bänder wie im Original und eine Wechselsperre. Überlappen sie, hat das Band Vorrang, das näher am Sollwert liegt (bei Gleichstand der Befeuchter wie im Original). Der Nachlauf beider wird gelernt.
+   - Der Befeuchter läuft nie während des Kühlens (wie im Original), zusätzlich hart verriegelt vor den Relais.
    - Während der Kompressor läuft, entfeuchtet er selbst, Abluft und Entfeuchter warten.
    - Bei großem Temperaturunterschied zur Außenluft läuft die Abluft nur in Stößen.
    - Obergrenze ist die maximal erreichbare Feuchte.

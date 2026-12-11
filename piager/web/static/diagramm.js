@@ -1,6 +1,6 @@
 // Diagramme auf <canvas> ohne fremde Bibliotheken (der Pi-Ager läuft oft offline).
 // - Linien lassen sich über die Legende aus- und einblenden (wird im Browser gemerkt)
-// - Maus/Finger über dem Diagramm: Fadenkreuz in allen Diagrammen, genaue Werte im Tooltip
+// - Maus/Finger über einem Diagramm: Fadenkreuz und genaue Werte nur in diesem Diagramm
 // - Schaltzustände je Gerät als eigene Spur wie im Original, mit exakten Schaltzeiten
 (() => {   // gekapselt: die Handyseite laedt dieses Skript zusammen mit uebersicht.js
 'use strict';
@@ -28,7 +28,7 @@ let ausgeblendet;
 try { ausgeblendet = new Set(JSON.parse(localStorage.getItem('piager-ausgeblendet') || '[]')); } catch (e) { ausgeblendet = new Set(); }
 const merken = () => { try { localStorage.setItem('piager-ausgeblendet', JSON.stringify([...ausgeblendet])); } catch (e) { /* privat */ } };
 
-const D = {daten: [], von: 0, bis: 1, intervalle: {}, diagramme: [], hoverZeit: null};
+const D = {daten: [], von: 0, bis: 1, intervalle: {}, diagramme: [], hoverZeit: null, hoverId: null};   // hoverId: nur dieses Diagramm zeigt Fadenkreuz/Werte
 
 // Ein-Intervalle je Gerät aus den (ungedünnten) Schaltwechseln
 function intervalle(schaltungen, bis) {
@@ -84,8 +84,8 @@ function zeitachse(c, w, h) {
   }
 }
 
-function fadenkreuz(c, w, oben, unten) {
-  if (D.hoverZeit == null) return;
+function fadenkreuz(dg, c, w, oben, unten) {
+  if (D.hoverZeit == null || D.hoverId !== dg.id) return;
   const x = xVon(w, D.hoverZeit);
   c.strokeStyle = farbe('--leise'); c.lineWidth = 1; c.setLineDash([3, 3]);
   c.beginPath(); c.moveTo(x, oben); c.lineTo(x, unten); c.stroke(); c.setLineDash([]);
@@ -119,8 +119,8 @@ function zeichneLinien(dg) {
     c.stroke();
   });
   c.setLineDash([]); c.globalAlpha = 1;
-  fadenkreuz(c, w, RAND.O, h - RAND.U);
-  if (D.hoverZeit != null) {
+  fadenkreuz(dg, c, w, RAND.O, h - RAND.U);
+  if (D.hoverZeit != null && D.hoverId === dg.id) {
     const d = naechster(D.hoverZeit);
     if (d) serien.forEach(s => { if (d[s.feld] == null) return;
       c.fillStyle = s.farbe; c.strokeStyle = farbe('--karte'); c.lineWidth = 2;
@@ -150,7 +150,7 @@ function zeichneSpuren(dg) {
     c.lineTo(w - RAND.R, aus); c.stroke();
   });
   zeitachse(c, w, h);
-  fadenkreuz(c, w, 0, h - RAND.U);
+  fadenkreuz(dg, c, w, 0, h - RAND.U);
 }
 
 function tooltip(dg, ev) {
@@ -212,11 +212,12 @@ function anmelden(id, art, serien) {
   const bewegen = ev => {
     const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left;
     D.hoverZeit = (x < RAND.L || x > r.width - RAND.R) ? null : zeitVon(r.width, x);
+    D.hoverId = D.hoverZeit == null ? null : id;
     alleZeichnen(); D.diagramme.forEach(o => { if (o.tip) o.tip.hidden = true; }); tooltip(dg, ev);
   };
   canvas.addEventListener('pointermove', bewegen);
   canvas.addEventListener('pointerdown', bewegen);
-  canvas.addEventListener('pointerleave', () => { D.hoverZeit = null; alleZeichnen(); if (dg.tip) dg.tip.hidden = true; });
+  canvas.addEventListener('pointerleave', () => { if (D.hoverId !== id) return; D.hoverZeit = null; D.hoverId = null; alleZeichnen(); if (dg.tip) dg.tip.hidden = true; });
 }
 
 async function zeichneVerlauf(stunden, idT, idRH, idSpuren) {

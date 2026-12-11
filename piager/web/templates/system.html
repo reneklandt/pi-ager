@@ -54,8 +54,8 @@
   </div>
   <div class="karte">
     <h2>Betriebsstunden</h2>
-    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td>{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td></tr>{% endfor %}
-      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td></tr></table>
+    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td class="zahl">{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td><td><button type="button" class="klein symbolknopf" title="Betriebsstunden zurücksetzen" aria-label="{{ text }}: Betriebsstunden zurücksetzen" data-aktion="stunden_zuruecksetzen" data-werte='{"geraet": "{{ g }}"}' data-bestaetigen="Betriebsstunden {{ text }} auf 0 setzen (z. B. nach Tausch der UV-Lampe)?">↺</button></td></tr>{% endfor %}
+      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td><td></td></tr></table>
   </div>
   <div class="karte">
     <h2>Gelerntes zurücksetzen</h2>
@@ -80,7 +80,7 @@
     {% endif %}
     <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
   </div>
-  <div class="karte" id="ueber">
+  <div class="karte doppelt" id="ueber">
     <h2>Über</h2>
     <p><b>Pi-Ager {{ version }}</b> – inoffizielle Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3. Lizenz GPL v3, keine kommerzielle Nutzung.</p>
     <table>

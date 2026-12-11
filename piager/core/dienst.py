@@ -98,6 +98,10 @@ class Dienst:
         self._aktiv = {}                 # art -> seit
         self._summer_quittiert = set()
         self.bef_seit = None
+        self._entprell = {'akku_ok': 0, 'netz_ok': 0}   # Original: bat_low_count_max = 3
+        self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
+        self.stunde = collections.deque()          # (zeit, t, rh) der letzten 60 min fuer den Stundenmittelwert
+        self._kuehlen_seit = None
         self.bef_rh_start = None
         self.letzte_speicherung = 0.0
         self._letzte_maske = None          # Schaltwechsel sofort speichern (genaue Schaltzeiten im Diagramm)
@@ -181,6 +185,10 @@ class Dienst:
                 self.feuchte.gelernt.clear()
                 self.abtau.laden({'vorgaenge': [], 'bezug': None, 'letztes_ende': None, 'anzahl': self.abtau.anzahl})
                 self.gelerntes_sichern()
+            elif n == 'stunden_zuruecksetzen' and w.get('geraet') in GERAETE:
+                self.stunden[w['geraet']] = 0
+                _json_speichern(self.p_stunden, self.stunden)
+                self.melden('wartung', False)
             elif n == 'summer_aus':
                 self.hw.summer(False)
                 self._summer_quittiert = set(self._aktiv)
@@ -208,6 +216,15 @@ class Dienst:
         if rha is not None:
             rha = round(min(100.0, max(0.0, rha + se['feuchte_versatz_aussen'])), 1)
         ein = self.hw.eingaenge()
+        # USV-Signale wie im Original erst nach 3 gleichen Messungen uebernehmen (Stoerimpulse)
+        for k in ('akku_ok', 'netz_ok'):
+            if ein[k] != self._ein_stabil[k]:
+                self._entprell[k] += 1
+                if self._entprell[k] >= 3:
+                    self._ein_stabil[k], self._entprell[k] = ein[k], 0
+            else:
+                self._entprell[k] = 0
+            ein[k] = self._ein_stabil[k]
         r = {x: False for x in GERAETE}
 
         # Eingaenge: Netz, Akku, Schalter (Original: Meldung) bzw. Tuerkontakt
@@ -231,6 +248,9 @@ class Dienst:
             self.mittel_t = collections.deque(self.mittel_t, maxlen=se['mittelung'])
             self.mittel_rh = collections.deque(self.mittel_rh, maxlen=se['mittelung'])
         if sensor_ok:
+            self.stunde.append((jetzt, t, rh))
+            while self.stunde and self.stunde[0][0] < jetzt - 3600:
+                self.stunde.popleft()
             self.mittel_t.append(t)
             if rh is not None:
                 self.mittel_rh.append(rh)
@@ -291,8 +311,17 @@ class Dienst:
 
             # Zeitschaltungen; Umluft laeuft mit Kuehlen, Heizen, Befeuchten (wie im Original) und Entfeuchten
             lu = wirksam['luft']
-            r['umluft'] = (zeitsteuerung.zyklus(jetzt, self.start, lu['umluft_ein'], lu['umluft_aus'])
-                           or kuehlen or heizen or bef or ent)
+            # Forum-Wunsch: bei Kuehlschraenken mit Luefter am Verdampfer verteilt die Umluft zu Beginn des
+            # Kuehlens das Kondensat (Feuchtespitze) - optional erst nach x Minuten Kuehlen mitlaufen
+            if kuehlen:
+                self._kuehlen_seit = self._kuehlen_seit or jetzt
+            else:
+                self._kuehlen_seit = None
+            kuehl_umluft = kuehlen and jetzt - self._kuehlen_seit >= lu.get('umluft_verzoegerung_kuehlen', 0) * 60
+            zeit_umluft = zeitsteuerung.zyklus(jetzt, self.start, lu['umluft_ein'], lu['umluft_aus'])
+            if zeit_umluft and kuehlen and not kuehl_umluft and lu.get('umluft_verzoegerung_kuehlen', 0):
+                zeit_umluft = False
+            r['umluft'] = zeit_umluft or kuehl_umluft or heizen or bef or ent
             if abt_aktiv:
                 r['umluft'] = abt_umluft
             else:
@@ -337,6 +366,10 @@ class Dienst:
         if self.laeuft:
             self.stunden['pi_ager'] = self.stunden.get('pi_ager', 0) + dt
         self.relais = r
+        uv_grenze = g.get('uv_wartung_stunden', 0)
+        self.melden('wartung', bool(uv_grenze) and self.stunden.get('uv', 0) / 3600 >= uv_grenze,
+                    f'UV-Lampe über {uv_grenze} Betriebsstunden – Lampe und Lüfter prüfen bzw. tauschen, '
+                    'danach unter System die UV-Stunden zurücksetzen')
         alarm = any(a in self._aktiv for a in ('temp_max', 'temp_min', 'sensor', 'befeuchter'))
         self.hw.summer(alarm and not set(self._aktiv) <= self._summer_quittiert)
 
@@ -350,31 +383,55 @@ class Dienst:
 
         werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh}
         m = verlauf.maske(r)
-        if t is not None and (jetzt - self.letzte_speicherung >= sy['speichern_alle'] or m != self._letzte_maske):
-            self.verlauf.speichern(jetzt, werte, r)
-            self.letzte_speicherung, self._letzte_maske = jetzt, m
-        if jetzt - self.letztes_aufraeumen >= 86400:
-            self.verlauf.aufraeumen(jetzt - g['verlauf_tage'] * 86400)
-            self.letztes_aufraeumen = jetzt
-        if jetzt - self.letztes_lernsichern >= 600:
-            self.gelerntes_sichern()
-            self.letztes_lernsichern = jetzt
+        # Schreibfehler (z. B. SD-Karte voll) duerfen die Regelung nicht unterbrechen - die Relais sind schon gesetzt
+        try:
+            if t is not None and (jetzt - self.letzte_speicherung >= sy['speichern_alle'] or m != self._letzte_maske):
+                self.verlauf.speichern(jetzt, werte, r)
+                self.letzte_speicherung, self._letzte_maske = jetzt, m
+            if jetzt - self.letztes_aufraeumen >= 86400:
+                self.verlauf.aufraeumen(jetzt - g['verlauf_tage'] * 86400)
+                self.letztes_aufraeumen = jetzt
+            if jetzt - self.letztes_lernsichern >= 600:
+                self.gelerntes_sichern()
+                self.letztes_lernsichern = jetzt
+            self.melden('speicher', False)
+        except (OSError, Exception) as fehler:            # sqlite3.OperationalError, OSError ...
+            self.melden('speicher', True, f'Messwerte können nicht gespeichert werden: {fehler}')
+        mittel_1h = None
+        if self.stunde:
+            ts = [x[1] for x in self.stunde]
+            rs = [x[2] for x in self.stunde if x[2] is not None]
+            mittel_1h = {'t': round(sum(ts) / len(ts), 2), 'rh': round(sum(rs) / len(rs), 1) if rs else None,
+                         'minuten': round((jetzt - self.stunde[0][0]) / 60)}
 
-        austausch.zustand_schreiben({
-            'zeit': jetzt, 'laeuft': self.laeuft, 'modus': modus, 'messwerte': werte,
-            'abs_innen': round(abs_feuchte(t, rh), 2) if sensor_ok and rh is not None else None,
-            'abs_aussen': round(abs_feuchte(ta, rha), 2) if ta is not None and rha is not None else None,
-            'relais': r, 'eingaenge': ein, 'tuer_offen': tuer_offen, 'temperatur': info_t, 'feuchte': info_f,
-            'abtauen': self.abtau.info, 'reifetabelle': tabelle, 'kalibrierung': self.kalib.info(jetzt),
-            'meldungen': self.meldungen[-20:], 'aktive_meldungen': sorted(self._aktiv),
-            'relaistest': self.relaistest[0] if self.relaistest else None,
-            'handbetrieb': {k: v[0] for k, v in self.handbetrieb.items()},
-            'gelernt': {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt},
-            'betriebsstunden': {k: round(v / 3600, 1) for k, v in self.stunden.items()},
-            'kennlinie': {k: round(pt[k], 2) for k in ('offset_kuehlen', 'offset_heizen')} |
-                         {k: round(pf[k], 2) for k in ('befeuchter_verzoegerung', 'versatz_befeuchten',
-                                                      'entfeuchten_verzoegerung', 'versatz_entfeuchten')},
-            'stand_einstellungen': self.stand, 'simulation': self.sim})
+        try:
+            austausch.zustand_schreiben({
+                'zeit': jetzt, 'laeuft': self.laeuft, 'modus': modus, 'messwerte': werte, 'mittel_1h': mittel_1h,
+                'abs_innen': round(abs_feuchte(t, rh), 2) if sensor_ok and rh is not None else None,
+                'abs_aussen': round(abs_feuchte(ta, rha), 2) if ta is not None and rha is not None else None,
+                'relais': r, 'eingaenge': ein, 'tuer_offen': tuer_offen, 'temperatur': info_t, 'feuchte': info_f,
+                'abtauen': self.abtau.info, 'reifetabelle': tabelle, 'kalibrierung': self.kalib.info(jetzt),
+                'meldungen': self.meldungen[-20:], 'aktive_meldungen': sorted(self._aktiv),
+                'relaistest': self.relaistest[0] if self.relaistest else None,
+                'handbetrieb': {k: v[0] for k, v in self.handbetrieb.items()},
+                'gelernt': {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt},
+                'betriebsstunden': {k: round(v / 3600, 1) for k, v in self.stunden.items()},
+                'kennlinie': {k: round(pt[k], 2) for k in ('offset_kuehlen', 'offset_heizen')} |
+                             {k: round(pf[k], 2) for k in ('befeuchter_verzoegerung', 'versatz_befeuchten',
+                                                          'entfeuchten_verzoegerung', 'versatz_entfeuchten')},
+                'stand_einstellungen': self.stand, 'simulation': self.sim})
+        except OSError as fehler:
+            log.error('Zustand nicht schreibbar: %s', fehler)
+
+    def notaus(self):
+        """alles aus und die Regler wissen es - sonst schaltet der naechste Zyklus den Kompressor ohne Pause wieder ein"""
+        self.hw.alles_aus()
+        jetzt = self.uhr()
+        for geraet, an in (('kuehlen', self.temp.kuehlen), ('heizen', self.temp.heizen)):
+            if an:
+                self.temp._aus_seit[geraet] = jetzt
+        self.temp.kuehlen = self.temp.heizen = False
+        self.feuchte.befeuchten = self.feuchte.entfeuchten = False
 
     def laufen(self):
         def stop(*_):
@@ -389,7 +446,7 @@ class Dienst:
                     self.zyklus()
                 except Exception:          # ein Fehler darf die Regelung nicht beenden - aber sicher abschalten
                     log.exception('Fehler im Regelzyklus')
-                    self.hw.alles_aus()
+                    self.notaus()
                 intervall = (self.einst or store.laden())['system']['messintervall']
                 if self.sim:
                     intervall /= max(1.0, self.hw.tempo)
