@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.3-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 2026.12.4-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -67,6 +67,7 @@ Stand: Version 2026.12.3-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 - Lernen des Befeuchter-Nachlaufs korrigiert: Das Lernziel hing im Modus 4 vom eigenen Gelernten ab (Rückkopplung bis an den Anschlag), und Feuchteanstieg durch Abkühlen zählte als Nachlauf. Jetzt temperaturbereinigt, Bezug ohne Gelerntes, je Stufe der Solltemperatur (5 °C).
 - Übersicht: große Werte innen und außen sind der Mittelwert der letzten Stunde (wie die Anzeige gekaufter Reifeschränke), darunter der aktuelle Messwert. Die Regelung arbeitet mit dem aktuellen Messwert.
  (Forum: Momentanwerte pendeln mit den Hysteresen; das Original zeigt im Monitor einen Mittelwert über 40–50 min).
+- Benachrichtigungen zusätzlich über **Gotify** (eigener Server, App-Token im Kopf `X-Gotify-Key`, Priorität 8 Störung / 5 behoben / 4 Hinweis) und **Monitor64** (Push-Prüfung: `down` mit Text, solange eine angekreuzte Störung besteht, sonst `up`; Herzschlag Standard 5 min, damit Monitor64 auch einen ausgefallenen Pi bemerkt). Beide sind für die wichtigen Störungen vorbelegt und wirken erst mit Adresse/Token. Hinweis-Ereignisse ohne Ende (gestartet, Schalter, Abtauen, Reifetabelle) ändern den Monitor64-Zustand nicht.
 - Umluft beim Kühlen optional verzögert (`luft.umluft_verzoegerung_kuehlen`, Standard 0 = wie im Original), damit Restwasser am noch warmen Verdampfer nicht sofort als Feuchtespitze in den Schrank geblasen wird (Forum-Wunsch, Kühlschränke mit dynamischer Kühlung).
 
 - Die Kennlinien-Versätze sind Startwerte; das Lernen gleicht ab, was sie nicht treffen (auch nach außen).

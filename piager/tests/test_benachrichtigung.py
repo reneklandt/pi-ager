@@ -21,13 +21,13 @@ class BoteTest(unittest.TestCase):
     def test_kanaele_je_ereignis(self):
         e = einst(netz={'email': True, 'telegram': True})
         self.bote.melden(e, 'netz', 'Netzausfall')
-        self.assertEqual([k for k, _, _ in self.bote.gesendet], ['email', 'telegram'])
+        self.assertEqual([k for k, _, _ in self.bote.gesendet], ['email', 'telegram', 'gotify'])   # Gotify vorbelegt
         self.assertIn('Netzausfall', self.bote.gesendet[0][1])
-        self.bote.melden(e, 'akku', 'USV-Akku leer')          # keine Kanaele angekreuzt
-        self.assertEqual(len(self.bote.gesendet), 2)
+        self.bote.melden(einst(akku={'gotify': False}), 'akku', 'USV-Akku leer')   # keine Kanaele angekreuzt
+        self.assertEqual(len(self.bote.gesendet), 3)
 
     def test_behoben_und_sperre(self):
-        e = einst(netz={'pushover': True})
+        e = einst(netz={'pushover': True, 'gotify': False})
         self.bote.melden(e, 'netz', 'x')
         self.bote.melden(e, 'netz', 'x')                      # innerhalb 60 s: nicht doppelt
         self.bote.melden(e, 'netz', '', behoben=True)
@@ -49,7 +49,60 @@ class BoteTest(unittest.TestCase):
         self.assertFalse(self.bote.status['email']['ok'])
 
 
+    def test_monitor64_zustand_und_herzschlag(self):
+        e = einst(temp_max={'monitor64': True}, sensor_aussen={'monitor64': False})
+        e['benachrichtigung'].update(monitor64_url='http://n/api/push/x', monitor64_herzschlag=5)
+        m64 = lambda: [g for g in self.bote.gesendet if g[0] == 'monitor64']
+        self.bote.herzschlag(e, 'Regelung läuft')
+        self.assertEqual(m64()[-1][1:], ('up', 'Regelung läuft'))
+        self.t[0] += 10
+        self.bote.herzschlag(e, 'Regelung läuft')            # nichts geaendert, Herzschlag noch nicht faellig
+        self.assertEqual(len(m64()), 1)
+        self.bote.melden(e, 'sensor_aussen', 'weg')            # nicht angekreuzt: kein down
+        self.bote.melden(e, 'temp_max', '27 °C')
+        self.t[0] += 3
+        self.bote.herzschlag(e, 'x')
+        self.assertEqual(m64()[-1][1], 'down')
+        self.assertIn('27 °C', m64()[-1][2])
+        self.assertNotIn('weg', m64()[-1][2])
+        self.bote.melden(e, 'temp_max', '', behoben=True)
+        self.t[0] += 3
+        self.bote.herzschlag(e, 'ok')
+        self.assertEqual(m64()[-1][1:], ('up', 'ok'))
+        self.t[0] += 301
+        self.bote.herzschlag(e, 'ok')                          # Herzschlag nach 5 min
+        self.assertEqual(len(m64()), 4)
+
+    def test_monitor64_info_ereignis_ohne_zustand(self):
+        z = bn.pruefen_ereignisse({'start': {'monitor64': True}})
+        self.assertFalse(z['start']['monitor64'])
+
+    def test_gotify_prioritaet_und_token_im_kopf(self):
+        b = {'ereignisse': bn.pruefen_ereignisse({'netz': {'gotify': True}}), 'gotify_url': 'https://g/',
+             'gotify_token': 'T'}
+        with mock.patch.object(bn, '_json_post', return_value={'id': 1}) as p:
+            self.bote.melden({'benachrichtigung': b}, 'netz', 'aus')
+            self.assertEqual(p.call_args[0][0], 'https://g/message')
+            self.assertEqual(p.call_args[0][1]['priority'], 8)
+            self.assertEqual(p.call_args[0][2], {'X-Gotify-Key': 'T'})
+            self.t[0] += 100
+            self.bote.melden({'benachrichtigung': b}, 'netz', '', behoben=True)
+            self.assertEqual(p.call_args[0][1]['priority'], 5)
+
+
 class VersandTest(unittest.TestCase):
+    def test_monitor64_token_nicht_im_fehler(self):
+        with mock.patch('urllib.request.urlopen', side_effect=OSError('http://n/api/push/GEHEIM?status=up')):
+            f = bn.test_senden({'monitor64_url': 'http://n/api/push/GEHEIM'}, 'monitor64')
+        self.assertNotIn('GEHEIM', f)
+
+    def test_monitor64_adresse(self):
+        antwort = mock.MagicMock()
+        antwort.__enter__.return_value.read.return_value = b'{"status": "ok"}'
+        with mock.patch('urllib.request.urlopen', return_value=antwort) as u:
+            bn.monitor64_senden({'monitor64_url': 'http://n/api/push/x'}, 'down', 'Temperatur zu hoch')
+        self.assertEqual(u.call_args[0][0], 'http://n/api/push/x?status=down&msg=Temperatur+zu+hoch')
+
     def test_email_587_starttls(self):
         with mock.patch('smtplib.SMTP') as smtp:
             bn.email_senden({'email_server': 'mail.example', 'email_port': 587, 'email_benutzer': 'u',

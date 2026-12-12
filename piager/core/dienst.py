@@ -76,6 +76,7 @@ class Dienst:
         self.p_stunden = pfade.datei(pfade.var(), 'betriebsstunden.json')
         self.stunden = _json_laden(self.p_stunden, {})       # Sekunden je Geraet + 'pi_ager' (wie time_meter)
         self._letzter_zyklus = None
+        self._letzter_stand = None
         self.mittel_t = collections.deque(maxlen=40)
         self.mittel_rh = collections.deque(maxlen=40)
         self.schalter_zu = None
@@ -149,6 +150,22 @@ class Dienst:
                 self.summer.muster(muster)
         except Exception:                  # Benachrichtigung darf die Regelung nie stoeren
             log.exception('Benachrichtigung %s', art)
+
+    def _herzschlag(self):
+        """Monitor64: Zustand und kurzer Stand (Herzschlag)"""
+        try:
+            e = self.einst or store.laden()
+            if not e.get('benachrichtigung', {}).get('monitor64_url'):
+                return
+            z = self._letzter_stand or {}
+            text = 'Regelung läuft' if self.laeuft else 'Regelung gestoppt'
+            if z.get('t') is not None:
+                text += f" · {z['t']:.1f} °C".replace('.', ',')
+            if z.get('rh') is not None:
+                text += f" · {z['rh']:.0f} %"
+            self.bote.herzschlag(e, text)
+        except Exception:                  # Benachrichtigung darf die Regelung nie stoeren
+            log.exception('Monitor64')
 
     def _einstellungen(self):
         st = store.stand()
@@ -442,6 +459,7 @@ class Dienst:
             self.ende = True
 
         werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh}
+        self._letzter_stand = werte
         m = verlauf.maske(r)
         # Schreibfehler (z. B. SD-Karte voll) duerfen die Regelung nicht unterbrechen - die Relais sind schon gesetzt
         try:
@@ -535,6 +553,7 @@ class Dienst:
                 try:
                     self.zyklus()
                     self.melden('fehler', False)
+                    self._herzschlag()
                 except Exception as fehler:   # ein Fehler darf die Regelung nicht beenden - aber sicher abschalten
                     log.exception('Fehler im Regelzyklus')
                     self.notaus()

@@ -228,10 +228,12 @@ td.zahl { white-space: nowrap; }
 table.ereignisse td:not(:first-child), table.ereignisse th:not(:first-child) { text-align: center; }
 table.ereignisse select { min-width: 7.5rem; }
 table.ereignisse .kurz { display: none; }
+table.ereignisse th { white-space: nowrap; }
 @media (max-width: 640px) {
   table.ereignisse .lang, table.ereignisse .original { display: none; }
   table.ereignisse .kurz { display: inline; }
-  table.ereignisse td, table.ereignisse th { padding: .4rem .25rem; }
-  table.ereignisse select { min-width: 5.4rem; width: 5.4rem; font-size: .8rem; padding-left: .3rem; padding-right: .3rem; }
-  table.ereignisse td:first-child { font-size: .9rem; }
+  table.ereignisse td, table.ereignisse th { padding: .4rem .08rem; font-size: .78rem; }
+  table.ereignisse input[type=checkbox] { width: 1.05rem; height: 1.05rem; }
+  table.ereignisse select { min-width: 3.9rem; width: 3.9rem; font-size: .72rem; padding-left: .25rem; padding-right: .1rem; }
+  table.ereignisse td:first-child { font-size: .85rem; hyphens: auto; }
 }

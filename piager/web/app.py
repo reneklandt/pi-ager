@@ -101,7 +101,9 @@ def erzeugen():
     app = Flask(__name__)
     app.secret_key = auth.schluessel()
     # auch fuer importierte Makros (die den Template-Kontext nicht sehen)
-    app.jinja_env.globals.update(EREIGNISSE=benachrichtigung.EREIGNISSE, SUMMER=benachrichtigung.SUMMER)
+    app.jinja_env.globals.update(EREIGNISSE=benachrichtigung.EREIGNISSE, SUMMER=benachrichtigung.SUMMER,
+                                 KANAL_NAMEN=benachrichtigung.KANAL_NAMEN, KANAL_NAME=benachrichtigung.KANAL_NAME,
+                                 OHNE_ZUSTAND=benachrichtigung.OHNE_ZUSTAND)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
@@ -327,7 +329,7 @@ def erzeugen():
                     # leer = gespeicherten Wert behalten (wird nie an den Browser geschickt)
                 elif f.typ == 'ereignisse':
                     eingabe[f.name] = {art: {**{k: bool(request.form.get(f'{f.name}__{art}__{k}'))
-                                               for k in ('email', 'pushover', 'telegram')},
+                                               for k in benachrichtigung.KANAL_LISTE},
                                             'summer': request.form.get(f'{f.name}__{art}__summer', '')}
                                        for art, _, _ in benachrichtigung.EREIGNISSE}
                 elif f.name in request.form:
@@ -351,7 +353,7 @@ def erzeugen():
         if kanal not in benachrichtigung.KANAELE:
             abort(404)
         fehler = benachrichtigung.test_senden(store.laden()['benachrichtigung'], kanal)
-        name = {'email': 'E-Mail', 'pushover': 'Pushover', 'telegram': 'Telegram'}[kanal]
+        name = benachrichtigung.KANAL_NAME[kanal]
         flash(f'{name}: Testnachricht gesendet.' if fehler is None else f'{name}: nicht gesendet – {fehler}')
         return redirect(url_for('einstellungen', gruppe='benachrichtigung'))
 

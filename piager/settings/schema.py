@@ -377,6 +377,22 @@ GRUPPEN = (
                Feld('telegram_chat', 'str', '', 'Telegram: Chat-ID',
                     hilfe='Eigene Chat-ID (z. B. über @userinfobot). Dem Bot vorher einmal schreiben, sonst darf er '
                           'keine Nachrichten senden.'),
+               Feld('gotify_url', 'str', '', 'Gotify: Server-Adresse',
+                    hilfe='Adresse des eigenen Gotify-Servers, z. B. https://gotify.example.org oder '
+                          'http://192.168.x.y:8080 (neu, nicht im Original).'),
+               Feld('gotify_token', 'secret', '', 'Gotify: App-Token',
+                    hilfe='Token einer Anwendung in Gotify („Apps“ → „Create Application“). Leer lassen = unverändert.'),
+               Feld('gotify_prioritaet', 'int', 8, 'Gotify: Priorität bei Störungen', min=1, max=10, experte=True,
+                    hilfe='Priorität für Störungen. „Behoben“ kommt mit 5, Hinweise wie „gestartet“ mit 4. In der '
+                          'Gotify-App lösen meist erst Prioritäten ab 8 einen Ton aus.'),
+               Feld('monitor64_url', 'secret', '', 'Monitor64: Push-Adresse',
+                    hilfe='Push-Adresse einer Monitor64-Prüfung vom Typ Push (…/api/push/<Token>). Der Pi-Ager '
+                          'meldet „down“ mit Text, solange eine angekreuzte Störung besteht, sonst „up“. Die Adresse '
+                          'enthält den Token und wird nie angezeigt. Leer lassen = unverändert.'),
+               Feld('monitor64_herzschlag', 'int', 5, 'Monitor64: Herzschlag', einheit='min', min=0, max=60,
+                    hilfe='So oft meldet der Pi-Ager seinen Zustand, auch wenn sich nichts ändert. Fällt der Pi aus, '
+                          'merkt Monitor64 das am fehlenden Herzschlag. Die Periode der Prüfung in Monitor64 etwa '
+                          'doppelt so lang wählen (Standard 5 min → Periode 10 min). 0 = nur bei Änderungen.'),
            )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',

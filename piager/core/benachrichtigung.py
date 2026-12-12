@@ -1,4 +1,5 @@
-"""Benachrichtigungen wie im Original (messenger): E-Mail, Pushover, Telegram und Summer je Ereignis.
+"""Benachrichtigungen wie im Original (messenger): E-Mail, Pushover, Telegram und Summer je Ereignis,
+dazu neu Gotify (eigener Server) und Monitor64 (Push-Pruefung mit Zustand up/down und Herzschlag).
 
 Original: Tabelle config_messenger_event mit je einer Zeile pro Ereignis und den Spalten e-mail, pushover,
 telegram, alarm (Summermuster short/long). Die Neufassung haelt dieselbe Zuordnung in den Einstellungen
@@ -47,15 +48,26 @@ EREIGNISSE = (
     ('fehler', 'Fehler im Regelzyklus', 'unknown (Exception)'),
 )
 NAMEN = {a: n for a, n, _ in EREIGNISSE}
+# (kanal, Name, Kurzname fuers Handy)
+KANAL_NAMEN = (('email', 'E-Mail', 'Mail'), ('pushover', 'Pushover', 'Push'), ('telegram', 'Telegram', 'Tel.'),
+               ('gotify', 'Gotify', 'Got.'), ('monitor64', 'Monitor64', 'M64'))
+KANAL_LISTE = tuple(k for k, _, _ in KANAL_NAMEN)
+KANAL_NAME = {k: n for k, n, _ in KANAL_NAMEN}
+# Monitor64 kennt nur einen Zustand: Ereignisse ohne „behoben“ (Info) setzen ihn nicht auf down
+OHNE_ZUSTAND = {'start', 'schalter', 'abtauen', 'reifetabelle_ende', 'reifetabelle'}
+STOERUNGEN = tuple(a for a, _, _ in EREIGNISSE if a not in OHNE_ZUSTAND)
 SUMMER = (('', 'aus'), ('kurz', 'kurz (3×)'), ('lang', 'lang (3×)'), ('dauernd', 'bis quittiert'))
 # Original config_alarm: short = 3 x 0,5 s ein / 0,5 s aus, long = 3 x 3 s ein / 3 s aus
 MUSTER = {'kurz': (3, 0.5, 0.5), 'lang': (3, 3.0, 3.0)}
 
 
 def standard_ereignisse():
-    """wie im Original alle Kanaele aus; Summer bis zur Quittung bei den bisherigen Alarmen"""
+    """wie im Original alle Kanaele des Originals aus; Summer bis zur Quittung bei den bisherigen Alarmen.
+    Gotify und Monitor64 (neu) sind fuer die wichtigen Stoerungen vorbelegt - sie wirken erst mit Server/Adresse."""
     dauernd = {'temp_max', 'temp_min', 'sensor', 'befeuchter', 'notbetrieb'}
-    return {a: {'email': False, 'pushover': False, 'telegram': False, 'summer': 'dauernd' if a in dauernd else ''}
+    wichtig = dauernd | {'netz', 'akku', 'speicher', 'fehler', 'ende'}
+    return {a: {'email': False, 'pushover': False, 'telegram': False, 'gotify': a in wichtig,
+                'monitor64': a in wichtig and a in STOERUNGEN, 'summer': 'dauernd' if a in dauernd else ''}
             for a, _, _ in EREIGNISSE}
 
 
@@ -69,9 +81,11 @@ def pruefen_ereignisse(wert):
             continue
         if not isinstance(z, dict):
             raise ValueError(f'{art}: ungültig')
-        for k in ('email', 'pushover', 'telegram'):
+        for k in KANAL_LISTE:
             if k in z:
                 erg[art][k] = z[k] in (True, 1, '1', 'on', 'true')
+        if art in OHNE_ZUSTAND:
+            erg[art]['monitor64'] = False
         if 'summer' in z:
             if z['summer'] not in dict(SUMMER):
                 raise ValueError(f'{art}: Summer ungültig')
@@ -140,13 +154,56 @@ def telegram_senden(b, betreff, text):
         raise ValueError(f"Telegram: {a.get('description', 'abgelehnt')}")
 
 
-KANAELE = {'email': email_senden, 'pushover': pushover_senden, 'telegram': telegram_senden}
+def _json_post(url, daten, kopf):
+    anfrage = urllib.request.Request(url, json.dumps(daten).encode(), {'Content-Type': 'application/json', **kopf})
+    with urllib.request.urlopen(anfrage, timeout=TIMEOUT) as r:
+        return json.loads(r.read().decode() or '{}')
+
+
+def gotify_senden(b, betreff, text, prioritaet=None):
+    url, token = b.get('gotify_url', '').strip().rstrip('/'), b.get('gotify_token', '')
+    if not url or not token:
+        raise ValueError('Gotify: Server-Adresse oder App-Token fehlt')
+    if not url.startswith(('http://', 'https://')):
+        raise ValueError('Gotify: Adresse muss mit http:// oder https:// beginnen')
+    if prioritaet is None:
+        prioritaet = int(b.get('_prioritaet') or b.get('gotify_prioritaet') or 8)
+    # Token im Kopf, nicht in der URL: so steht er in keinem Proxy-Log
+    a = _json_post(url + '/message', {'title': betreff, 'message': text, 'priority': prioritaet},
+                   {'X-Gotify-Key': token})
+    if not a.get('id'):
+        raise ValueError(f"Gotify: {a.get('errorDescription') or 'abgelehnt'}")
+
+
+def monitor64_senden(b, status, text):
+    """Push an eine Monitor64-Pruefung (Typ Push): status up/down, Text hoechstens 200 Zeichen"""
+    url = b.get('monitor64_url', '').strip()
+    if not url:
+        raise ValueError('Monitor64: Push-Adresse fehlt')
+    if not url.startswith(('http://', 'https://')) or '/push/' not in url:
+        raise ValueError('Monitor64: Push-Adresse muss …/api/push/<Token> lauten')
+    url += ('&' if '?' in url else '?') + urllib.parse.urlencode({'status': status, 'msg': text[:200]})
+    with urllib.request.urlopen(url, timeout=TIMEOUT) as r:
+        a = json.loads(r.read().decode() or '{}')
+    if a.get('status') != 'ok':
+        raise ValueError(f"Monitor64: {a.get('error') or 'abgelehnt'}")
+
+
+def _monitor64_nachricht(b, betreff, text):
+    """als normaler Kanal: Testnachricht (up) und „Regeldienst beendet“ (down)"""
+    monitor64_senden(b, b.get('_m64_status', 'up'), f'{betreff}: {text}')
+
+
+KANAELE = {'email': email_senden, 'pushover': pushover_senden, 'telegram': telegram_senden,
+           'gotify': gotify_senden, 'monitor64': _monitor64_nachricht}
 
 
 def _fehlertext(fehler):
     """Fehlermeldung ohne Zugangsdaten (Telegram-Token steht in der URL)"""
     t = f'{type(fehler).__name__}: {fehler}'
-    return t.split('/bot')[0] + ('/bot…' if '/bot' in t else '')
+    t = t.split('/bot')[0] + ('/bot…' if '/bot' in t else '')
+    # Monitor64-Push-Token steht ebenfalls in der Adresse
+    return t.split('/push/')[0] + ('/push/…' if '/push/' in t else '')
 
 
 def test_senden(b, kanal):
@@ -210,11 +267,20 @@ class Bote:
         self.status = {}                   # kanal -> {'zeit', 'ok', 'fehler'}
         self.gesendet = []                 # fuer Tests: (kanal, betreff, text)
         self._thread = None
+        self.stoerungen = {}               # art -> Text, alle gerade aktiven Stoerungen (fuer Monitor64)
+        self._m64 = None                   # (status, Ereignisse) zuletzt an Monitor64
+        self._m64_zeit = -1e9
+        self._m64_pause = 2
 
     def melden(self, einst, art, text, behoben=False):
         """einst: komplette Einstellungen. Gibt das Summermuster zurueck ('' / 'kurz' / 'lang' / 'dauernd')."""
         b = einst.get('benachrichtigung', {})
         z = (b.get('ereignisse') or {}).get(art) or standard_ereignisse().get(art, {})
+        if art in STOERUNGEN and art != 'ende':
+            if behoben:
+                self.stoerungen.pop(art, None)
+            else:
+                self.stoerungen[art] = text or NAMEN.get(art, art)
         if behoben and not b.get('behoben_senden', True):
             return ''
         jetzt = self.uhr()
@@ -222,13 +288,16 @@ class Bote:
         if jetzt - self._zuletzt.get(schluessel, -1e9) < SPERRE:
             return ''
         self._zuletzt[schluessel] = jetzt
-        kanaele = [k for k in KANAELE if z.get(k)]
+        # Monitor64 laeuft ueber herzschlag() (Zustand), hier nur das Ende des Dienstes
+        kanaele = [k for k in KANAELE if z.get(k) and (k != 'monitor64' or art == 'ende')]
         if kanaele:
             zeit = time.strftime('%d.%m.%Y %H:%M', time.localtime(jetzt))
             nachricht = f'{zeit}: {text or NAMEN.get(art, art)}'
             if behoben:
                 nachricht = f'{zeit}: {NAMEN.get(art, art)} – behoben'
-            auftrag = (dict(b), kanaele, _betreff(art, behoben), nachricht)
+            # Gotify: Stoerung hoch, behoben mittel, Info niedrig
+            prio = 5 if behoben else (4 if art in OHNE_ZUSTAND else None)
+            auftrag = (dict(b, _prioritaet=prio, _m64_status='down'), kanaele, _betreff(art, behoben), nachricht)
             if self.sofort:
                 self._ausfuehren(*auftrag)
             else:
@@ -239,6 +308,49 @@ class Bote:
                     log.warning('Benachrichtigung verworfen (Warteschlange voll)')
         return '' if behoben else z.get('summer', '')
 
+    def herzschlag(self, einst, zusatz=''):
+        """Monitor64 einmal je Regelzyklus aufrufen: sendet sofort bei Zustandswechsel, sonst im Herzschlag-Abstand"""
+        b = einst.get('benachrichtigung', {})
+        if not b.get('monitor64_url'):
+            return
+        ereig = b.get('ereignisse') or standard_ereignisse()
+        aktiv = sorted(a for a in self.stoerungen if (ereig.get(a) or {}).get('monitor64'))
+        stand = ('down' if aktiv else 'up', tuple(aktiv))
+        jetzt = self.uhr()
+        abstand = float(b.get('monitor64_herzschlag', 5) or 0) * 60
+        if stand == self._m64 and (not abstand or jetzt - self._m64_zeit < abstand):
+            return
+        if jetzt - self._m64_zeit < self._m64_pause:   # Monitor64: hoechstens ein Push je Sekunde, nach Fehler 1 min
+            return
+        self._m64_pause = 2
+        self._m64, self._m64_zeit = stand, jetzt
+        if aktiv:
+            text = '; '.join(f'{NAMEN.get(a, a)}: {self.stoerungen[a]}' for a in aktiv)
+        else:
+            text = zusatz or 'Pi-Ager in Ordnung'
+        auftrag = (dict(b), stand[0], text)
+        if self.sofort:
+            self._m64_ausfuehren(*auftrag)
+        else:
+            self._starten()
+            try:
+                self._q.put_nowait(('m64',) + auftrag)
+            except queue.Full:
+                log.warning('Monitor64 verworfen (Warteschlange voll)')
+
+    def _m64_ausfuehren(self, b, status, text):
+        try:
+            if self.sofort and b.get('_test_sammeln'):
+                self.gesendet.append(('monitor64', status, text))
+            else:
+                monitor64_senden(b, status, text)
+            self.status['monitor64'] = {'zeit': self.uhr(), 'ok': True, 'fehler': ''}
+        except Exception as e:
+            self.status['monitor64'] = {'zeit': self.uhr(), 'ok': False, 'fehler': _fehlertext(e)}
+            log.warning('Monitor64 fehlgeschlagen: %s', _fehlertext(e))
+            self._m64 = None                    # nach einer Minute erneut versuchen
+            self._m64_pause = 60
+
     def _starten(self):
         if self._thread is None or not self._thread.is_alive():
             self._thread = threading.Thread(target=self._arbeiten, daemon=True, name='benachrichtigung')
@@ -246,7 +358,11 @@ class Bote:
 
     def _arbeiten(self):
         while True:
-            self._ausfuehren(*self._q.get())
+            auftrag = self._q.get()
+            if auftrag[0] == 'm64':
+                self._m64_ausfuehren(*auftrag[1:])
+            else:
+                self._ausfuehren(*auftrag)
 
     def _ausfuehren(self, b, kanaele, betreff, text):
         for k in kanaele:
