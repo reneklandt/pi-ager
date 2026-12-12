@@ -2,10 +2,11 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.1** (technisch `4.1.3-mod-1.1`)
+> **Versionsstand: 4.1.3-mod 1.2** (technisch `4.1.3-mod-1.2`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und mit einer Testinstallation. **Noch nicht an echter Hardware**: Fleischfühler, Waagen, Nextion-Display und die Boot-Einstellungen eines frischen Raspi sind nach dem Original nachgebaut, aber erst am echten Pi-Ager geprüft, wenn er wieder läuft. Die ersten Tage bitte beobachten.
 > - Oberfläche auf Deutsch und Englisch (Auswahl unter Einstellungen → System oder unten auf jeder Seite).
+> - Neu in 1.2: alle übrigen Anleitungen aus den Hilfetexten des Originals direkt in den Einstellungen – Telegram-Bot, Pushover, E-Mail, Ereignisse und Summer, Fleischfühler und Stromsensor (LEM HO 6-P/SP33 für 3,3 V, Leitung dreimal durch den Sensor), MQTT-Themen, NFS-Freigabe.
 > - Neu in 1.1: Anleitungen zu Waage, Nextion-Display und MiThermometer unter System → Zubehör, Display-Firmware des Originals im Paket, MiThermometer auch mit BTHome, Waage zeigt nach dem Kalibrieren sofort richtig an.
 
 ## Was das Paket ändert

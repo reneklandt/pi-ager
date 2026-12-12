@@ -339,7 +339,9 @@ GRUPPEN = (
                           'ganz oben (zwischen oben und unten liegen oft 3–4 °C) und nicht am Verdampfer, an der '
                           'Heizung oder im Nebel des Befeuchters. Kabel nicht parallel zu 230-V-Leitungen führen.'),
                Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
-                    hilfe='Zweiter Sensor außerhalb des Schranks (anderer I²C-Adresse als der innere).'),
+                    hilfe='Zweiter Sensor außerhalb des Schranks. Ein I²C-Sensor braucht eine andere I²C-Adresse als der innere '
+                          '(also meist eine andere Bauart). Das Xiaomi MiThermometer (Bluetooth) geht unabhängig vom '
+                          'inneren Sensor, wie im Original.'),
                Feld('mithermometer', 'str', '', 'MiThermometer (Name oder MAC)', legacy='@atc_device_name',
                     hilfe='Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 '
                           '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '

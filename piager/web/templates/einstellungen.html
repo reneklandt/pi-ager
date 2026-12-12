@@ -1,5 +1,5 @@
 {% extends 'basis.html' %}
-{% from 'makros.html' import hilfe, feld %}
+{% from 'makros.html' import hilfe, feld, anleitung %}
 {% block titel %}{{ g.titel }} – Pi-Ager{% endblock %}
 {% macro lichtknoepfe() %}
       <p class="abstand-oben">Licht: <b data-live="licht">–</b> · UV: <b data-live="uv">–</b> · Umluft: <b data-live="umluft">–</b></p>
@@ -55,6 +55,74 @@
     <div class="karte{{ ' abstand-oben' if g.name in ('betrieb', 'licht') }}">
       <h1>{{ g.titel }}</h1>
       {{ hilfe(g.hilfe, 'Worum geht es hier?') }}
+      {% if g.name == 'benachrichtigung' %}
+      {% call anleitung('Anleitung: Telegram-Bot einrichten') %}
+      <p>Wie im Original. Telegram auf dem Handy installieren und anmelden.</p>
+      <ol>
+        <li>In Telegram oben nach <b>BotFather</b> suchen und den Chat öffnen (der echte hat einen blauen Haken).</li>
+        <li><code>/newbot</code> senden. Einen Namen für den Bot wählen (z. B. „Mein Pi-Ager“) und einen Benutzernamen, der auf <b>bot</b> endet (z. B. <code>meinreifeschrank_bot</code>).</li>
+        <li>Der BotFather antwortet mit dem <b>Token</b>, einer langen Zeichenkette wie <code>123456787:ABcdEFG…</code>. Den Token kopieren und geheim halten.</li>
+        <li>Den Link zum Bot in der Antwort antippen (<code>t.me/…_bot</code>), „Starten“ drücken bzw. <code>/start</code> senden und danach eine beliebige Nachricht schreiben, z. B. „Hallo Test“. Ohne diese erste Nachricht findet der nächste Schritt keine Chat-ID.</li>
+        <li>Chat-ID ermitteln: im Browser <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> öffnen (&lt;TOKEN&gt; durch den eigenen Token ersetzen). In der Antwort steht bei <code>"chat":{"id":…</code> eine Zahl, z. B. 374628888. Das ist die Chat-ID. Alternativ verrät @userinfobot die eigene ID.</li>
+        <li>Token und Chat-ID oben eintragen, <b>speichern</b> und unten „Telegram testen“ drücken. Kommt die Nachricht an, stimmt alles.</li>
+      </ol>
+      <p>Optional lassen sich beim BotFather mit <code>/setuserpic</code> ein Bild und mit <code>/setdescription</code> eine Beschreibung setzen.</p>
+      {% endcall %}
+      {% call anleitung('Anleitung: Pushover einrichten') %}
+      <ol>
+        <li>Pushover-App (Android/iOS) installieren und ein Konto anlegen. Die Anmeldung über den Link in der Bestätigungs-E-Mail abschließen. Pushover ist nach der Testzeit einmalig kostenpflichtig.</li>
+        <li>Auf pushover.net anmelden. Oben rechts steht „Your User Key“, das ist der <b>Benutzerschlüssel</b>.</li>
+        <li>Unten auf der Seite „Create an Application/API Token“ wählen, als Namen „Pi-Ager“ eintragen (ein Symbol ist optional) und anlegen. Angezeigt wird der <b>API-Token</b>.</li>
+        <li>Benutzerschlüssel und API-Token oben eintragen, <b>speichern</b> und „Pushover testen“ drücken. Die App muss auf dem Handy angemeldet sein.</li>
+      </ol>
+      {% endcall %}
+      {% call anleitung('Anleitung: E-Mail einrichten') %}
+      <ul>
+        <li><b>SMTP-Server und Port</b> stehen in der Hilfe des Mailanbieters, z. B. smtp.gmail.com, securesmtp.t-online.de, mail.gmx.net oder smtp.web.de. Port 587 (STARTTLS) passt fast überall, 465 für SSL.</li>
+        <li><b>Benutzername</b> ist meist die vollständige E-Mail-Adresse. Bei Gmail, GMX, Web.de, Outlook und anderen mit Zwei-Faktor-Anmeldung ein <b>App-Passwort</b> anlegen und hier eintragen, das normale Kennwort wird abgelehnt. Bei GMX und Web.de muss außerdem in den Einstellungen des Postfachs der Zugriff per POP3/IMAP/SMTP erlaubt sein.</li>
+        <li><b>Empfänger:</b> eine oder mehrere Adressen, durch Komma getrennt. Im Original war das eine Liste mit Häkchen „aktiv“; eine Adresse vorübergehend abschalten heißt hier: aus der Liste nehmen.</li>
+        <li>Speichern und „E-Mail testen“ drücken. Kommt nichts an, den Spam-Ordner prüfen. Die Fehlermeldung des Servers steht unten unter „Zuletzt verschickt“.</li>
+      </ul>
+      {% endcall %}
+      {% call anleitung('Ereignisse und Summer') %}
+      <p>Im Original gab es drei Tabellen: Ereignisse (Event), Systemfehler (Messenger) und Alarmarten (Alarm) mit Wiederholungen, Pause, Ein- und Aus-Zeit. Hier steht alles in einer Tabelle: je Ereignis die Kanäle ankreuzen und eine Summerart wählen. „kurz“ und „lang“ entsprechen den beiden Alarmarten des Originals (3× 0,5 s bzw. 3× 3 s), „bis quittiert“ piept so lange, bis die Störung vorbei ist oder auf der Übersicht quittiert wurde.</p>
+      <p>Anders als im Original wirken Änderungen sofort nach dem Speichern, ein Neustart ist nicht nötig. Bei einem Systemfehler beendet sich das Programm nicht wie im Original: Alle Relais gehen aus, die Meldung „Fehler im Regelzyklus“ wird verschickt, und der Dienst versucht es im nächsten Messzyklus erneut. Einzelheiten stehen im Protokoll.</p>
+      {% endcall %}
+      {% elif g.name == 'fuehler' %}
+      {% call anleitung('Anleitung: Fleischfühler und Stromsensor anschließen') %}
+      <p><b>Fleischfühler:</b> An die vier Buchsen der Platine passen NTC-Fühler, wie sie auch das WLANThermo-Projekt verwendet. Für die niedrigen Temperaturen im Reifeschrank sind 100-kΩ-Fühler wegen der besseren Auflösung zu empfehlen, 1000-kΩ-Fühler funktionieren ebenfalls. Nicht belegte Buchsen auf „kein Fühler“ stellen.</p>
+      <p><b>Stromsensor</b> (nur Buchse 4): unterstützt ist der LEM HO 6-P/SP33. Wichtig ist die Ausführung für <b>3,3 V</b>. Damit die Werte stimmen, muss die Leitung zum Kompressor <b>dreimal durch das Loch des Sensors</b> geführt werden. Gezählt werden die Windungen, die durch die Öffnung laufen, nicht die Schleifen außen herum; hier verzählt man sich leicht. Das Auftrennen und Einschleifen einer 230-V-Leitung gehört in die Hände einer Elektrofachkraft.</p>
+      <p><b>Platinenversion:</b> Bis Version 2.2 haben alle vier Buchsen 2,5-mm-Stereo-Klinke für NTC-Fühler; ein Stromsensor geht dort nur nach einem kleinen Umbau der Platine und mit 2,5-mm-Stecker. Ab Version 2.3 ist Buchse 4 eine 3,5-mm-Stereo-Klinke für den Stromsensor und sofort nutzbar.</p>
+      <p><b>So prüft der Pi-Ager das Kompressorrelais:</b> Läuft der Kompressor, fließt deutlich Strom über der Schwelle. Bleibt der Strom nach dem Einschalten darunter, ist zum Beispiel ein Relaiskontakt abgebrannt („Kühlung läuft nicht“). Fließt nach dem Ausschalten weiter Strom, klebt der Kontakt („Kompressor läuft, obwohl aus“). Die Meldung wiederholt sich im eingestellten Abstand, die Kanäle dafür stehen unter Benachrichtigungen.</p>
+      {% endcall %}
+      {% elif g.name == 'anbindung' %}
+      {% call anleitung('MQTT: Themen und Werte') %}
+      <p>Wie im Original wird alle 5 s unter <code>&lt;Name&gt;/status/&lt;Wert&gt;</code> veröffentlicht. &lt;Name&gt; ist der Rechnername (Standard <code>pi-ager</code>) oder der Eintrag „Name vor /status“. Broker im eigenen Netz (z. B. Mosquitto in Home Assistant) oder ein öffentlicher Broker; Benutzer und Passwort nur, wenn der Broker eine Anmeldung verlangt.</p>
+      <table>
+        <tr><th>Thema</th><th>Inhalt</th></tr>
+        <tr><td><code>status_piager</code></td><td>1 = Regelung läuft, 0 = gestoppt</td></tr>
+        <tr><td><code>temperature_avg</code>, <code>humidity_avg</code>, <code>humidity_abs_avg</code></td><td>Temperatur (°C), Feuchte (%) und absolute Feuchte (g/m³) im Schrank</td></tr>
+        <tr><td><code>sensor_extern_temperature</code>, <code>sensor_extern_humidity</code>, <code>sensor_extern_humidity_abs</code></td><td>dasselbe für den Außensensor</td></tr>
+        <tr><td><code>temperature_meat1</code> … <code>temperature_meat4</code></td><td>Fleischfühler (°C)</td></tr>
+        <tr><td><code>scale1</code>, <code>scale2</code></td><td>Waagen (g), nur wenn eingeschaltet</td></tr>
+        <tr><td><code>status_heater</code>, <code>status_cooling_compressor</code>, <code>status_humidifier</code>, <code>status_dehumidifier</code>, <code>status_exhaust_air</code>, <code>status_circulating_air</code>, <code>status_uv</code>, <code>status_light</code></td><td>Relais: 1 = an, 0 = aus</td></tr>
+        <tr><td><code>pi_switch_state</code></td><td>Schaltereingang: on/off</td></tr>
+        <tr><td><code>power_monitor_state</code></td><td>Netz: powergood/powerfail</td></tr>
+        <tr><td><code>UPS_battery_state</code></td><td>Akku der USV: ok/low</td></tr>
+        <tr><td><code>event</code></td><td>Aktive Meldungen, durch Komma getrennt, sonst <code>none</code></td></tr>
+      </table>
+      {% endcall %}
+      {% elif g.name == 'sicherung' %}
+      {% call anleitung('Anleitung: NFS-Freigabe vorbereiten') %}
+      <ul>
+        <li>Auf dem NAS eine NFS-Freigabe anlegen und dem Pi-Ager Schreibrechte geben. Wie im Original muss das Verzeichnis existieren und für Benutzer, Gruppe und alle anderen beschreibbar sein, sofern das NAS die Rechte nicht über die Freigabe regelt (z. B. „root squash“ aus bzw. „Alle Benutzer auf admin abbilden“).</li>
+        <li>Freigabe als <code>server:/pfad</code> eintragen, z. B. <code>nas:/volume1/backup</code>. Mount-Optionen: <code>soft,nosuid,nodev</code> laufen fast überall; bei Problemen nur <code>soft</code> oder <code>nosuid,nodev</code> versuchen (wie im Original empfohlen).</li>
+        <li><b>Name</b> ist der Ordner und der Anfang der Dateinamen. <b>Anzahl aufheben</b>: so viele Sicherungen bleiben, ältere werden gelöscht.</li>
+        <li>Das <b>Abbild der SD-Karte</b> dauert je nach Kartengröße und Netz lange, über WLAN deutlich länger als über LAN. Anders als im Original bleibt die Regelung dabei an; während eine Reifetabelle läuft, wird kein Abbild erstellt.</li>
+        <li>Unter System lässt sich mit „Jetzt auf NAS sichern“ sofort eine Sicherung starten. Das Ergebnis und Fehlermeldungen stehen dort und im Protokoll.</li>
+      </ul>
+      {% endcall %}
+      {% endif %}
       {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}
       <div class="hinweis">Reifetabelle „{{ zustand.reifetabelle.name }}“ läuft und gibt diese Werte vor. Gespeicherte Werte gelten nach ihrem Ende.</div>
       {% endif %}

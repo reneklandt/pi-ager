@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.1 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.2 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -83,6 +83,8 @@ Stand: Version 4.1.3-mod 1.1 (alle Funktionen des Originals, Oberfläche Deutsch
 - Kalibrierung seit 2026.12.6: **unterbrechen und fortsetzen** (Knopf; Stopp der Regelung, Sensorausfall und Neustart unterbrechen ebenfalls, nach Sensorausfall und Neustart geht es von selbst weiter). Während der Pause regelt der Pi-Ager normal, fertige Temperaturen bleiben erhalten (`/var/lib/pi-ager/kalibrierung_lauf.json`), die angefangene wird wiederholt. **Protokoll** jedes Schritts live unter System, **Bericht** als Text (Tabelle + Protokoll) und Tabelle als CSV zum Herunterladen. Ist das Ziel beim Anfahren absehbar erreichbar, verlängert sich das Zeitlimit bis zum Doppelten. Dauer im Modell 26–34 h.
 - Neu **Über** (Fuß jeder Seite): Verweis auf das Original, das Thema im Grillsportverein und die Ersteller (GitHub und Forum), Lizenz.
 - Versionsnummer seit 4.1.3-mod 1.0: Stand des Originals + „-mod“ + eigene Zählung. Die Entwicklungsstände 2026.12.x-MOD gelten beim Online-Update als älter.
+- Seit 4.1.3-mod 1.2:
+  - **Alle übrigen Anleitungen aus den Hilfetexten des Originals:** Telegram-Bot, Pushover und E-Mail einrichten, Ereignisse und Summer (Benachrichtigungen), Fleischfühler und Stromsensor LEM HO 6-P/SP33 mit 3 Windungen und Platinenversionen (Fleischfühler und Strom), MQTT-Themen (Anbindung), NFS-Freigabe vorbereiten (Sicherung).
 - Seit 4.1.3-mod 1.1:
   - **Englische Oberfläche** (Einstellungen → System → Sprache: wie im Browser, Deutsch, English; zusätzlich unten auf jeder Seite nur für dieses Gerät). Übersetzt werden Seiten, Hilfetexte, Meldungen der Oberfläche und, wenn die Sprache fest auf English steht, die Benachrichtigungen. Die Sprache des Originals (`language`) wird übernommen.
   - **Anleitungen** unter System → Zubehör, wie die Hilfetexte des Originals: Waage kalibrieren, Nextion-Display anschließen und Firmware übertragen, Xiaomi MiThermometer flashen und einrichten.

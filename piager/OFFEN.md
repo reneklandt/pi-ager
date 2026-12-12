@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 12.12.2026, Version 4.1.3-mod 1.1 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
+Stand 12.12.2026, Version 4.1.3-mod 1.2 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -40,3 +40,4 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
 ## Erledigt seit 1.0
 - Englische Oberfläche (1.1).
 - Anleitungen Waage, Display, MiThermometer wie im Original; Display-Firmware des Originals im Paket (1.1).
+- Alle übrigen Hilfetexte des Originals als Anleitungen in den Einstellungen: Telegram, Pushover, E-Mail, Ereignisse/Summer, Fleischfühler und Stromsensor, MQTT-Themen, NFS (1.2).
