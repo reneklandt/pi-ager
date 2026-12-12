@@ -309,3 +309,4 @@ img.webcam { width: 100%; max-width: 640px; height: auto; border-radius: 6px; ba
 pre.notiz { white-space: pre-wrap; font-size: .85rem; max-height: 16rem; overflow: auto; }
 input.kurz { width: 9rem; }
 .ueber-liste td:first-child { white-space: nowrap; padding-right: 1rem; }
+.ueber-liste td { overflow-wrap: anywhere; }
