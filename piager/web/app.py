@@ -35,6 +35,7 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'T�
              'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch',
              'abtauen': 'Abtauen', 'reifetabelle': 'Reifetabelle', 'reifetabelle_ende': 'Reifetabelle fertig',
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
+             'kalibrierung': 'Kalibrierung',
              'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher'}
 SEITEN = (('uebersicht', 'Übersicht'), ('diagramme', 'Diagramme'), ('reifetabellen', 'Reifetabellen'),
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
@@ -147,11 +148,39 @@ def erzeugen():
         if 'csrf' not in session:
             session['csrf'] = secrets.token_hex(16)
         return {'angemeldet': angemeldet(), 'csrf': session['csrf'], 'SEITEN': SEITEN, 'GERAETE': GERAETE,
-                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION}
+                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION,
+                'LAYOUT': layout_waehlen(), 'LAYOUTS': schema.feld('system', 'layout').auswahl}
+
+    def layout_waehlen():
+        """Layout: Wahl auf diesem Geraet (Cookie) vor der Einstellung fuer alle"""
+        erlaubt = [w for w, _ in schema.feld('system', 'layout').auswahl]
+        eigen = request.cookies.get('layout', '')
+        if eigen in erlaubt:
+            return eigen
+        try:
+            return store.laden()['system'].get('layout', 'auto')
+        except Exception:                 # Anmeldeseite/Einrichtung ohne gueltige Einstellungen
+            return 'auto'
 
     @app.template_filter('zeit')
     def zeit_filter(sekunden):
         return time.strftime('%d.%m. %H:%M', time.localtime(sekunden))
+
+    def _zahl(x, stellen):
+        return f'{x:.{stellen}f}'.replace('.', ',')
+
+    app.add_template_filter(lambda x: _zahl(x, 1), 'zahl1')
+    app.add_template_filter(lambda x: _zahl(x, 2), 'zahl2')
+
+    @app.template_filter('mittel')
+    def mittel_filter(werte, stellen=2, einheit='', vorzeichen=''):
+        """Mittelwert einer Messreihe fuer Tabellen, '–' wenn leer"""
+        if not werte:
+            return '–'
+        m = sum(werte) / len(werte)
+        if vorzeichen == 'auto':
+            vorzeichen, m = ('+' if m > 0 else '−' if m < 0 else ''), abs(m)
+        return vorzeichen + _zahl(m, stellen) + einheit
 
     @app.after_request
     def sicherheit(antwort):

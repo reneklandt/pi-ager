@@ -60,6 +60,10 @@ def einstellungen_aus(db):
     sensortypen = {'innen': z('sensortype', 5), 'aussen': z('secondsensortype', 0)}
     _tabellen_uebernehmen(db, neu, sensortypen, meldungen)
     _benachrichtigung_uebernehmen(db, neu, meldungen)
+    # Ein Schrank aus dem Original ist meist bestueckt: nicht von selbst mehrere Stunden Temperaturen anfahren
+    neu.setdefault('kalibrierung', {})['beim_ersten_start'] = False
+    meldungen.append('Schrank-Kalibrierung startet nicht von selbst. Bei leerem Schrank unter System → '
+                     'Schrank kalibrieren starten.')
     return neu, meldungen
 
 

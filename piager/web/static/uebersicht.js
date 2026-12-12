@@ -5,7 +5,8 @@ const MODI = {0: 'Kühlen', 1: 'Kühlen mit Befeuchten', 2: 'Heizen mit Befeucht
 const NAMEN = {sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
                temp_min: 'Temperatur tief', befeuchter: 'Befeuchter', zu_feucht: 'Feuchte hoch', abtauen: 'Abtauen',
                tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig',
-               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', fehler: 'Fehler'};
+               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', fehler: 'Fehler',
+               kalibrierung: 'Kalibrierung'};
 const WARN = new Set(['abtauen', 'tuer', 'reifetabelle_ende', 'netz', 'wartung']);
 const zahl = (x, n = 1) => (x === null || x === undefined) ? '–' : Number(x).toFixed(n).replace('.', ',');
 const setze = (k, v) => document.querySelectorAll(`[data-z="${k}"]`).forEach(e => e.textContent = v);
@@ -49,10 +50,16 @@ function regeltabelle(z, m, s, fs, fi) {
     f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
     f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' °C');
     const ri = (z.temperatur || {}).richtung;
-    f('zusatz').textContent = (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
+    f('zusatz').textContent = (z.schrankkalibrierung || {}).aktiv ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
   });
-  setze('modus-kurz', MODI[z.modus] ? '· ' + MODI[z.modus] : '');
+  const kal = (z.schrankkalibrierung || {}).aktiv ? z.schrankkalibrierung : null;
+  setze('modus-kurz', kal ? '· Kalibrierung' : (MODI[z.modus] ? '· ' + MODI[z.modus] : ''));
   const ri = (z.temperatur || {}).richtung;
+  if (kal) {
+    setze('richtung-text', `Kalibrierung läuft: ${kal.phase_name} ${zahl(kal.ziel, 0)} °C (Stufe ${Math.min(kal.stufe, kal.stufen)} von ${kal.stufen}). ` +
+      'Sollwerte, Reifetabelle, Abtauen und Lernen ruhen solange. Fortschritt und Ergebnis unter System → Schrank kalibrieren.');
+    return;
+  }
   setze('richtung-text', ri ? `Hauptrichtung ${ri === 'kuehlen' ? 'Kühlen' : 'Heizen'}: ${m.t_aussen != null ? 'aus der Außentemperatur' : 'aus dem Temperaturverlauf in den Pausen'}. Die Gegenrichtung greift erst an der sekundären Hysterese ein.` : '');
 }
 
@@ -78,7 +85,14 @@ async function laden() {
   const alt = z.alter > 30;
   setze('laeuft', alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus'));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));
-  setze('modus', MODI[z.modus] || '');
+  const sk = z.schrankkalibrierung || {};
+  if (sk.aktiv && !alt) {
+    setze('laeuft', 'Kalibrierung läuft');
+    setze('modus', `${sk.phase_name} ${zahl(sk.ziel, 0)} °C · Stufe ${Math.min(sk.stufe, sk.stufen)}/${sk.stufen}` +
+      (sk.takte ? ` · Takte ${sk.takte}` : ''));
+  } else {
+    setze('modus', MODI[z.modus] || '');
+  }
   setze('richtung', ti.richtung ? 'Hauptrichtung ' + (ti.richtung === 'kuehlen' ? 'Kühlen' : 'Heizen') : '');
   const k = s.kuehlen_ein != null, h = s.heizen_ein != null;
   setze('t_ein', k ? `Kühlen ein ${zahl(s.kuehlen_ein, 2)} / aus ${zahl(s.kuehlen_aus, 2)} °C` : '');

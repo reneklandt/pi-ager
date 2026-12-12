@@ -100,6 +100,9 @@ def pruefe_wert(f, wert):
         if not m:
             raise ValueError('Uhrzeit hh:mm')
         return f'{int(m.group(1)):02d}:{m.group(2)}'
+    if f.typ == 'temperaturliste':
+        from ..core.schrankkalibrierung import stufen_lesen
+        return ', '.join(f'{w:g}' for w in stufen_lesen(wert))
     if f.typ == 'kennlinie':
         if not isinstance(wert, list) or not 2 <= len(wert) <= 12:
             raise ValueError('2 bis 12 Stützpunkte')

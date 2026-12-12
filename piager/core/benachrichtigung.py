@@ -44,6 +44,7 @@ EREIGNISSE = (
     ('reifetabelle_ende', 'Reifetabelle abgeschlossen', 'neu'),
     ('reifetabelle', 'Reifetabelle nicht startbar', 'neu'),
     ('wartung', 'Wartung UV-Lampe', 'neu'),
+    ('kalibrierung', 'Kalibrierung beendet', 'neu'),
     ('speicher', 'Speicher nicht beschreibbar', 'OSError (Exception)'),
     ('fehler', 'Fehler im Regelzyklus', 'unknown (Exception)'),
 )
@@ -54,7 +55,7 @@ KANAL_NAMEN = (('email', 'E-Mail', 'Mail'), ('pushover', 'Pushover', 'Push'), ('
 KANAL_LISTE = tuple(k for k, _, _ in KANAL_NAMEN)
 KANAL_NAME = {k: n for k, n, _ in KANAL_NAMEN}
 # Monitor64 kennt nur einen Zustand: Ereignisse ohne „behoben“ (Info) setzen ihn nicht auf down
-OHNE_ZUSTAND = {'start', 'schalter', 'abtauen', 'reifetabelle_ende', 'reifetabelle'}
+OHNE_ZUSTAND = {'start', 'schalter', 'abtauen', 'reifetabelle_ende', 'reifetabelle', 'kalibrierung'}
 STOERUNGEN = tuple(a for a, _, _ in EREIGNISSE if a not in OHNE_ZUSTAND)
 SUMMER = (('', 'aus'), ('kurz', 'kurz (3×)'), ('lang', 'lang (3×)'), ('dauernd', 'bis quittiert'))
 # Original config_alarm: short = 3 x 0,5 s ein / 0,5 s aus, long = 3 x 3 s ein / 3 s aus
@@ -198,6 +199,14 @@ KANAELE = {'email': email_senden, 'pushover': pushover_senden, 'telegram': teleg
            'gotify': gotify_senden, 'monitor64': _monitor64_nachricht}
 
 
+def eingerichtet(b, kanal):
+    """Kanal hat Zugangsdaten - nur dann wird versucht zu senden (vorbelegte Kanaele ohne Daten bleiben still)"""
+    pflicht = {'email': ('email_server', 'email_empfaenger'), 'pushover': ('pushover_benutzer', 'pushover_token'),
+               'telegram': ('telegram_token', 'telegram_chat'), 'gotify': ('gotify_url', 'gotify_token'),
+               'monitor64': ('monitor64_url',)}[kanal]
+    return all(str(b.get(k) or '').strip() for k in pflicht)
+
+
 def _fehlertext(fehler):
     """Fehlermeldung ohne Zugangsdaten (Telegram-Token steht in der URL)"""
     t = f'{type(fehler).__name__}: {fehler}'
@@ -289,7 +298,8 @@ class Bote:
             return ''
         self._zuletzt[schluessel] = jetzt
         # Monitor64 laeuft ueber herzschlag() (Zustand), hier nur das Ende des Dienstes
-        kanaele = [k for k in KANAELE if z.get(k) and (k != 'monitor64' or art == 'ende')]
+        kanaele = [k for k in KANAELE if z.get(k) and (k != 'monitor64' or art == 'ende')
+                   and (eingerichtet(b, k) or b.get('_test_sammeln'))]
         if kanaele:
             zeit = time.strftime('%d.%m.%Y %H:%M', time.localtime(jetzt))
             nachricht = f'{zeit}: {text or NAMEN.get(art, art)}'

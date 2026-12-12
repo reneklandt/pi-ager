@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.4-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 2026.12.5-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -77,3 +77,6 @@ Stand: Version 2026.12.4-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
   Übernahme-Meldungen). Abgetaut wird automatisch bei nachlassender Kühlleistung (Standard ab 20 %) oder Dauerlauf.
 - Abtauen endet im Original sofort bei Soll + x. Im Schrankmodell bleibt dabei ein großer Teil des Eises am Verdampfer.
   Neu wird die Abtautemperatur gehalten, Standard 15 min. Mit `halten = 0` verhält es sich wie im Original.
+- Benachrichtigungskanäle ohne Zugangsdaten (z. B. vorbelegtes Gotify ohne Server) bleiben still, statt bei jedem Ereignis eine Warnung zu protokollieren.
+- Neu **Schrank kalibrieren** (System → Schrank kalibrieren, Einstellungen → Kalibrierung): Der Pi-Ager fährt nacheinander die Temperaturstufen an (Standard 16, 12, 8, 4 °C), hält jede für einige Takte (Standard 3) und misst je Stufe Anfahrzeit, Nachlauf nach Aus und Ein, die tatsächliche Schwankung, Lauf- und Pausenzeiten, Kühl-/Heizrate, Feuchteänderung je Takt und den Befeuchter-Nachlauf; zum Schluss einen Heiztest. Gehalten wird mit dem Gerät, das die Außentemperatur verlangt (Heizung, wenn außen kälter als Stufe − 1 °C), ein Wechsel höchstens einmal je Stufe. Höchstdauer je Abschnitt (Standard 240 min). Das Ergebnis wird als Startwert der lernenden Schaltpunkte übernommen (auf ±0,8 × Hysterese begrenzt), der vorige Stand bleibt zum Rückgängigmachen erhalten. Beim ersten Start einer Neuinstallation läuft sie einmal automatisch, nicht bei Übernahme aus dem Original (dann hängt vermutlich schon Fleisch im Schrank). Dauer im Modell rund 18 h für 4 Stufen. Kühlen und Heizen bzw. Befeuchten laufen auch dabei nie gleichzeitig. Tür offen wird nicht gewertet.
+- Neu **Layout** (Einstellungen → System → Layout): Automatisch (hell/dunkel nach Gerät), Original (Farben und Reiter wie Pi-Ager 4.1.3), Weiß, Dunkel, Warm. Zusätzlich im Fuß jeder Seite eine Auswahl nur für dieses Gerät (Cookie).

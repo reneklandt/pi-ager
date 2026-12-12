@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 12.12.2026, Version 2026.12.4-MOD (nur Modell und Emulator getestet).
+Stand 12.12.2026, Version 2026.12.5-MOD (nur Modell und Emulator getestet).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -18,6 +18,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Bei Winterbetrieb `feuchte.auf_solltemperatur = heizen` erwägen.
    - Notbetrieb einmal testen: Sensor abziehen, nach 2 min muss die Kühlung takten.
    - Benachrichtigungen: Übernahme aus der alten DB prüfen (Mailpasswort per `/home/pi/system_key.bin`), je Kanal Testnachricht.
+   - Kalibrierung: Bei Neuinstallation ohne Übernahme startet sie beim ersten Start automatisch (~18 h, Schrank leer!). Bei Übernahme aus dem Original von Hand unter System starten, wenn der Schrank leer ist; Stufenliste ggf. kürzen. Ergebnis prüfen (Nachlauf, Schwankung), dann übernehmen.
    - Gotify und Monitor64 einrichten (Freigabe René): Gotify-App „Pi-Ager“ anlegen, Monitor64-Prüfung Typ Push (Periode 10 min, Gruppe nach Wahl), Adresse/Token nur in den Pi-Ager-Einstellungen. Netzweg vom Pi zu Gotify und Monitor64 prüfen.
 
 ## Bekannte offene Punkte aus dem Modell

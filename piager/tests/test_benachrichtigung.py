@@ -43,6 +43,14 @@ class BoteTest(unittest.TestCase):
         self.assertEqual(self.bote.melden(e, 'tuer', 'Tür offen'), 'kurz')
         self.assertEqual(self.bote.melden(einst(), 'temp_max', 'x'), 'dauernd')   # Standard wie bisher
 
+    def test_ohne_zugangsdaten_still(self):
+        # Gotify ist fuer netz vorbelegt, aber ohne Server: kein Versuch, kein Fehlerstatus
+        b = {'ereignisse': bn.pruefen_ereignisse({}), 'behoben_senden': True}
+        with mock.patch.object(bn, '_json_post') as p:
+            self.bote.melden({'benachrichtigung': b}, 'netz', 'Netzausfall')
+            p.assert_not_called()
+        self.assertNotIn('gotify', self.bote.status)
+
     def test_fehler_stoert_nicht(self):
         b = {'email_server': '', 'email_empfaenger': ''}
         self.bote._ausfuehren(b, ['email'], 'Betreff', 'Text')

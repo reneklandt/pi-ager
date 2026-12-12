@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-layout="{{ LAYOUT }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,7 +34,10 @@
 {% block inhalt %}{% endblock %}
 </main>
 {% block unten %}{% endblock %}
-<footer class="fuss">Pi-Ager {{ VERSION }} · Original: Pi-Ager-Team (GPL v3) · MOD: René Klandt · <a href="{{ url_for('system') }}#ueber">Über</a></footer>
+<footer class="fuss">Pi-Ager {{ VERSION }} · Original: Pi-Ager-Team (GPL v3) · MOD: René Klandt · <a href="{{ url_for('system') }}#ueber">Über</a>
+  <label class="layout-wahl">· Layout auf diesem Gerät <select id="layout-geraet" aria-label="Layout auf diesem Gerät">
+    <option value="">wie eingestellt</option>{% for w, t in LAYOUTS %}<option value="{{ w }}" {{ 'selected' if request.cookies.get('layout') == w }}>{{ t.split(' (')[0] }}</option>{% endfor %}
+  </select></label></footer>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% block skript %}{% endblock %}
 </body>

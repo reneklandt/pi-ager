@@ -20,6 +20,7 @@ SCHEMA_VERSION = 1
 class Feld:
     name: str
     typ: str                      # 'float' | 'int' | 'bool' | 'choice' | 'str' | 'time' | 'secret' | 'ereignisse'
+                                  # | 'temperaturliste'
     default: Any
     label: str
     hilfe: str = ''
@@ -394,6 +395,33 @@ GRUPPEN = (
                           'merkt Monitor64 das am fehlenden Herzschlag. Die Periode der Prüfung in Monitor64 etwa '
                           'doppelt so lang wählen (Standard 5 min → Periode 10 min). 0 = nur bei Änderungen.'),
            )),
+    Gruppe('kalibrierung', 'Kalibrierung',
+           'Einmal messen, wie sich der Schrank verhält, und daraus die Startwerte der Automatik setzen. '
+           'Gestartet wird unter System → Schrank kalibrieren.',
+           (
+               Feld('stufen', 'temperaturliste', '16, 12, 8, 4', 'Temperaturen',
+                    hilfe='Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). Bei diesen Temperaturen wird gemessen, von warm nach kalt. Je Temperatur: Abkühlzeit, '
+                          'Nachlauf von Kompressor und Heizung, tatsächliche Schwankung (max. Hysterese), Lauf- und '
+                          'Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Die Temperaturen, '
+                          'bei denen später gereift wird, sollten dabei sein. Je Temperatur 1–4 Stunden.'),
+               Feld('zyklen', 'int', 3, 'Kühltakte je Temperatur', min=2, max=6,
+                    hilfe='So viele vollständige Kühltakte werden je Temperatur gemessen und gemittelt.'),
+               Feld('befeuchter', 'bool', True, 'Befeuchter messen',
+                    hilfe='Je Temperatur in einer Kompressorpause kurz um 3 % befeuchten und messen, wie weit die '
+                          'Feuchte danach noch steigt.'),
+               Feld('heiztest', 'bool', True, 'Heizung messen',
+                    hilfe='Zum Schluss von der kältesten Temperatur um 3 °C aufheizen und den Nachlauf der Heizung messen.'),
+               Feld('uebernehmen', 'bool', True, 'Ergebnis automatisch übernehmen',
+                    hilfe='Die gemessenen Nachläufe werden Startwerte der lernenden Regelung. Die Werte davor werden '
+                          'aufgehoben und lassen sich unter System zurückholen. Aus = erst auf Knopfdruck übernehmen.'),
+               Feld('beim_ersten_start', 'bool', True, 'Beim ersten Start kalibrieren',
+                    hilfe='Startet die Kalibrierung einmal von selbst, wenn die Regelung zum ersten Mal läuft und noch '
+                          'nie kalibriert wurde – nur ohne laufende Reifetabelle. Bei der Übernahme aus dem Original '
+                          'wird das abgeschaltet, weil dann meist schon Ware im Schrank hängt.'),
+               Feld('hoechstdauer', 'int', 240, 'Höchstdauer je Temperatur', min=30, max=720, einheit='min', experte=True,
+                    hilfe='Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser '
+                          'Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist.'),
+           )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',
            (
@@ -402,6 +430,12 @@ GRUPPEN = (
                           'was etwas verändert, verlangt immer die Anmeldung. Ist der Pi-Ager aus dem Internet '
                           'erreichbar, besser ausschalten.'),
                Feld('sprache', 'choice', 'de', 'Sprache', auswahl=(('de', 'Deutsch'), ('en', 'English'))),
+               Feld('layout', 'choice', 'auto', 'Layout',
+                    auswahl=(('auto', 'automatisch (hell oder dunkel wie das Gerät)'), ('original', 'Original (wie Pi-Ager 4.1.3)'),
+                             ('weiss', 'Weiß'), ('dunkel', 'Dunkel'), ('warm', 'Warm (hell)')),
+                    hilfe='Aussehen der Oberfläche für alle Geräte. „automatisch“ folgt der Hell-/Dunkel-Einstellung '
+                          'von Handy oder PC (bisheriges Verhalten). Auf einem einzelnen Gerät lässt sich das Layout '
+                          'zusätzlich unten auf jeder Seite umstellen.'),
                Feld('messintervall', 'int', 5, 'Regelzyklus', min=2, max=30, einheit='s', experte=True,
                     hilfe='Abstand zwischen zwei Messungen und Regelentscheidungen.'),
                Feld('speichern_alle', 'int', 60, 'Messwerte speichern alle', min=10, max=600, einheit='s',

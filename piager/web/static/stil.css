@@ -6,11 +6,15 @@
   --gelb: #b7861b;   --gelb-hell: #f6ead0;   --schatten: 0 2px 10px rgba(90, 60, 30, .08);
   --rund: 16px;
 }
+/* Layouts: auto (hell/dunkel nach Geraet), warm, weiss, dunkel, original – Auswahl unter Einstellungen → System */
 @media (prefers-color-scheme: dark) {
-  :root { --grund: #221c18; --karte: #2d2520; --linie: #43372f; --text: #f1e7dc; --leise: #b9a796;
+  :root[data-layout=auto] { --grund: #221c18; --karte: #2d2520; --linie: #43372f; --text: #f1e7dc; --leise: #b9a796;
           --akzent: #e08a5c; --akzent-hell: #4a3024; --gruen-hell: #2f3d26; --blau-hell: #23343f;
-          --rot-hell: #4a2422; --gelb-hell: #45381d; --schatten: none; }
+          --rot-hell: #4a2422; --gelb-hell: #45381d; --schatten: none; color-scheme: dark; }
 }
+:root[data-layout=dunkel] { --grund: #221c18; --karte: #2d2520; --linie: #43372f; --text: #f1e7dc; --leise: #b9a796;
+          --akzent: #e08a5c; --akzent-hell: #4a3024; --gruen-hell: #2f3d26; --blau-hell: #23343f;
+          --rot-hell: #4a2422; --gelb-hell: #45381d; --schatten: none; color-scheme: dark; }
 * { box-sizing: border-box; }
 html { font-size: 18px; }
 body { margin: 0; background: var(--grund); color: var(--text); line-height: 1.5;
@@ -198,8 +202,11 @@ canvas.diagramm.spuren { height: 270px; }
 .regeltabelle td:nth-child(n+3), .regeltabelle th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .klein { font-size: .85rem; }
 @media (prefers-color-scheme: dark) {
-  .sensorreihe .messwert.t { color: #e08a63; } .sensorreihe .messwert.rh { color: #7fb0d1; } .sensorreihe .messwert.abs { color: #8fbf73; }
+  [data-layout=auto] .sensorreihe .messwert.t { color: #e08a63; } [data-layout=auto] .sensorreihe .messwert.rh { color: #7fb0d1; }
+  [data-layout=auto] .sensorreihe .messwert.abs { color: #8fbf73; }
 }
+[data-layout=dunkel] .sensorreihe .messwert.t { color: #e08a63; } [data-layout=dunkel] .sensorreihe .messwert.rh { color: #7fb0d1; }
+[data-layout=dunkel] .sensorreihe .messwert.abs { color: #8fbf73; }
 @media (max-width: 560px) { .sensorreihe .messwert { font-size: 1.7rem; } .sensorreihe.aussen .messwert { font-size: 1.25rem; } }
 .regeltabelle .status-punkt.aus { background: transparent; border: 2px solid var(--leise); box-sizing: border-box; }
 @media (max-width: 560px) {
@@ -237,3 +244,51 @@ table.ereignisse th { white-space: nowrap; }
   table.ereignisse select { min-width: 3.9rem; width: 3.9rem; font-size: .72rem; padding-left: .25rem; padding-right: .1rem; }
   table.ereignisse td:first-child { font-size: .85rem; hyphens: auto; }
 }
+
+/* ---------- Layout Weiß: neutral, hell, blaue Akzente ---------- */
+:root[data-layout=weiss] {
+  --grund: #f3f4f6; --karte: #ffffff; --linie: #e2e5e9; --text: #1f2328; --leise: #5f6670;
+  --akzent: #2a64a0; --akzent-hell: #e1ebf6; --gruen: #2f7a3e; --gruen-hell: #e3f1e5;
+  --blau: #2a64a0; --blau-hell: #e1ebf6; --rot: #b42d2d; --rot-hell: #f8e0e0;
+  --gelb: #a77812; --gelb-hell: #f7edd5; --schatten: 0 1px 3px rgba(20, 30, 40, .08); --rund: 10px;
+}
+
+/* ---------- Layout Original: Farben und Formen von Pi-Ager 4.1.3 ---------- */
+:root[data-layout=original] {
+  --grund: #ececec; --karte: #f3f3f3; --linie: #cfcfcf; --text: #404040; --leise: #707070;
+  --akzent: #d19600; --akzent-hell: #fbe9bd; --gruen: #4e9a06; --gruen-hell: #e4f2d6;
+  --blau: #3c6e8f; --blau-hell: #dde9f1; --rot: #c00000; --rot-hell: #f6dcd8;
+  --gelb: #d19600; --gelb-hell: #fbe9bd; --schatten: none; --rund: 0;
+}
+[data-layout=original] body { font-family: Arial, "Arial Unicode MS", Helvetica, sans-serif; }
+[data-layout=original] header.kopf { background: linear-gradient(#4a4a4a, #1f1f1f); border-bottom: 0; }
+[data-layout=original] .marke { color: #fff; font-family: "Trebuchet MS", Arial, sans-serif; }
+[data-layout=original] .marke span { color: #cfcfcf; }
+[data-layout=original] nav.reiter { gap: 2px; align-self: flex-end; margin-bottom: -.5rem; }
+[data-layout=original] nav.reiter a { background: #f5af00; color: #fff; border-radius: 4px 4px 0 0; text-transform: uppercase;
+  font-family: "Trebuchet MS", Arial, sans-serif; font-size: .85rem; font-weight: 700; padding: .4rem .8rem; }
+[data-layout=original] nav.reiter a:hover { background: #ffc12e; }
+[data-layout=original] nav.reiter a.aktiv { background: #d19600; color: #fff; }
+[data-layout=original] .kopf-rechts button, [data-layout=original] .kopf-rechts .knopf { background: transparent; color: #fff; border-color: #777; }
+[data-layout=original] h1, [data-layout=original] .karte > h2 { color: #d19600; text-transform: uppercase;
+  font-family: "Trebuchet MS", Arial, sans-serif; letter-spacing: .02em; }
+[data-layout=original] .karte > h2 small, [data-layout=original] .karte > h2 span { text-transform: none; letter-spacing: 0; }
+[data-layout=original] .karte { border: 2px solid #cfcfcf; }
+[data-layout=original] button, [data-layout=original] .knopf { background: linear-gradient(#ffffff, #bfbfbf); border: 1px solid #a8a8a8;
+  border-radius: 4px; color: #404040; font-family: "Trebuchet MS", Arial, sans-serif; }
+[data-layout=original] button:hover, [data-layout=original] .knopf:hover { background: linear-gradient(#919191, #5e5e5e); color: #fff; }
+[data-layout=original] .haupt { background: linear-gradient(#ffc12e, #e09e00); border-color: #c08800; color: #fff; }
+[data-layout=original] input, [data-layout=original] select, [data-layout=original] textarea { border-radius: 2px; background: #fff; }
+[data-layout=original] .seitennav a { border-radius: 0; border-left: 4px solid transparent; }
+[data-layout=original] .seitennav a.aktiv { background: #fff; border-left-color: #d19600; color: #404040; }
+[data-layout=original] .chip { border-radius: 4px; }
+[data-layout=original] footer.fuss { max-width: none; background: #292929; color: #adadad; padding: 1rem; margin-top: 1rem; }
+@media (max-width: 760px) { [data-layout=original] nav.reiter { margin-bottom: 0; } }
+
+/* Layout je Geraet */
+.layout-wahl { margin-left: .4rem; }
+.layout-wahl select { font-size: .8rem; padding: .1rem .3rem; border-radius: 6px; }
+
+/* Kalibrierung */
+table.kalib td, table.kalib th { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .9rem; }
+table.kalib th { font-size: .8rem; }

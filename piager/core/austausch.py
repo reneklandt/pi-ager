@@ -12,7 +12,9 @@ import time
 from . import pfade
 
 BEFEHLE = {'start', 'stop', 'reifetabelle_start', 'reifetabelle_stop', 'kalibrierung_start', 'kalibrierung_abbruch',
-           'relaistest', 'relaistest_abbruch', 'licht', 'uv', 'gelerntes_vergessen', 'summer_aus', 'stunden_zuruecksetzen'}
+           'relaistest', 'relaistest_abbruch', 'licht', 'uv', 'gelerntes_vergessen', 'summer_aus', 'stunden_zuruecksetzen',
+           'schrankkalibrierung_start', 'schrankkalibrierung_abbruch', 'schrankkalibrierung_uebernehmen',
+           'schrankkalibrierung_rueckgaengig'}
 
 
 def _ordner():

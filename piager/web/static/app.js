@@ -57,3 +57,11 @@ document.querySelectorAll('main table').forEach(t => {
   const h = document.createElement('div'); h.className = 'tabelle-scroll';
   t.parentNode.insertBefore(h, t); h.append(t);
 });
+
+// Layout nur fuer dieses Geraet (Cookie, ein Jahr); leer = Einstellung fuer alle
+const layoutWahl = document.getElementById('layout-geraet');
+if (layoutWahl) layoutWahl.addEventListener('change', () => {
+  const w = layoutWahl.value;
+  document.cookie = 'layout=' + encodeURIComponent(w) + '; path=/; SameSite=Lax; max-age=' + (w ? 31536000 : 0);
+  location.reload();
+});

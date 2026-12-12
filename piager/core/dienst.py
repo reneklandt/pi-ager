@@ -18,7 +18,7 @@ import signal
 import subprocess
 import time
 
-from . import austausch, hardware, kalibrierung, pfade, reifetabelle, sensoren, verlauf, zeitsteuerung
+from . import austausch, hardware, kalibrierung, pfade, reifetabelle, schrankkalibrierung, sensoren, verlauf, zeitsteuerung
 from ..control import kennlinie
 from ..control.abtauen import Abtauen
 from ..control.feuchte import FeuchteRegler, abs_feuchte
@@ -81,6 +81,8 @@ class Dienst:
         self.mittel_rh = collections.deque(maxlen=40)
         self.schalter_zu = None
         self.kalib = kalibrierung.Kalibrierung()
+        self.skal = schrankkalibrierung.SchrankKalibrierung()
+        self._skal_auto_geprueft = False
         self.verlauf = verlauf.Verlauf()
         if self.sim and not self.hw.manuell:
             # Emulator im Zeitraffer: die Modellzeit laeuft der Uhr voraus. Nach einem Neustart dort weitermachen,
@@ -167,6 +169,36 @@ class Dienst:
         except Exception:                  # Benachrichtigung darf die Regelung nie stoeren
             log.exception('Monitor64')
 
+    def _skal_starten(self, jetzt, t, ausloeser):
+        e = self.einst or store.laden()
+        try:
+            self.skal.starten(jetzt, dict(e['kalibrierung'], hysterese=e['temperatur']['hysterese_primaer']), t,
+                              ausloeser=ausloeser)
+        except ValueError as fehler:
+            self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
+                                   'text': f'Kalibrierung nicht gestartet: {fehler}'})
+            return
+        self.kalib.abbrechen(jetzt, 'Schrank-Kalibrierung gestartet')
+        self.laeuft = True
+        self._betrieb_speichern()
+        text = f"Kalibrierung gestartet ({ausloeser}): {', '.join(f'{z:g}' for z in self.skal.stufen)} °C"
+        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        log.info(text)
+
+    def _skal_ende(self, jetzt, e, pt, pf):
+        erg = self.skal.ergebnis or {}
+        if erg.get('status') == 'fertig':
+            if e['kalibrierung']['uebernehmen']:
+                self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'], pf['hysterese_befeuchten'])
+                self.gelerntes_sichern()
+            dauer = (erg['ende'] - erg['start']) / 3600
+            text = (f"Kalibrierung abgeschlossen nach {dauer:.1f} h"
+                    + (' – Startwerte übernommen' if erg.get('uebernommen') else ' – Ergebnis unter System übernehmen'))
+        else:
+            text = f"Kalibrierung abgebrochen: {erg.get('grund', '')}"
+        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        self.benachrichtigen('kalibrierung', text)
+
     def _einstellungen(self):
         st = store.stand()
         if st != self.stand or self.einst is None:
@@ -192,6 +224,7 @@ class Dienst:
             elif n == 'stop':
                 self.laeuft = False
                 self.kalib.abbrechen(jetzt, 'Regelung gestoppt')
+                self.skal.abbrechen(jetzt, 'Regelung gestoppt')
                 self._betrieb_speichern()
             elif n == 'reifetabelle_start':
                 try:
@@ -207,6 +240,23 @@ class Dienst:
                     self.kalib.starten(jetzt)
             elif n == 'kalibrierung_abbruch':
                 self.kalib.abbrechen(jetzt)
+            elif n == 'schrankkalibrierung_start':
+                t = (self._letzter_stand or {}).get('t')
+                if t is None:
+                    self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
+                                           'text': 'Kalibrierung nicht gestartet: keine Temperatur vom Schranksensor'})
+                else:
+                    self._skal_starten(jetzt, t, 'Knopf')
+            elif n == 'schrankkalibrierung_abbruch':
+                self.skal.abbrechen(jetzt)
+            elif n == 'schrankkalibrierung_uebernehmen':
+                e = self.einst or store.laden()
+                pt, pf = kennlinie.anwenden(e['temperatur'], e['feuchte'], e['betrieb']['soll_temperatur'])
+                if self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'], pf['hysterese_befeuchten']):
+                    self.gelerntes_sichern()
+            elif n == 'schrankkalibrierung_rueckgaengig':
+                if self.skal.rueckgaengig(self.temp, self.feuchte):
+                    self.gelerntes_sichern()
             elif n == 'relaistest' and w.get('geraet') in GERAETE and not self.laeuft:
                 self.relaistest = (w['geraet'], jetzt + min(60, max(1, int(w.get('sekunden', 10)))))
             elif n == 'relaistest_abbruch':
@@ -306,6 +356,13 @@ class Dienst:
                             f'Abweichung von der Reifetabelle: {t_mit:.1f} °C / {rh_mit:.0f} % '
                             f'statt {soll_t:g} °C / {soll_rh:g} %')
 
+        # einmal von selbst kalibrieren (nur echte Hardware/Emulator, nicht in Tests und Simulationen)
+        if not self._skal_auto_geprueft and self.laeuft and sensor_ok and not getattr(self.hw, 'manuell', False):
+            self._skal_auto_geprueft = True
+            if e['kalibrierung']['beim_ersten_start'] and self.skal.ergebnis is None and not tabelle \
+                    and not self.skal.aktiv:
+                self._skal_starten(jetzt, t, 'erster Start')
+
         info_t, info_f = {}, {}
         abt_aktiv = False
         notbetrieb = False
@@ -319,6 +376,22 @@ class Dienst:
                 r[geraet] = True
             else:
                 self.relaistest = None
+        elif self.laeuft and sensor_ok and self.skal.aktiv:
+            # Schrank-Kalibrierung: eigene Zweipunktregelung je Stufe, Abtauen und Lernen ruhen
+            k, h, bef = self.skal.schritt(jetzt, t, rh, ta, pt, pf['saettigung'], tuer_offen)
+            for geraet, an in (('kuehlen', k), ('heizen', h)):
+                if an != getattr(self.temp, geraet):
+                    self.temp._seit[geraet] = jetzt
+                    if not an:
+                        self.temp._aus_seit[geraet] = jetzt
+            self.temp.kuehlen, self.temp.heizen = k, h
+            self.temp._beob, self.temp._fehler = [], {}
+            self.feuchte.befeuchten, self.feuchte.entfeuchten = bef, False
+            self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
+            r['kuehlen'], r['heizung'], r['befeuchter'], r['umluft'] = k, h, bef, True
+            info_t = {'kalibrierung': True, 'richtung': self.temp.richtung}
+            if not self.skal.aktiv:
+                self._skal_ende(jetzt, e, pt, pf)
         elif self.laeuft and sensor_ok:
             # Abtauen (Original nach Zeit, neu nach Kuehlleistung) hat Vorrang vor der Temperaturregelung
             abt_aktiv, abt_sperre, abt_heizen, abt_umluft = self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], True)
@@ -394,6 +467,9 @@ class Dienst:
             self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
             if self.kalib.aktiv:
                 self.kalib.abbrechen(jetzt, 'Sensor ausgefallen')
+            if self.skal.aktiv:
+                self.skal.abbrechen(jetzt, 'Sensor ausgefallen')
+                self._skal_ende(jetzt, e, pt, pf)
             notbetrieb = True
         else:
             if self.temp.kuehlen:
@@ -403,6 +479,9 @@ class Dienst:
             self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
             if self.kalib.aktiv:
                 self.kalib.abbrechen(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
+            if self.skal.aktiv:
+                self.skal.abbrechen(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
+                self._skal_ende(jetzt, e, pt, pf)
         self.melden('abtauen', abt_aktiv, f'Abtauen ({self.abtau.grund})')
         self.melden('notbetrieb', notbetrieb, f'Notbetrieb: Schranksensor ausgefallen, Kühlung im Takt '
                     f'({self._notbetrieb_anteil:.0%} Laufzeit wie zuletzt beobachtet). Sensor prüfen!')
@@ -432,7 +511,7 @@ class Dienst:
 
         # Abtauerkennung: jeden Kuehlvorgang auswerten (Stoerungen: Tuer, Abluft, Heizung)
         if self.laeuft and sensor_ok:
-            self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'])
+            self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'] or self.skal.aktiv)
 
         r = verriegeln(r)
         for x, an in r.items():
@@ -495,6 +574,7 @@ class Dienst:
                 'abs_aussen': round(abs_feuchte(ta, rha), 2) if ta is not None and rha is not None else None,
                 'relais': r, 'eingaenge': ein, 'tuer_offen': tuer_offen, 'temperatur': info_t, 'feuchte': info_f,
                 'abtauen': self.abtau.info, 'reifetabelle': tabelle, 'kalibrierung': self.kalib.info(jetzt),
+                'schrankkalibrierung': self.skal.info(jetzt),
                 'meldungen': self.meldungen[-20:], 'benachrichtigung': self.bote.status, 'aktive_meldungen': sorted(self._aktiv),
                 'relaistest': self.relaistest[0] if self.relaistest else None,
                 'handbetrieb': {k: v[0] for k, v in self.handbetrieb.items()},
