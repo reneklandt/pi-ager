@@ -28,6 +28,7 @@ from ..control.temperatur import TemperaturRegler
 from ..settings import store
 
 log = logging.getLogger('piager')
+PENDEL_GRENZE = 24        # Be-/Entfeuchten-Wechsel in 24 h, ab denen der Hinweis kommt (Modell Winter: ~35/24 h)
 GERAETE = tuple(hardware.RELAIS)
 NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
 NOTBETRIEB_TAKT = 20 * 60         # s
@@ -116,6 +117,8 @@ class Dienst:
         self._sensor_weg_seit = None
         self._notbetrieb_anteil = 0.0
         self.bef_rh_start = None
+        self.feuchte_wechsel = collections.deque()   # Zeitpunkte Be-<->Entfeuchten der letzten 24 h
+        self._feuchte_richtung = None
         self.letzte_speicherung = 0.0
         self._letzte_maske = None          # Schaltwechsel sofort speichern (genaue Schaltzeiten im Diagramm)
         self.letztes_aufraeumen = 0.0
@@ -130,6 +133,27 @@ class Dienst:
         _json_speichern(self.p_gelernt, {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt,
                                          'abtauen': self.abtau.speichern(), 'gespeichert': self.uhr()})
         _json_speichern(self.p_stunden, self.stunden)
+
+    def _feuchte_pendeln(self, jetzt, pf, ta, soll_t):
+        """Hinweis, wenn sich Be- und Entfeuchten beim Heizen oft abwechseln (Modell Winter: 3 °C außen, 16 °C Soll).
+        Ursache: Nach jedem Heizen kuehlt der Schrank von selbst ab, die relative Feuchte steigt ohne Wasserzufuhr.
+        Abhilfe ist die Einstellung „Feuchte auf Solltemperatur beziehen: beim Heizen“."""
+        richtung = 'bef' if self.feuchte.befeuchten else 'ent' if self.feuchte.entfeuchten else None
+        if richtung and richtung != self._feuchte_richtung:
+            if self._feuchte_richtung is not None:
+                self.feuchte_wechsel.append(jetzt)
+            self._feuchte_richtung = richtung
+        while self.feuchte_wechsel and jetzt - self.feuchte_wechsel[0] > 86400:
+            self.feuchte_wechsel.popleft()
+        n = len(self.feuchte_wechsel)
+        bezug = pf.get('auf_solltemperatur', 'aus')
+        heizt = self.temp.richtung == 'heizen' and ta is not None and ta <= soll_t - 3
+        aktiv = 'feuchte_pendelt' in self._aktiv
+        an = bezug in ('aus', False) and pf.get('entfeuchten_mit') != 'keins' and (
+            n >= PENDEL_GRENZE and heizt if not aktiv else n >= PENDEL_GRENZE // 2)
+        self.melden('feuchte_pendelt', an,
+                    f'Befeuchter und Entfeuchtung haben sich in 24 h {n}-mal abgewechselt. Beim Heizen hilft die '
+                    'Einstellung „Feuchte auf Solltemperatur beziehen: beim Heizen“ (Einstellungen → Feuchte).')
 
     def melden(self, art, aktiv, text=''):
         """Ereignis mit Flanke: nur beim Eintreten und Ende einen Eintrag"""
@@ -464,6 +488,7 @@ class Dienst:
             info_f = self.feuchte.info
             self.melden('zu_feucht', info_f.get('zu_feucht_min', 0) >= 60,
                         'Feuchte seit über 1 h über dem Sollband – keine Abluft/kein Entfeuchter vorhanden')
+            self._feuchte_pendeln(jetzt, pf, ta, soll_t)
 
             # Befeuchterueberwachung
             if bef:

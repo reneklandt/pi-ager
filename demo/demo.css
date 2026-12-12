@@ -1,0 +1,13 @@
+
+.demo-banner { border-left: 4px solid var(--akzent); }
+.sim-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .6rem 1rem; }
+.sim-raster label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; }
+.sim-raster input[type=number] { width: 100%; }
+.sim-svg { width: 100%; height: auto; display: block; touch-action: none; }
+.sim-gitter { stroke: var(--linie); stroke-width: 1; }
+.sim-soll { stroke-dasharray: 5 4; stroke-width: 1.5; opacity: .8; }
+.sim-achse { fill: var(--leise); font-size: 11px; font-family: sans-serif; }
+.sim-zeiger { stroke: var(--leise); stroke-width: 1; stroke-dasharray: 3 3; }
+.sim-wert { min-height: 1.4em; font-size: .9rem; color: var(--leise); }
+.sim-legende { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .9rem; color: var(--leise); }
+.sim-legende i { display: inline-block; width: 1.4rem; height: .25rem; border-radius: 2px; vertical-align: middle; margin-right: .3rem; }

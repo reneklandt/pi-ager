@@ -10,6 +10,8 @@ Formate der Service-Data 0x181A:
   pvvx "custom" (15 Byte): MAC (6, umgekehrt) | Temp int16 LE /100 | Feuchte uint16 LE /100 | Akku mV uint16 LE |
                            Akku % | Zaehler | Flags      <- Standard der pvvx-Firmware, wie im Original ausgewertet
   ATC1441       (13 Byte): MAC (6) | Temp int16 BE /10 | Feuchte % | Akku % | Akku mV uint16 BE | Zaehler
+Zusaetzlich (neu, nicht im Original): BTHome v2 unverschluesselt (Service-Data UUID 0xFCD2) - neuere
+pvvx-Firmware sendet das ab Werk. Teilpakete werden je Sensor zusammengefuehrt.
 
 Die Werte landen in /run/pi-ager/mithermometer.json; der Regeldienst liest sie dort (sensoren.MiThermometer).
 Der Dienst wartet still, solange kein Sensor auf "mithermometer" steht.
@@ -29,6 +31,12 @@ from . import pfade
 
 log = logging.getLogger('piager.mithermometer')
 UUID_181A = '0000181a-0000-1000-8000-00805f9b34fb'
+UUID_FCD2 = '0000fcd2-0000-1000-8000-00805f9b34fb'
+# BTHome-Objekte: Kennung -> (Laenge, Feld, Format, Faktor)
+_BTHOME = {0x00: (1, None, '<B', 1), 0x01: (1, 'akku_prozent', '<B', 1), 0x02: (2, 'temperatur', '<h', 0.01),
+           0x03: (2, 'feuchte', '<H', 0.01), 0x0C: (2, 'akku_v', '<H', 0.001), 0x2E: (1, 'feuchte', '<B', 1),
+           0x45: (2, 'temperatur', '<h', 0.1), 0x10: (1, None, '<B', 1), 0x11: (1, None, '<B', 1),
+           0x2D: (1, None, '<B', 1), 0x3A: (1, None, '<B', 1)}
 
 
 def adresse(name):
@@ -56,6 +64,24 @@ def auswerten(daten):
     return None
 
 
+def auswerten_bthome(daten):
+    """Service-Data 0xFCD2 (BTHome v2, unverschluesselt) -> dict mit den enthaltenen Werten oder None"""
+    d = bytes(daten)
+    if not d or d[0] & 0x01 or (d[0] >> 5) != 2:          # verschluesselt oder nicht Version 2
+        return None
+    w, i = {}, 1
+    while i < len(d):
+        art = _BTHOME.get(d[i])
+        if not art or i + 1 + art[0] > len(d):           # unbekanntes Objekt: Rest nicht auswertbar
+            break
+        laenge, feld, fmt, faktor = art
+        if feld:
+            wert = struct.unpack_from(fmt, d, i + 1)[0] * faktor
+            w[feld] = round(wert, 3) if isinstance(faktor, float) else wert
+        i += 1 + laenge
+    return w or None
+
+
 def _schreiben(werte):
     pfad = pfade.datei(pfade.run(), 'mithermometer.json')
     tmp = pfad + '.tmp'
@@ -81,11 +107,23 @@ def _gesucht():
 async def _lauschen(sekunden, rueckruf):
     from bleak import BleakScanner
 
+    teile = {}                                           # BTHome: Teilpakete je Sensor
+
     def gesehen(geraet, werbung):
-        roh = (werbung.service_data or {}).get(UUID_181A)
-        if roh is None:
+        daten = werbung.service_data or {}
+        if UUID_181A in daten:
+            w = auswerten(daten[UUID_181A])
+        elif UUID_FCD2 in daten:
+            t = auswerten_bthome(daten[UUID_FCD2])
+            if not t:
+                return
+            w = teile.setdefault(geraet.address.upper(), {'akku_v': None, 'akku_prozent': None})
+            w.update(t)
+            if 'temperatur' not in w or 'feuchte' not in w:
+                return
+            w = dict(w, mac=geraet.address.upper())
+        else:
             return
-        w = auswerten(roh)
         if w:
             w['name'] = werbung.local_name or geraet.name or ''
             w['rssi'] = werbung.rssi
@@ -99,18 +137,24 @@ async def _lauschen(sekunden, rueckruf):
         await scanner.stop()
 
 
+def _akku(w):
+    if w.get('akku_v'):
+        return f"{w['akku_v']:.2f} V"
+    return f"{w['akku_prozent']} %" if w.get('akku_prozent') is not None else '?'
+
+
 def suchen(sekunden=30):
     gefunden = {}
 
     def merken(mac, w):
         if mac not in gefunden:
             print(f"{w['name'] or '?':12} {mac}  {w['temperatur']:5.1f} °C  {w['feuchte']:5.1f} %  "
-                  f"Akku {w['akku_v']:.2f} V  {w['rssi']} dBm", flush=True)
+                  f"Akku {_akku(w)}  {w['rssi']} dBm", flush=True)
         gefunden[mac] = w
     print(f'Suche {sekunden} s nach MiThermometern mit ATC/pvvx-Firmware ...', flush=True)
     asyncio.run(_lauschen(sekunden, merken))
     if not gefunden:
-        print('Nichts gefunden. Bluetooth an (bluetoothctl show)? Firmware ATC/pvvx mit Werbeformat "custom" oder "atc1441"?')
+        print('Nichts gefunden. Bluetooth an (bluetoothctl show)? Firmware ATC/pvvx mit Werbeformat "custom", "atc1441" oder "BTHome" (unverschlüsselt)?')
     else:
         print('Den Namen (z. B. ATC_C4C134) unter Einstellungen → Sensoren → „MiThermometer“ eintragen.')
 
@@ -124,7 +168,7 @@ def dienst():
             w['zeit'] = time.time()
             _schreiben(w)
             if time.time() - letzte['zeit'] > 600:
-                log.info('MiThermometer %s: %.1f °C, %.1f %%, Akku %.2f V', mac, w['temperatur'], w['feuchte'], w['akku_v'])
+                log.info('MiThermometer %s: %.1f °C, %.1f %%, Akku %s', mac, w['temperatur'], w['feuchte'], _akku(w))
                 letzte['zeit'] = time.time()
 
     ziel = [None]

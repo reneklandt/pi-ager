@@ -35,6 +35,18 @@ class MiThermometerTest(unittest.TestCase):
         self.assertEqual(w['feuchte'], 77.0)
         self.assertIsNone(auswerten(b'\x00' * 5))
 
+    def test_bthome(self):
+        from piager.core.mithermometer import auswerten_bthome
+        d = bytes([0x40, 0x00, 7, 0x01, 88]) + bytes([0x02]) + struct.pack('<h', -123) + \
+            bytes([0x03]) + struct.pack('<H', 8150) + bytes([0x0C]) + struct.pack('<H', 2950)
+        w = auswerten_bthome(d)
+        self.assertAlmostEqual(w['temperatur'], -1.23)
+        self.assertAlmostEqual(w['feuchte'], 81.5)
+        self.assertAlmostEqual(w['akku_v'], 2.95)
+        self.assertEqual(w['akku_prozent'], 88)
+        self.assertIsNone(auswerten_bthome(bytes([0x41, 0x02, 0, 0])))     # verschluesselt
+        self.assertEqual(auswerten_bthome(bytes([0x40, 0x02, 0x10, 0x00, 0x99, 1])), {'temperatur': 0.16})
+
 
 class UpdateTest(unittest.TestCase):
     def setUp(self):

@@ -1,5 +1,9 @@
 // Gemeinsame Funktionen: Befehle senden, Rückfragen, Kennlinien-Zeilen, Experten-Umschalter
 'use strict';
+// Texte in der gewaehlten Sprache (/sprache.js); Platzhalter {name}
+const T = (s, w) => { let r = (window.TEXTE || {})[s] || s; if (w) for (const k in w) r = r.split('{' + k + '}').join(w[k]); return r; };
+const DEZ = window.SPRACHE === 'en' ? '.' : ',';
+const LOKAL = window.SPRACHE === 'en' ? 'en-GB' : 'de-DE';
 const CSRF = document.querySelector('meta[name=csrf]').content;
 
 async function sende(url, werte) {
@@ -24,7 +28,7 @@ document.addEventListener('click', async ev => {
   b.disabled = true;
   const r = await sende('/aktion/' + b.dataset.aktion, b.dataset.werte ? JSON.parse(b.dataset.werte) : {});
   b.disabled = false;
-  if (r) meldung(r.ok ? 'Befehl gesendet: ' + b.textContent.trim() : 'Fehler', !r.ok);
+  if (r) meldung(r.ok ? T('Befehl gesendet: {was}', {was: b.textContent.trim()}) : T('Fehler'), !r.ok);
   if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => location.reload(), 2500);
 });
 
@@ -32,7 +36,7 @@ document.addEventListener('click', async ev => {
 document.querySelectorAll('form[data-waage-kalib]').forEach(f => f.addEventListener('submit', async ev => {
   ev.preventDefault();
   const r = await sende('/aktion/waage_kalibrieren', {waage: +f.dataset.waageKalib, schritt: 'gewicht', gewicht: +f.gewicht.value});
-  if (r) { meldung(r.ok ? 'Wird gemessen …' : 'Fehler', !r.ok); setTimeout(() => location.reload(), 4000); }
+  if (r) { meldung(r.ok ? T('Wird gemessen …') : T('Fehler'), !r.ok); setTimeout(() => location.reload(), 4000); }
 }));
 // laufende Waagen-Schritte: Seite aktuell halten
 if (document.querySelector('[data-waage-laeuft]')) setTimeout(() => location.reload(), 4000);
@@ -76,6 +80,14 @@ if (layoutWahl) layoutWahl.addEventListener('change', () => {
   location.reload();
 });
 
+// Sprache nur fuer dieses Geraet (Cookie, ein Jahr); leer = Einstellung fuer alle
+const spracheWahl = document.getElementById('sprache-geraet');
+if (spracheWahl) spracheWahl.addEventListener('change', () => {
+  const w = spracheWahl.value;
+  document.cookie = 'sprache=' + encodeURIComponent(w) + '; path=/; SameSite=Lax; max-age=' + (w ? 31536000 : 0);
+  location.reload();
+});
+
 // Schaltzustand von Licht, UV und Umluft live (Einstellungen → Betrieb und Licht und UV)
 const liveFelder = document.querySelectorAll('[data-live]');
 if (liveFelder.length) {
@@ -85,7 +97,7 @@ if (liveFelder.length) {
       const r = z.relais || {}, hand = z.handbetrieb || {};
       liveFelder.forEach(e => {
         const n = e.dataset.live;
-        e.textContent = (r[n] ? 'an' : 'aus') + (n in hand ? ' (von Hand)' : '');
+        e.textContent = T(r[n] ? 'an' : 'aus') + (n in hand ? T(' (von Hand)') : '');
       });
     } catch (e) { /* Regeldienst antwortet nicht */ }
     setTimeout(liveLaden, 5000);

@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.0 (alle Funktionen des Originals). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.1 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -63,7 +63,7 @@ Stand: Version 4.1.3-mod 1.0 (alle Funktionen des Originals). ✔ = umgesetzt, �
 - Fehler im Regelzyklus schalten alle Relais aus (Notaus) und die Regler merken sich das, damit der Kompressor danach trotzdem seine Mindestpause einhält. Schreibfehler (SD-Karte voll oder defekt) erzeugen die Meldung „Speicher“, die Regelung läuft weiter.
 - Notbetrieb bei Ausfall des Schranksensors (`grenzen.notbetrieb`, Standard an): Nach 2 min ohne Werte kühlt der Pi-Ager im 20-min-Takt mit dem Laufzeitanteil der letzten 6 h (10–60 %) weiter. Heizung und Feuchte bleiben aus. Ohne Kühl-Vorgeschichte bleibt alles aus wie im Original.
 - Abluft nach Zeit pausiert, solange der Befeuchter läuft oder die Außenluft absolut feuchter ist (`luft.abluft_zeit_pruefen`, Standard an; aus = wie im Original).
-- Feuchte auf Solltemperatur beziehen (`feuchte.auf_solltemperatur`, Standard aus wie im Original): Mit „beim Heizen“ regelt der Pi-Ager im Heizbetrieb bei mind. 3 °C kälterer Umgebung die Feuchte, die bei Solltemperatur herrschen würde. Beim Kühlen gilt immer die gemessene Feuchte, denn der Verdampfer entfeuchtet wirklich. Modell 3/16/85: 4 statt 170 Be-/Entfeuchtungswechsel in 72 h, Mittel +0,1 statt −1,0 %. In Übergangslagen (12/12) bringt es nichts, daher nicht Standard.
+- Feuchte auf Solltemperatur beziehen (`feuchte.auf_solltemperatur`, Standard aus wie im Original): Mit „beim Heizen“ regelt der Pi-Ager im Heizbetrieb bei mind. 3 °C kälterer Umgebung die Feuchte, die bei Solltemperatur herrschen würde. Beim Kühlen gilt immer die gemessene Feuchte, denn der Verdampfer entfeuchtet wirklich. Modell 3/16/85 (Schrankprofil „gut“): 12 statt 98 Be-/Entfeuchtungswechsel in 72 h; dafür liegt die gemessene Feuchte nur 33 statt 63 % der Zeit im Sollband, weil sie nach jedem Heizen ansteigt. Ohne die Einstellung meldet der Pi-Ager ab 24 Wechseln in 24 h beim Heizen „Feuchte pendelt“ und empfiehlt sie. In Übergangslagen (12/12) bringt es nichts, daher nicht Standard.
 - Lernen des Befeuchter-Nachlaufs korrigiert: Das Lernziel hing im Modus 4 vom eigenen Gelernten ab (Rückkopplung bis an den Anschlag), und Feuchteanstieg durch Abkühlen zählte als Nachlauf. Jetzt temperaturbereinigt, Bezug ohne Gelerntes, je Stufe der Solltemperatur (5 °C).
 - Übersicht: große Werte innen und außen sind der Mittelwert der letzten Stunde (wie die Anzeige gekaufter Reifeschränke), darunter der aktuelle Messwert. Die Regelung arbeitet mit dem aktuellen Messwert.
  (Forum: Momentanwerte pendeln mit den Hysteresen; das Original zeigt im Monitor einen Mittelwert über 40–50 min).
@@ -83,3 +83,10 @@ Stand: Version 4.1.3-mod 1.0 (alle Funktionen des Originals). ✔ = umgesetzt, �
 - Kalibrierung seit 2026.12.6: **unterbrechen und fortsetzen** (Knopf; Stopp der Regelung, Sensorausfall und Neustart unterbrechen ebenfalls, nach Sensorausfall und Neustart geht es von selbst weiter). Während der Pause regelt der Pi-Ager normal, fertige Temperaturen bleiben erhalten (`/var/lib/pi-ager/kalibrierung_lauf.json`), die angefangene wird wiederholt. **Protokoll** jedes Schritts live unter System, **Bericht** als Text (Tabelle + Protokoll) und Tabelle als CSV zum Herunterladen. Ist das Ziel beim Anfahren absehbar erreichbar, verlängert sich das Zeitlimit bis zum Doppelten. Dauer im Modell 26–34 h.
 - Neu **Über** (Fuß jeder Seite): Verweis auf das Original, das Thema im Grillsportverein und die Ersteller (GitHub und Forum), Lizenz.
 - Versionsnummer seit 4.1.3-mod 1.0: Stand des Originals + „-mod“ + eigene Zählung. Die Entwicklungsstände 2026.12.x-MOD gelten beim Online-Update als älter.
+- Seit 4.1.3-mod 1.1:
+  - **Englische Oberfläche** (Einstellungen → System → Sprache: wie im Browser, Deutsch, English; zusätzlich unten auf jeder Seite nur für dieses Gerät). Übersetzt werden Seiten, Hilfetexte, Meldungen der Oberfläche und, wenn die Sprache fest auf English steht, die Benachrichtigungen. Die Sprache des Originals (`language`) wird übernommen.
+  - **Anleitungen** unter System → Zubehör, wie die Hilfetexte des Originals: Waage kalibrieren, Nextion-Display anschließen und Firmware übertragen, Xiaomi MiThermometer flashen und einrichten.
+  - **Display-Firmware des Originals** für alle sechs Typen im Paket (`piager/display/<Typ>.tft`, aus `var/www/nextion/<Typ>/pi-ager.tft`). „Firmware übertragen“ nimmt die zum eingestellten Typ. Eigene Firmware als .tft oder wie im Original als .zip mit pi-ager.tft. Die Regelung läuft währenddessen weiter.
+  - **MiThermometer** zusätzlich mit BTHome v2 (unverschlüsselt, Service-Data 0xFCD2), das neuere pvvx-Firmware ab Werk sendet.
+  - **Waage:** Nach dem Kalibrieren wird der Nullpunkt aus der Leermessung auf den neuen Referenzwert umgerechnet und die Waage misst sofort weiter. Vorher zeigte sie bis zum nächsten Tara falsch an und blieb nach „fertig“ stehen.
+  - Hinweis **„Feuchte pendelt“**: Wechseln Befeuchter und Entfeuchtung beim Heizen 24-mal in 24 h, empfiehlt der Pi-Ager „Feuchte auf Solltemperatur beziehen: beim Heizen“.

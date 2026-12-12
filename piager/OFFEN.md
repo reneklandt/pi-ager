@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 12.12.2026, Version 4.1.3-mod 1.0 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
+Stand 12.12.2026, Version 4.1.3-mod 1.1 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -9,7 +9,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Prüfen, ob das Pi-Ager-Team inzwischen eine neuere Version veröffentlicht hat. Änderungen an Regelung, Sensoren, GPIO und Datenbank übernehmen bzw. abgleichen.
    - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.migrate_sqlite`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
    - Hardware prüfen: I²C-Overlay Bus 3 (GPIO 17/27), Relais aktiv LOW, USV-Eingänge, Schalter GPIO 22.
-   - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Tara, Kalibrieren mit 1 kg), Nextion (Seiten, Tasten, Licht), MQTT, Webcam.
+   - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Kalibrieren nach der Anleitung unter System → Zubehör mit 1 kg, danach muss die Anzeige ohne Tara stimmen), Nextion (mitgelieferte Firmware übertragen, Seiten, Tasten, Licht), MiThermometer (`sudo piager-mi-suchen`; Werbeformat custom oder BTHome), MQTT, Webcam.
    - Frischer Raspi: Boot-Block in `config.txt` und serielle Konsole aus `cmdline.txt` – nur am echten Pi testbar.
 2. **Paket für die Neuinstallation bauen**
    - Version anheben (4.1.3-mod-1.x), `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, privates Release mit tar.gz und SHA256SUMS. Auf dem Pi Lese-Token eintragen, dann geht das Update online.
@@ -23,8 +23,20 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Kalibrierung: Bei Neuinstallation ohne Übernahme startet sie beim ersten Start automatisch (mit der Kennlinie 26–34 h, Schrank leer!). Unterbrechen ist jederzeit möglich, Bericht danach aufheben. Bei Übernahme aus dem Original von Hand unter System starten, wenn der Schrank leer ist; Stufenliste ggf. kürzen. Ergebnis prüfen (Nachlauf, Schwankung), dann übernehmen.
    - Gotify und Monitor64 einrichten (Freigabe René): Gotify-App „Pi-Ager“ anlegen, Monitor64-Prüfung Typ Push (Periode 10 min, Gruppe nach Wahl), Adresse/Token nur in den Pi-Ager-Einstellungen. Netzweg vom Pi zu Gotify und Monitor64 prüfen.
 
+4. **Repo öffentlich machen (Entscheidung René 12.12.2026: erst nach dem finalen Live-Test)**
+   - Vorher den Verlauf bereinigen: 7 Commits auf `neu` tragen als Autor oder Committer `root@<interner Rechnername>` (7387bb8b, 7605814b, 763d9fba, 90436997, c0dc3eb0, cc4813e4, f9474ac0). Mit `git filter-repo --mailmap` auf `reneklandt <141825760+reneklandt@users.noreply.github.com>` umschreiben, danach Force-Push auf `privat/neu` (Freigabe René, Sicherung des alten Stands als Bundle vorher). Danach ändern sich alle Commit-Kennungen ab dem ersten betroffenen Commit, der Release-Tag muss neu gesetzt werden.
+   - Interne Notizen entfernen oder neutral fassen: dieser Abschnitt 3 (Gotify/Monitor64 mit Netzweg im Heimnetz), `LOKAL.md` („Dieses Repository ist privat“), Emulator-README (Pfade).
+   - Code, Hilfetexte, Demo und Verlauf sind sonst geprüft (12.12.2026): keine internen Adressen, keine Zugangsdaten. Beispieladressen sind 192.168.x.y.
+   - Danach braucht das Online-Update keinen Lese-Token mehr. Hilfetext „Zugangsschlüssel (Token)“ und INSTALLATION.md entsprechend kürzen.
+   - Im Blog den Hinweis „privates Projekt“ durch den Link aufs Repo ersetzen.
+
 ## Bekannte offene Punkte aus dem Modell
 - 22 °C außen / 2 °C / 85 %: 125 Be-/Entfeuchtungswechsel in 72 h, Mittel −0,8 %. Ursache noch nicht untersucht (vermutlich Befeuchter-Versatz +9 % bei 2 °C gegen das Entfeuchtungsband).
-- Winter 3/16/85 ohne Solltemperatur-Bezug: 170 Wechsel. Ursache: Befeuchter schießt im Modell auch temperaturbereinigt 4–6 % über, das Lernen endet an seiner Grenze (0,8 × Hysterese); größere Grenze = weniger Wechsel, aber trockener. Das Original hat rund 1600. Mit Bezug sind es 4.
-- Die Grafiken zur Vereisung im Blog stammen aus einer älteren Rechnung.
-- Englische Oberfläche fehlt noch (Original: Deutsch und Englisch).
+- Winter 3/16/85 ohne Solltemperatur-Bezug (Schrankprofil „gut“): 98 Wechsel in 72 h, Feuchte 63 % im Band. Ursache: Nach jedem Heizen kühlt der Schrank ab, die relative Feuchte steigt bei gleicher Wassermenge, und der Befeuchter schießt auch temperaturbereinigt über; das Lernen endet an seiner Grenze (0,8 × Hysterese). Mit „beim Heizen“ 12 Wechsel, aber die gemessene Feuchte nur 33 % im Band. Der Pi-Ager meldet ab 24 Wechseln in 24 h „Feuchte pendelt“. Standard bleibt „aus“ wie im Original. Am echten Schrank klären, was besser ist.
+- Die Grafiken zur Vereisung im Blog stammen aus einer älteren Rechnung (im Text so gekennzeichnet).
+- Demo „Selbst simulieren“ (`demo/simulation.js`) bildet Schrankmodell und Schaltpunkte nach, ohne Lernen und Abtauen. Bei Änderungen an `piager/sim/anlage.py` oder den Schwellen mitziehen.
+- Übersetzung: `piager/web/i18n/en.json` direkt pflegen. Fehlende Texte findet `python -m unittest piager.tests.test_sprache`.
+
+## Erledigt seit 1.0
+- Englische Oberfläche (1.1).
+- Anleitungen Waage, Display, MiThermometer wie im Original; Display-Firmware des Originals im Paket (1.1).

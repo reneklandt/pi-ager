@@ -44,6 +44,12 @@ def bauen(ziel):
                 if d.endswith(('.pyc', '.pyo')):
                     continue
                 hinzu(tar, os.path.join(wurzel, d), os.path.join(rel, d))
+        # Display-Firmware des Originals je Typ (var/www/nextion/<Typ>/pi-ager.tft) wie im Original mitliefern
+        from .update import DISPLAY_TYPEN
+        for typ in DISPLAY_TYPEN.values():
+            quelle = os.path.join(WURZEL, 'var', 'www', 'nextion', typ, 'pi-ager.tft')
+            if os.path.isfile(quelle):
+                hinzu(tar, quelle, f'piager/display/{typ}.tft')
     summe = hashlib.sha256(open(datei, 'rb').read()).hexdigest()
     with open(os.path.join(ziel, 'SHA256SUMS'), 'w') as f:
         f.write(f'{summe}  {os.path.basename(datei)}\n')

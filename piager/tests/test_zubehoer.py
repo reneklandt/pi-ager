@@ -78,6 +78,9 @@ class WaageTest(unittest.TestCase):
             self._warten(lambda: w.kal_schritt in (4, 5))
             self.assertEqual(w.kal_schritt, 4)
             self.assertAlmostEqual(w.neue_werte['referenz'], 2.0, delta=0.02)
+            w.verlauf, w.wert = [], None                  # misst danach weiter und zeigt gleich richtig an
+            self._warten(lambda: w.wert is not None)
+            self.assertAlmostEqual(w.wert, 500, delta=3)
         finally:
             w.beenden()
 
@@ -416,7 +419,9 @@ class WebZubehoerTest(unittest.TestCase):
         self.assertIn('Nach Updates suchen', s) if os.access(os.path.join(os.environ['PIAGER_VAR'], 'update'), os.W_OK) \
             else self.assertIn('Zubehör', s)
         self.assertIn('nas:/x', s)
-        self.assertIn('4.1.3-mod 1.0', s)
+        from piager.web.app import VERSION
+        from piager.werkzeuge import online
+        self.assertIn(online.anzeige(VERSION), s)
         self.assertIn('id="diagramm-fl"', self.c.get('/diagramme').get_data(as_text=True))
         r = self.c.get('/webcam.jpg')
         self.assertEqual(r.status_code, 200)
@@ -439,9 +444,9 @@ class WebZubehoerTest(unittest.TestCase):
 
     def test_update_suchen(self):
         from piager.werkzeuge import online
-        with mock.patch.object(online, 'suchen', return_value={'version': '4.1.3-mod-1.1', 'anzeige': '4.1.3-mod 1.1',
+        with mock.patch.object(online, 'suchen', return_value={'version': '4.1.3-mod-9.1', 'anzeige': '4.1.3-mod 9.1',
                                                                'datum': '2026-12-20T00:00:00Z', 'notiz': 'x'}):
             r = self.c.post('/system/update/suchen', headers={'X-CSRF': 'x'}, data={'csrf': 'x'})
         self.assertEqual(r.status_code, 302)
         s = self.c.get('/system').get_data(as_text=True)
-        self.assertIn('Neue Version 4.1.3-mod 1.1 verfügbar', s)
+        self.assertIn('Neue Version 4.1.3-mod 9.1 verfügbar', s)

@@ -43,6 +43,7 @@ EREIGNISSE = (
     ('kuehler_aus', 'Kompressor läuft, obwohl aus (Strom)', 'cooler_turned_off_failure'),
     ('schaltzustand', 'Schaltzustand geändert', 'GPIO_status_changed'),
     ('zu_feucht', 'Feuchte lange zu hoch', 'neu'),
+    ('feuchte_pendelt', 'Be- und Entfeuchten wechseln oft', 'neu'),
     ('tabelle_abweichung', 'Abweichung von der Reifetabelle', 'Reifetabelle (failure_*_delta)'),
     ('reifetabelle_ende', 'Reifetabelle abgeschlossen', 'neu'),
     ('reifetabelle', 'Reifetabelle nicht startbar', 'neu'),
@@ -99,9 +100,28 @@ def pruefen_ereignisse(wert):
 
 # ------------------------------------------------------------ Versand
 
-def _betreff(art, behoben):
-    name = NAMEN.get(art, art)
-    return f"Pi-Ager {socket.gethostname()}: {name}{' – behoben' if behoben else ''}"
+def _sprache(einst):
+    """Sprache der Nachrichten: nur bei fest eingestelltem Englisch englisch ('auto' kennt keinen Browser)"""
+    try:
+        return 'en' if (einst or {}).get('system', {}).get('sprache') == 'en' else 'de'
+    except AttributeError:
+        return 'de'
+
+
+def _t(text, sp):
+    if sp == 'de' or not text:
+        return text
+    try:
+        from ..web import sprache
+        return sprache.zahl(sprache.text(text, sp), sp)
+    except Exception:                       # Nachricht nie an der Uebersetzung scheitern lassen
+        return text
+
+
+def _betreff(art, behoben, sp='de'):
+    name = _t(NAMEN.get(art, art), sp)
+    zusatz = (' – resolved' if sp == 'en' else ' – behoben') if behoben else ''
+    return f"Pi-Ager {socket.gethostname()}: {name}{zusatz}"
 
 
 def email_senden(b, betreff, text):
@@ -304,13 +324,15 @@ class Bote:
         kanaele = [k for k in KANAELE if z.get(k) and (k != 'monitor64' or art == 'ende')
                    and (eingerichtet(b, k) or b.get('_test_sammeln'))]
         if kanaele:
+            sp = _sprache(einst)
             zeit = time.strftime('%d.%m.%Y %H:%M', time.localtime(jetzt))
-            nachricht = f'{zeit}: {text or NAMEN.get(art, art)}'
+            name = _t(NAMEN.get(art, art), sp)
+            nachricht = f'{zeit}: {_t(text, sp) if text else name}'
             if behoben:
-                nachricht = f'{zeit}: {NAMEN.get(art, art)} – behoben'
+                nachricht = f'{zeit}: {name} – ' + ('resolved' if sp == 'en' else 'behoben')
             # Gotify: Stoerung hoch, behoben mittel, Info niedrig
             prio = 5 if behoben else (4 if art in OHNE_ZUSTAND else None)
-            auftrag = (dict(b, _prioritaet=prio, _m64_status='down'), kanaele, _betreff(art, behoben), nachricht)
+            auftrag = (dict(b, _prioritaet=prio, _m64_status='down'), kanaele, _betreff(art, behoben, sp), nachricht)
             if self.sofort:
                 self._ausfuehren(*auftrag)
             else:

@@ -170,7 +170,8 @@ GRUPPEN = (
                           'Heizen von selbst ab. Dabei steigt die relative Feuchte, obwohl die Wassermenge gleich bleibt '
                           '(etwa 6 % je Grad), und Befeuchter und Entfeuchtung schalten gegeneinander. Mit „beim Heizen“ '
                           'regelt der Pi-Ager in dieser Lage die Feuchte, die bei Solltemperatur herrschen würde (im Modell '
-                          'bei 3 °C außen / 16 °C Soll 4 statt 170 Wechsel in 3 Tagen). Bei ähnlicher Außen- und '
+                          'bei 3 °C außen / 16 °C Soll 12 statt rund 100 Wechsel in 3 Tagen; die gemessene Feuchte '
+                          'schwankt dafür stärker, weil sie nach jedem Heizen ansteigt). Bei ähnlicher Außen- und '
                           'Solltemperatur bringt es nichts. Beim Kühlen gilt immer die gemessene Feuchte: Der Verdampfer '
                           'schlägt Wasser nieder und entfeuchtet wirklich. „Immer“ ist nur für Sonderfälle gedacht.'),
                Feld('lernen', 'bool', True, 'Schaltpunkte anpassen (lernend)',
@@ -342,8 +343,9 @@ GRUPPEN = (
                Feld('mithermometer', 'str', '', 'MiThermometer (Name oder MAC)', legacy='@atc_device_name',
                     hilfe='Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 '
                           '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '
-                          'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx) oder „atc1441“. Sensoren in Reichweite '
-                          'zeigt: sudo /opt/piager/venv/bin/python -m piager.core.mithermometer --suchen'),
+                          'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx), „atc1441“ oder „BTHome“ ohne '
+                          'Verschlüsselung. Schritt-für-Schritt-Anleitung zum Flashen unter System → Zubehör. Sensoren '
+                          'in Reichweite zeigt: sudo piager-mi-suchen'),
                Feld('feuchte_versatz_innen', 'float', 0.0, 'Feuchtekorrektur innen', min=-20, max=20, schritt=0.1,
                     einheit='%', legacy='@humidity_offset.innen',
                     hilfe='Wird zur gemessenen Feuchte addiert (Abgleich, z. B. mit Salztest 75 %).'),
@@ -473,6 +475,8 @@ GRUPPEN = (
                     hilfe='Touch-Display Nextion an der seriellen Schnittstelle (GPIO 14/15) mit der Firmware des '
                           'Originals. Zeigt Werte und Schaltzustände, schaltet Licht und Pi-Ager, Sollwerte änderbar.'),
                Feld('display_typ', 'choice', 1, 'Display-Typ', legacy='tft_display_type',
+                    hilfe='Steht auf der Rückseite des Displays. Bestimmt, welche mitgelieferte Firmware unter '
+                          'System → Zubehör übertragen wird (wie im Original).',
                     auswahl=((1, 'NX3224K028'), (2, 'NX3224F028'), (3, 'NX3224T028'), (4, 'NX3224K024'),
                              (5, 'NX3224F024'), (6, 'NX3224T024'))),
                Feld('schaltzustand_melden', 'bool', False, 'Schaltzustände melden', experte=True,
@@ -532,10 +536,13 @@ GRUPPEN = (
            'Allgemeine Einstellungen.',
            (
                Feld('oeffentlich_lesen', 'bool', True, 'Übersicht ohne Anmeldung',
-                    hilfe='Übersicht, Handyseite und Diagramme sind ohne Passwort lesbar (nur anzeigen). Alles, '
+                    hilfe='Übersicht und Diagramme sind ohne Passwort lesbar (nur anzeigen). Alles, '
                           'was etwas verändert, verlangt immer die Anmeldung. Ist der Pi-Ager aus dem Internet '
                           'erreichbar, besser ausschalten.'),
-               Feld('sprache', 'choice', 'de', 'Sprache', auswahl=(('de', 'Deutsch'), ('en', 'English'))),
+               Feld('sprache', 'choice', 'auto', 'Sprache', auswahl=(('auto', 'wie im Browser eingestellt'), ('de', 'Deutsch'), ('en', 'English')),
+                    hilfe='Sprache der Oberfläche und der Benachrichtigungen. „wie im Browser“ zeigt Englisch, wenn der '
+                          'Browser Englisch bevorzugt, sonst Deutsch; Benachrichtigungen sind dann deutsch. Auf einem '
+                          'einzelnen Gerät lässt sich die Sprache unten auf jeder Seite wählen.'),
                Feld('layout', 'choice', 'auto', 'Layout',
                     auswahl=(('auto', 'automatisch (hell oder dunkel wie das Gerät)'), ('original', 'Original (wie Pi-Ager 4.1.3)'),
                              ('weiss', 'Weiß'), ('dunkel', 'Dunkel'), ('warm', 'Warm (hell)')),

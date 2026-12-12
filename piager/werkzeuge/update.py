@@ -420,7 +420,10 @@ def auftrag():
             if subprocess.run(['systemctl', 'start', '--no-block', 'piager-nfs.service']).returncode != 0:
                 nfs_ausfuehren()
         elif a.get('aktion') == 'display':
-            display_firmware(_pfad(d, 'eingang', 'display.tft'))
+            if a.get('quelle') == 'eingebaut':
+                display_firmware(eingebaute_firmware(a.get('typ')), behalten=True)
+            else:
+                display_firmware(_pfad(d, 'eingang', 'display.tft'))
         elif a.get('aktion') == 'zurueck':
             zurueck()
         elif a.get('aktion') == 'sichern':
@@ -439,8 +442,27 @@ def auftrag():
         raise
 
 
-def display_firmware(datei):
+DISPLAY_TYPEN = {1: 'NX3224K028', 2: 'NX3224F028', 3: 'NX3224T028', 4: 'NX3224K024', 5: 'NX3224F024',
+                 6: 'NX3224T024'}
+
+
+def eingebaute_firmware(typ):
+    """Pfad der mitgelieferten Display-Firmware (wie im Original /var/www/nextion/<Typ>/pi-ager.tft) oder None"""
+    name = DISPLAY_TYPEN.get(int(typ or 0)) if str(typ or '').isdigit() else None
+    if not name:
+        return None
+    paket = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))        # .../piager
+    for pfad in (os.path.join(paket, 'display', name + '.tft'),                  # Installationspaket
+                 os.path.join(os.path.dirname(paket), 'var', 'www', 'nextion', name, 'pi-ager.tft')):  # Quellen
+        if os.path.isfile(pfad):
+            return pfad
+    return None
+
+
+def display_firmware(datei, behalten=False):
     """Nextion-Firmware (.tft) uebertragen wie das Original (nextion-fw-upload aus dem Paket „nextion“)"""
+    if not datei or not os.path.isfile(datei):
+        raise Fehler('Firmware-Datei für diesen Display-Typ nicht gefunden.')
     werkzeug = shutil.which('nextion-fw-upload') or _pfad(BASIS, 'venv', 'bin', 'nextion-fw-upload')
     if not os.path.exists(werkzeug):
         raise Fehler('nextion-fw-upload fehlt (pip-Paket „nextion“, wird von install.sh eingerichtet).')
@@ -453,7 +475,7 @@ def display_firmware(datei):
             raise Fehler(f'Übertragung fehlgeschlagen: {(r.stderr or r.stdout).strip()[-300:]}')
         status('fertig', 'Firmware übertragen. Das Display startet neu.', True)
     finally:
-        if os.path.exists(datei):
+        if not behalten and os.path.exists(datei):
             os.remove(datei)
         _systemctl('start', 'piager-nextion')
 

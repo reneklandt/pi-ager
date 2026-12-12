@@ -21,10 +21,10 @@ import sys
 import time
 import zipfile
 
-from flask import (Flask, abort, flash, jsonify, redirect, render_template, request, send_file, session,
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
 
-from . import auth, webcam
+from . import auth, sprache, webcam
 from ..core import austausch, benachrichtigung, schrankkalibrierung, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
@@ -33,7 +33,7 @@ GERAETE = (('kuehlen', 'Kühlung'), ('heizung', 'Heizung'), ('befeuchter', 'Befe
            ('entfeuchter', 'Entfeuchter'), ('abluft', 'Abluft'), ('umluft', 'Umluft'), ('licht', 'Licht'),
            ('uv', 'UV'))
 MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'Tür', 'temp_max': 'Temperatur hoch',
-             'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch',
+             'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch', 'feuchte_pendelt': 'Feuchte pendelt',
              'abtauen': 'Abtauen', 'reifetabelle': 'Reifetabelle', 'reifetabelle_ende': 'Reifetabelle fertig',
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
              'kalibrierung': 'Kalibrierung', 'kuehler_an': 'Kühlung (Strom)', 'kuehler_aus': 'Kompressor (Strom)',
@@ -151,7 +151,18 @@ def erzeugen():
             session['csrf'] = secrets.token_hex(16)
         return {'angemeldet': angemeldet(), 'csrf': session['csrf'], 'SEITEN': SEITEN, 'GERAETE': GERAETE,
                 'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION, 'VERSION_ANZEIGE': online.anzeige(VERSION),
-                'LAYOUT': layout_waehlen(), 'LAYOUTS': schema.feld('system', 'layout').auswahl}
+                'LAYOUT': layout_waehlen(), 'LAYOUTS': schema.feld('system', 'layout').auswahl,
+                'SPRACHE': sprache_waehlen(), 'SPRACHEN': sprache.SPRACHEN}
+
+    def sprache_waehlen():
+        """Sprache: Wahl auf diesem Geraet (Cookie) vor der Einstellung, 'auto' nach dem Browser"""
+        if 'sprache' not in g:
+            try:
+                einst = store.laden()['system'].get('sprache', 'auto')
+            except Exception:
+                einst = 'auto'
+            g.sprache = sprache.waehlen(request.cookies.get('sprache', ''), einst, request.accept_languages)
+        return g.sprache
 
     def layout_waehlen():
         """Layout: Wahl auf diesem Geraet (Cookie) vor der Einstellung fuer alle"""
@@ -212,6 +223,45 @@ def erzeugen():
             text += (' · ' if text else '') + 'Befeuchter: ' + ', '.join(
                 f'um {k.split("@")[-1]} °C {_zahl(v, 1)} %' for k, v in fs)
         return text
+
+    JSON_TEXTFELDER = {'text', 'grund', 'phase_name', 'fehler', 'meldung', 'hinweis', 'status_text', 'titel_text'}
+
+    def _json_texte(x, sp):
+        if isinstance(x, dict):
+            return {k: (sprache.zahl(sprache.text(v, sp), sp) if k in JSON_TEXTFELDER and isinstance(v, str)
+                        else _json_texte(v, sp)) for k, v in x.items()}
+        if isinstance(x, list):
+            return [_json_texte(v, sp) for v in x]
+        return x
+
+    @app.after_request
+    def uebersetzen(antwort):
+        """Englisch: fertige Seiten und Textfelder in JSON-Antworten uebersetzen (siehe sprache.py)"""
+        try:
+            sp = sprache_waehlen()
+        except Exception:
+            return antwort
+        if sp == 'de' or antwort.direct_passthrough or antwort.status_code in (301, 302, 303, 304):
+            return antwort
+        if antwort.mimetype == 'text/html':
+            antwort.set_data(sprache.seite(antwort.get_data(as_text=True), sp))
+        elif antwort.mimetype == 'application/json':
+            try:
+                antwort.set_data(json.dumps(_json_texte(json.loads(antwort.get_data(as_text=True)), sp),
+                                            ensure_ascii=False))
+            except ValueError:
+                pass
+        return antwort
+
+    @app.route('/sprache.js')
+    def sprache_js():
+        sp = sprache_waehlen()
+        inhalt = (f'window.SPRACHE = {json.dumps(sp)};\n'
+                  f'window.TEXTE = {json.dumps(sprache.js_texte(sp), ensure_ascii=False)};\n')
+        antwort = app.response_class(inhalt, mimetype='application/javascript')
+        antwort.headers['Cache-Control'] = 'no-cache'
+        antwort.headers['Vary'] = 'Cookie, Accept-Language'
+        return antwort
 
     @app.after_request
     def sicherheit(antwort):
@@ -491,7 +541,8 @@ def erzeugen():
                                update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
                                update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
                                online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
-                               anzeige=online.anzeige)
+                               anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN,
+                               display_fw=bool(upd.eingebaute_firmware(store.laden()['anbindung'].get('display_typ'))))
 
     def kalibrierung_daten():
         """laufende Kalibrierung aus dem Zustand, sonst das letzte Ergebnis (Datei mit vollem Protokoll)"""
@@ -527,7 +578,7 @@ def erzeugen():
         except (OSError, ValueError):
             return None
 
-    def auftrag_ablegen(aktion):
+    def auftrag_ablegen(aktion, **extra):
         d = _update_dir()
         if not (os.path.isdir(d) and os.access(d, os.W_OK)):
             raise ValueError('Der Update-Dienst ist nicht eingerichtet (piager-update.path, siehe INSTALLATION.md).')
@@ -535,7 +586,7 @@ def erzeugen():
             raise ValueError('Es läuft bereits ein Auftrag.')
         tmp = os.path.join(d, '.auftrag.tmp')
         with open(tmp, 'w') as f:
-            json.dump({'aktion': aktion, 'zeit': time.time()}, f)
+            json.dump(dict(extra, aktion=aktion, zeit=time.time()), f)
         os.replace(tmp, os.path.join(d, 'auftrag.json'))
 
     @app.route('/system/update', methods=['POST'])
@@ -595,19 +646,44 @@ def erzeugen():
     @app.route('/system/display', methods=['POST'])
     @login_noetig
     def display_firmware():
-        datei = request.files.get('firmware')
+        """wie im Original (Admin → Nextion Display Firmware): mitgelieferte Firmware zum eingestellten Typ
+        programmieren oder eine eigene Datei hochladen (.tft, oder wie im Original .zip mit pi-ager.tft)"""
+        from ..werkzeuge.update import eingebaute_firmware
+        typ = store.laden()['anbindung'].get('display_typ', 1)
         try:
-            if not datei or not datei.filename.lower().endswith('.tft'):
-                raise ValueError('Bitte die Firmware-Datei (.tft) des Displays auswählen.')
-            d = os.path.join(_update_dir(), 'eingang')
-            if not os.access(d, os.W_OK):
-                raise ValueError('Der Update-Dienst ist nicht eingerichtet.')
-            ziel = os.path.join(d, 'display.tft')
-            datei.save(ziel)
-            if os.path.getsize(ziel) > 32 * 1024 * 1024:
-                os.remove(ziel)
-                raise ValueError('Datei zu groß.')
-            auftrag_ablegen('display')
+            if request.form.get('quelle') == 'eingebaut':
+                if not eingebaute_firmware(typ):
+                    raise ValueError('Für diesen Display-Typ ist keine Firmware mitgeliefert.')
+                auftrag_ablegen('display', quelle='eingebaut', typ=typ)
+            else:
+                datei = request.files.get('firmware')
+                name = (datei.filename or '').lower() if datei else ''
+                if not name.endswith(('.tft', '.zip')):
+                    raise ValueError('Bitte die Firmware-Datei (.tft oder .zip mit pi-ager.tft) auswählen.')
+                d = os.path.join(_update_dir(), 'eingang')
+                if not os.access(d, os.W_OK):
+                    raise ValueError('Der Update-Dienst ist nicht eingerichtet.')
+                ziel = os.path.join(d, 'display.tft')
+                grenze = 32 * 1024 * 1024
+                if name.endswith('.zip'):
+                    try:
+                        with zipfile.ZipFile(datei.stream) as z:
+                            tft = [i for i in z.infolist() if i.filename.lower().endswith('.tft')]
+                            tft = [i for i in tft if os.path.basename(i.filename).lower() == 'pi-ager.tft'] or tft
+                            if len(tft) != 1:
+                                raise ValueError('Im ZIP muss genau eine Datei pi-ager.tft liegen.')
+                            if tft[0].file_size > grenze:
+                                raise ValueError('Datei zu groß.')
+                            with z.open(tft[0]) as q, open(ziel, 'wb') as f:
+                                shutil.copyfileobj(q, f)
+                    except zipfile.BadZipFile:
+                        raise ValueError('Die ZIP-Datei ist beschädigt.')
+                else:
+                    datei.save(ziel)
+                if os.path.getsize(ziel) > grenze:
+                    os.remove(ziel)
+                    raise ValueError('Datei zu groß.')
+                auftrag_ablegen('display')
             flash('Firmware wird auf das Display übertragen (einige Minuten). Währenddessen ist das Display dunkel.')
         except ValueError as e:
             flash(str(e), 'fehler')
@@ -619,6 +695,7 @@ def erzeugen():
         an = store.laden()['anbindung']
         if not an.get('webcam_aktiv'):
             abort(404)
+        sprache_waehlen()
         return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'))
 
     @app.route('/system/auftrag/<aktion>', methods=['POST'])

@@ -204,12 +204,18 @@ class Waage:
                 if abs(neu) < 1e-9:
                     self.kal_schritt = 5
                 else:
+                    # Nullpunkt gilt in Einheiten des alten Referenzwerts: aus der Leermessung umrechnen, sonst
+                    # zeigt die Waage nach dem Kalibrieren falsch bis zum naechsten Tara (Original: Tara danach)
+                    null_alt = self.einst.get('nullpunkt') or 0
+                    null = (self.kal_ohne + null_alt) * alt / neu
                     self.neue_werte['referenz'] = round(neu, 6)
+                    self.neue_werte['nullpunkt'] = round(null, 3)
                     self.einst['referenz'] = neu
+                    self.einst['nullpunkt'] = null
                     self.verlauf = []
                     self.kal_schritt = 4
             return
-        if kal in (2, 4, 5):
+        if kal == 2:                                     # wartet auf das Gewicht; 4/5 (fertig/Fehler) misst weiter
             return
         self.verlauf.extend(self._messen(1))
         self.verlauf = self.verlauf[-n:]

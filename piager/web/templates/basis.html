@@ -37,7 +37,11 @@
 <footer class="fuss">Pi-Ager {{ VERSION_ANZEIGE }} · Original: <a href="https://github.com/Tronje-the-Falconer/Pi-Ager" target="_blank" rel="noopener">Pi-Ager-Team</a> (GPL v3) · MOD: René Klandt · <a href="{{ url_for('ueber') }}">Über</a>
   <label class="layout-wahl">· Layout auf diesem Gerät <select id="layout-geraet" aria-label="Layout auf diesem Gerät">
     <option value="">wie eingestellt</option>{% for w, t in LAYOUTS %}<option value="{{ w }}" {{ 'selected' if request.cookies.get('layout') == w }}>{{ t.split(' (')[0] }}</option>{% endfor %}
+  </select></label>
+  <label class="layout-wahl">· Sprache <select id="sprache-geraet" aria-label="Sprache auf diesem Gerät">
+    <option value="">wie eingestellt</option>{% for w, t in SPRACHEN if w != 'auto' %}<option value="{{ w }}" {{ 'selected' if request.cookies.get('sprache') == w }}>{{ t }}</option>{% endfor %}
   </select></label></footer>
+<script src="{{ url_for('sprache_js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% block skript %}{% endblock %}
 </body>

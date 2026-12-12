@@ -6,30 +6,30 @@
 'use strict';
 const GERAETE_BITS = ['kuehlen', 'heizung', 'befeuchter', 'entfeuchter', 'abluft', 'umluft', 'licht', 'uv'];
 const SPUREN = [
-  {geraet: 'kuehlen', name: 'Kühlung', farbe: '#3c6e8f'}, {geraet: 'heizung', name: 'Heizung', farbe: '#b4552c'},
-  {geraet: 'befeuchter', name: 'Befeuchter', farbe: '#4f7a3a'}, {geraet: 'entfeuchter', name: 'Entfeuchter', farbe: '#b7861b'},
-  {geraet: 'abluft', name: 'Abluft', farbe: '#7a6a9a'}, {geraet: 'umluft', name: 'Umluft', farbe: '#5f8f8a'},
-  {geraet: 'licht', name: 'Licht', farbe: '#c9a227'}, {geraet: 'uv', name: 'UV', farbe: '#8a4fa0'}];
+  {geraet: 'kuehlen', name: T('Kühlung'), farbe: '#3c6e8f'}, {geraet: 'heizung', name: T('Heizung'), farbe: '#b4552c'},
+  {geraet: 'befeuchter', name: T('Befeuchter'), farbe: '#4f7a3a'}, {geraet: 'entfeuchter', name: T('Entfeuchter'), farbe: '#b7861b'},
+  {geraet: 'abluft', name: T('Abluft'), farbe: '#7a6a9a'}, {geraet: 'umluft', name: T('Umluft'), farbe: '#5f8f8a'},
+  {geraet: 'licht', name: T('Licht'), farbe: '#c9a227'}, {geraet: 'uv', name: T('UV'), farbe: '#8a4fa0'}];
 const SERIEN = {
-  t: [{feld: 't', name: 'innen', farbe: '#b4552c', einheit: '°C'},
-      {feld: 't_aussen', name: 'außen', farbe: '#8a7b6c', breite: 1.5, einheit: '°C'},
-      {feld: 'soll_t', name: 'Soll', farbe: '#b4552c', strich: true, breite: 1.5, einheit: '°C'}],
-  rh: [{feld: 'rh', name: 'innen', farbe: '#3c6e8f', einheit: '%'},
-       {feld: 'rh_aussen', name: 'außen', farbe: '#8a7b6c', breite: 1.5, einheit: '%'},
-       {feld: 'soll_rh', name: 'Soll', farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}],
+  t: [{feld: 't', name: T('innen'), farbe: '#b4552c', einheit: '°C'},
+      {feld: 't_aussen', name: T('außen'), farbe: '#8a7b6c', breite: 1.5, einheit: '°C'},
+      {feld: 'soll_t', name: T('Soll'), farbe: '#b4552c', strich: true, breite: 1.5, einheit: '°C'}],
+  rh: [{feld: 'rh', name: T('innen'), farbe: '#3c6e8f', einheit: '%'},
+       {feld: 'rh_aussen', name: T('außen'), farbe: '#8a7b6c', breite: 1.5, einheit: '%'},
+       {feld: 'soll_rh', name: T('Soll'), farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}],
   // Okabe-Ito-Farben: auch bei Farbschwäche unterscheidbar, Legende nennt jeden Fühler
-  fl: [{feld: 'fleisch1', name: 'Fühler 1', farbe: '#D55E00', einheit: '°C'},
-       {feld: 'fleisch2', name: 'Fühler 2', farbe: '#0072B2', einheit: '°C'},
-       {feld: 'fleisch3', name: 'Fühler 3', farbe: '#009E73', einheit: '°C'},
-       {feld: 'fleisch4', name: 'Fühler 4', farbe: '#CC79A7', einheit: '°C'},
-       {feld: 't', name: 'Schrank', farbe: '#8a7b6c', breite: 1.5, einheit: '°C'}],
-  wa: [{feld: 'waage1', name: 'Waage 1', farbe: '#D55E00', einheit: 'g'},
-       {feld: 'waage2', name: 'Waage 2', farbe: '#0072B2', einheit: 'g'}]};
+  fl: [{feld: 'fleisch1', name: T('Fühler 1'), farbe: '#D55E00', einheit: '°C'},
+       {feld: 'fleisch2', name: T('Fühler 2'), farbe: '#0072B2', einheit: '°C'},
+       {feld: 'fleisch3', name: T('Fühler 3'), farbe: '#009E73', einheit: '°C'},
+       {feld: 'fleisch4', name: T('Fühler 4'), farbe: '#CC79A7', einheit: '°C'},
+       {feld: 't', name: T('Schrank'), farbe: '#8a7b6c', breite: 1.5, einheit: '°C'}],
+  wa: [{feld: 'waage1', name: T('Waage 1'), farbe: '#D55E00', einheit: 'g'},
+       {feld: 'waage2', name: T('Waage 2'), farbe: '#0072B2', einheit: 'g'}]};
 const RAND = {L: 88, R: 14, O: 10, U: 26};   // links Platz fuer Spurnamen, alle Diagramme gleich ausgerichtet
 const farbe = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const zahl = (v, n = 1) => v == null ? '–' : Number(v).toFixed(n).replace('.', ',');
-const uhr = t => new Date(t * 1000).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
-const datumUhr = t => new Date(t * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+const zahl = (v, n = 1) => v == null ? '–' : Number(v).toFixed(n).replace('.', DEZ);
+const uhr = t => new Date(t * 1000).toLocaleTimeString(LOKAL, {hour: '2-digit', minute: '2-digit'});
+const datumUhr = t => new Date(t * 1000).toLocaleString(LOKAL, {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
 const dauerText = s => s < 3600 ? Math.round(s / 60) + ' min' : zahl(s / 3600, 1) + ' h';
 
 let ausgeblendet;
@@ -106,7 +106,7 @@ function zeichneLinien(dg) {
   serien.forEach(s => D.daten.forEach(d => { if (d[s.feld] != null) werte.push(d[s.feld]); }));
   if (!werte.length) {
     c.fillStyle = farbe('--leise'); c.font = '16px sans-serif';
-    c.fillText(D.daten.length ? 'Alle Linien ausgeblendet' : 'Noch keine Messwerte', RAND.L, h / 2); return;
+    c.fillText(T(D.daten.length ? 'Alle Linien ausgeblendet' : 'Noch keine Messwerte'), RAND.L, h / 2); return;
   }
   let lo = Math.min(...werte), hi = Math.max(...werte);
   const r = Math.max(0.5, (hi - lo) * 0.1); lo -= r; hi += r;
@@ -140,7 +140,7 @@ const SPUR_H = 30;
 function zeichneSpuren(dg) {
   const spuren = SPUREN.filter(s => !ausgeblendet.has(dg.id + ':' + s.geraet));
   const {c, w, h} = vorbereiten(dg.canvas, Math.max(1, spuren.length) * SPUR_H + RAND.U + 6);
-  if (!spuren.length) { c.fillStyle = farbe('--leise'); c.font = '16px sans-serif'; c.fillText('Alle Spuren ausgeblendet', RAND.L, 20); return; }
+  if (!spuren.length) { c.fillStyle = farbe('--leise'); c.font = '16px sans-serif'; c.fillText(T('Alle Spuren ausgeblendet'), RAND.L, 20); return; }
   c.font = '12px sans-serif';
   spuren.forEach((s, i) => {
     const oben = 4 + i * SPUR_H, an = oben + 5, aus = oben + SPUR_H - 7;
@@ -170,18 +170,18 @@ function tooltip(dg, ev) {
     SPUREN.filter(s => !ausgeblendet.has(dg.id + ':' + s.geraet)).forEach(s => {
       const z = zustandBei(s.geraet, D.hoverZeit), el = document.createElement('div');
       const punkt = document.createElement('i'); punkt.style.background = z.an ? s.farbe : 'transparent'; punkt.style.borderColor = s.farbe;
-      const ende = z.offen ? 'jetzt' : uhr(z.bis);
-      el.append(punkt, `${s.name}: ${z.an ? 'ein' : 'aus'} ${uhr(z.von)}–${ende} (${dauerText(z.bis - z.von)})`);
+      const ende = z.offen ? T('jetzt') : uhr(z.bis);
+      el.append(punkt, `${s.name}: ${T(z.an ? 'ein' : 'aus')} ${uhr(z.von)}–${ende} (${dauerText(z.bis - z.von)})`);
       zeilen.push(el);
     });
   } else {
     const d = naechster(D.hoverZeit);
     dg.serien.filter(s => !ausgeblendet.has(dg.id + ':' + s.feld)).forEach(s => {
       const el = document.createElement('div'), punkt = document.createElement('i'); punkt.style.background = s.farbe;
-      el.append(punkt, `${s.name}: ${d && d[s.feld] != null ? zahl(d[s.feld], s.einheit === '%' ? 1 : 2) + ' ' + s.einheit : 'keine Messwerte'}`); zeilen.push(el);
+      el.append(punkt, `${s.name}: ${d && d[s.feld] != null ? zahl(d[s.feld], s.einheit === '%' ? 1 : 2) + ' ' + s.einheit : T('keine Messwerte')}`); zeilen.push(el);
     });
     const laufen = SPUREN.filter(s => zustandBei(s.geraet, D.hoverZeit).an).map(s => s.name);
-    const el = document.createElement('div'); el.className = 'leise'; el.textContent = 'läuft: ' + (laufen.join(', ') || 'nichts'); zeilen.push(el);
+    const el = document.createElement('div'); el.className = 'leise'; el.textContent = T('läuft: {was}', {was: laufen.join(', ') || T('nichts')}); zeilen.push(el);
   }
   tip.replaceChildren(...zeilen); tip.hidden = false;
   const box = dg.canvas.parentElement.getBoundingClientRect(), cb = dg.canvas.getBoundingClientRect();
@@ -199,7 +199,7 @@ function legende(dg) {
   box.replaceChildren(...eintraege.map(e => {
     const b = document.createElement('button'), i = document.createElement('i');
     b.type = 'button'; b.className = 'legende-knopf'; i.style.background = e.farbe; if (e.strich) i.classList.add('strich');
-    b.append(i, e.name); b.title = 'Ein-/ausblenden';
+    b.append(i, e.name); b.title = T('Ein-/ausblenden');
     const k = dg.id + ':' + e.key;
     b.classList.toggle('aus', ausgeblendet.has(k)); b.setAttribute('aria-pressed', String(!ausgeblendet.has(k)));
     b.addEventListener('click', () => {

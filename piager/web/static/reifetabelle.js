@@ -10,13 +10,13 @@ function zeile(s) {
   const td = (...el) => { const d = document.createElement('td'); d.append(...el); tr.append(d); };
   td(document.createTextNode(''));
   const sel = document.createElement('select'); sel.name = 'modus';
-  const leer = new Option('wie vorher', ''); sel.add(leer);
-  Object.entries(modi).forEach(([k, v]) => sel.add(new Option(v, k, false, String(s.modus) === k)));
+  const leer = new Option(T('wie vorher'), ''); sel.add(leer);
+  Object.entries(modi).forEach(([k, v]) => sel.add(new Option(T(v), k, false, String(s.modus) === k)));
   td(sel);
   td(feld('soll_temperatur', s.soll_temperatur, {type: 'number', step: 0.1, min: -2, max: 30}));
   td(feld('soll_feuchte', s.soll_feuchte, {type: 'number', step: 1, min: 20, max: 95}));
-  td(feld('umluft_ein', s.umluft_ein, {type: 'number', min: 0, max: 1440, placeholder: 'ein'}), feld('umluft_aus', s.umluft_aus, {type: 'number', min: 0, max: 1440, placeholder: 'aus'}));
-  td(feld('abluft_ein', s.abluft_ein, {type: 'number', min: 0, max: 1440, placeholder: 'ein'}), feld('abluft_aus', s.abluft_aus, {type: 'number', min: 0, max: 1440, placeholder: 'aus'}));
+  td(feld('umluft_ein', s.umluft_ein, {type: 'number', min: 0, max: 1440, placeholder: T('ein')}), feld('umluft_aus', s.umluft_aus, {type: 'number', min: 0, max: 1440, placeholder: T('aus')}));
+  td(feld('abluft_ein', s.abluft_ein, {type: 'number', min: 0, max: 1440, placeholder: T('ein')}), feld('abluft_aus', s.abluft_aus, {type: 'number', min: 0, max: 1440, placeholder: T('aus')}));
   td(feld('stunden', s.stunden ?? 24, {type: 'number', min: 1, max: 8760, required: true}));
   td(feld('notiz', s.notiz));
   const weg = document.createElement('button'); weg.type = 'button'; weg.textContent = '✕'; weg.className = 'klein';

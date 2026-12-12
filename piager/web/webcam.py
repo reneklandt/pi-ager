@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Webcam (Original webcam.php mit fswebcam): Bild nur beim Aufruf, hoechstens alle 5 s neu."""
+import html
 import os
 import shutil
 import subprocess
@@ -15,7 +16,14 @@ PLATZHALTER = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><r
 
 
 def _platzhalter(z1, z2=''):
-    return Response(PLATZHALTER.format(z1, z2), mimetype='image/svg+xml', headers={'Cache-Control': 'no-store'})
+    try:                                    # Sprache der Oberflaeche (Englisch: Texte uebersetzen)
+        from flask import g
+        from . import sprache
+        sp = g.get('sprache', 'de')
+        z1, z2 = sprache.text(z1, sp), sprache.text(z2, sp)
+    except Exception:
+        pass
+    return Response(PLATZHALTER.format(html.escape(z1), html.escape(z2)), mimetype='image/svg+xml', headers={'Cache-Control': 'no-store'})
 
 
 def bild(einst, ziel):

@@ -3,6 +3,10 @@
 {% if text %}<details class="hilfe"><summary>{{ titel }}</summary><div class="hilfetext">{{ text }}</div></details>{% endif %}
 {%- endmacro %}
 
+{% macro anleitung(titel='Anleitung') -%}
+<details class="hilfe anleitung"><summary>{{ titel }}</summary><div class="hilfetext">{{ caller() }}</div></details>
+{%- endmacro %}
+
 {% macro bereich(f) -%}
 {% if f.min is not none and f.max is not none %}<span class="bereich">{{ '%g'|format(f.min) }} bis {{ '%g'|format(f.max) }} {{ f.einheit }}</span>{% endif %}
 {%- endmacro %}

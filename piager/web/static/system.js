@@ -2,7 +2,7 @@
 'use strict';
 (function () {
   const box = document.getElementById('update-status'); if (!box) return;
-  const PHASEN = {pruefen: 'Prüfen', sichern: 'Sichern', auspacken: 'Auspacken', umschalten: 'Umschalten', fertig: 'Fertig', fehler: 'Fehler'};
+  const PHASEN = {pruefen: T('Prüfen'), sichern: T('Sichern'), auspacken: T('Auspacken'), umschalten: T('Umschalten'), laden: T('Laden'), fertig: T('Fertig'), fehler: T('Fehler')};
   let zuletzt = null, fehlschlaege = 0;
   async function abfragen() {
     try {
@@ -30,7 +30,7 @@
 (function () {
   const karte = document.getElementById('kalibrierung'); if (!karte) return;
   const stand = karte.dataset.stand;
-  const zeitText = t => new Date(t * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}).replace(',', '');
+  const zeitText = t => new Date(t * 1000).toLocaleString(LOKAL, {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}).replace(',', '');
   async function abfragen() {
     let sk;
     try { sk = ((await (await fetch('/api/zustand', {cache: 'no-store'})).json()) || {}).schrankkalibrierung || {}; }
@@ -39,7 +39,7 @@
     if (sk.aktiv !== undefined && neu !== stand && !(stand.startsWith('False') && !sk.aktiv) && !(stand === '||0|' && !sk.aktiv)) { location.reload(); return; }
     const seit = karte.querySelector('[data-kal="seit"]'); if (seit && sk.seit_min != null) seit.textContent = sk.seit_min;
     const ph = karte.querySelector('[data-kal="phase"]');
-    if (ph && sk.phase_name) ph.textContent = `${sk.phase_name} ${String(sk.ziel).replace('.', ',')} °C` + (sk.takte ? ` · Takte ${sk.takte}` : '');
+    if (ph && sk.phase_name) ph.textContent = `${sk.phase_name} ${String(sk.ziel).replace('.', DEZ)} °C` + (sk.takte ? ' · ' + T('Takte {n}', {n: sk.takte}) : '');
     const ol = document.getElementById('kal-protokoll');
     if (ol && sk.protokoll) {
       ol.replaceChildren(...sk.protokoll.slice().reverse().map(e => {
@@ -47,7 +47,7 @@
         z.className = 'leise'; z.textContent = zeitText(e.zeit); li.append(z, ' ' + e.text); return li;
       }));
       const sum = ol.parentElement.querySelector('summary');
-      if (sum) sum.textContent = `Protokoll (${sk.protokoll_alle} Einträge, neueste oben)`;
+      if (sum) sum.textContent = T('Protokoll ({n} Einträge, neueste oben)', {n: sk.protokoll_alle});
     }
     setTimeout(abfragen, sk.aktiv ? 15000 : 10000);   // auch ohne Lauf: Start per Knopf erkennen
   }
