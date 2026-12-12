@@ -290,5 +290,5 @@ table.ereignisse th { white-space: nowrap; }
 .layout-wahl select { font-size: .8rem; padding: .1rem .3rem; border-radius: 6px; }
 
 /* Kalibrierung */
-table.kalib td, table.kalib th { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .9rem; }
+table.kalib td, table.kalib th { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .85rem; padding-left: .4rem; padding-right: .4rem; }
 table.kalib th { font-size: .8rem; }

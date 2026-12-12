@@ -47,7 +47,7 @@
     <p>Status: <b>läuft seit {{ sk.seit_min }} min</b> · Stufe {{ sk.stufe if sk.phase != 'heiztest' else sk.stufen }} von {{ sk.stufen }}
       · {{ sk.phase_name }} {{ '%g'|format(sk.ziel) }} °C{% if sk.takte %} · Takte {{ sk.takte }}{% endif %}</p>
     {% elif erg %}
-    <p>Letzte Kalibrierung: <b>{{ erg.status }}</b>{% if erg.ende %} am {{ erg.ende|zeit }}{% endif %}{% if erg.grund %} ({{ erg.grund }}){% endif %}{% if erg.ende and erg.start %}, Dauer {{ '%.1f'|format((erg.ende - erg.start) / 3600) }} h{% endif %}{% if erg.uebernommen %} · <b>als Startwerte übernommen</b>{% endif %}</p>
+    <p>Letzte Kalibrierung: <b>{{ erg.status }}</b>{% if erg.ende %} am {{ erg.ende|zeit }}{% endif %}{% if erg.grund %} ({{ erg.grund }}){% endif %}{% if erg.ende and erg.start %}, Dauer {{ ((erg.ende - erg.start) / 3600)|zahl1 }} h{% endif %}{% if erg.uebernommen %} · <b>als Startwerte übernommen</b>{% endif %}</p>
     {% else %}
     <p>Status: <b>noch nie kalibriert</b></p>
     {% endif %}
@@ -73,7 +73,7 @@
           <td>Heizung</td><td>{{ (hz.nachlauf|zahl2 ~ ' °C') if hz.nachlauf is not none else '–' }}</td><td colspan="6"></td><td class="klein">{{ hz.status }}</td></tr>
       {% endif %}</tbody>
     </table></div>
-    {% if erg.startwerte %}<p class="leise klein">Übernommene Startwerte – Temperatur: {% for st, w in erg.startwerte.temperatur|dictsort %}außen {{ st }} °C: {% for k, v in w|dictsort %}{{ k|replace('_', ' ') }} {{ v|zahl2 }}{{ ', ' if not loop.last }}{% endfor %}{{ '; ' if not loop.last }}{% endfor %}{% if erg.startwerte.feuchte %} · Befeuchter: {% for k, v in erg.startwerte.feuchte|dictsort %}{{ k|replace('bef_aus@', '') }} °C {{ v|zahl1 }} %{{ ', ' if not loop.last }}{% endfor %}{% endif %}</p>{% endif %}
+    {% if erg.startwerte %}<p class="leise klein">Übernommene Startwerte (Nachlauf, wie weit Temperatur bzw. Feuchte nach dem Schalten noch weiterläuft) – {{ erg.startwerte|startwerte }}</p>{% endif %}
     {% endif %}
     <div class="knopfreihe">
       {% if sk.aktiv %}<button data-aktion="schrankkalibrierung_abbruch" data-bestaetigen="Kalibrierung abbrechen? Die Regelung läuft danach normal weiter.">Abbrechen</button>

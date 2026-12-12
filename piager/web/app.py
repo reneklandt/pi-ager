@@ -182,6 +182,35 @@ def erzeugen():
             vorzeichen, m = ('+' if m > 0 else '−' if m < 0 else ''), abs(m)
         return vorzeichen + _zahl(m, stellen) + einheit
 
+    @app.template_filter('startwerte')
+    def startwerte_filter(sw):
+        """uebernommene Startwerte der Kalibrierung lesbar, je Abstand aussen-soll (Stufe der Regelung)"""
+        namen = {'kuehlen_aus': 'Kompressor aus', 'kuehlen_ein': 'Kompressor ein',
+                 'heizen_aus': 'Heizung aus', 'heizen_ein': 'Heizung ein'}
+
+        def zahl(st):
+            try:
+                return float(st)
+            except ValueError:
+                return -999.0
+
+        teile = []
+        for st in sorted((sw or {}).get('temperatur', {}), key=zahl, reverse=True):
+            werte = sw['temperatur'][st]
+            if st == 'ohne':
+                kopf = 'ohne Außenfühler'
+            else:
+                d = int(zahl(st))
+                kopf = 'außen wie innen' if d == 0 else f'außen {abs(d)} K {"wärmer" if d > 0 else "kälter"}'
+            teile.append(kopf + ': ' + ', '.join(f'{namen.get(k, k)} {_zahl(v, 2)} °C' for k, v in sorted(werte.items())))
+        text = '; '.join(teile)
+        f = (sw or {}).get('feuchte', {})
+        if f:
+            fs = sorted(f.items(), key=lambda kv: zahl(kv[0].split('@')[-1]), reverse=True)
+            text += (' · ' if text else '') + 'Befeuchter: ' + ', '.join(
+                f'um {k.split("@")[-1]} °C {_zahl(v, 1)} %' for k, v in fs)
+        return text
+
     @app.after_request
     def sicherheit(antwort):
         antwort.headers['X-Frame-Options'] = 'DENY'

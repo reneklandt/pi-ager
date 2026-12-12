@@ -6,7 +6,7 @@
   {{ hilfe('Eine Reifetabelle besteht aus Schritten mit Betriebsart, Sollwerten, Umluft/Abluft und Dauer. Der Pi-Ager arbeitet sie nacheinander ab. Die Tabellen liegen als Dateien in /etc/pi-ager/reifetabellen und überstehen Updates. Der Fortschritt übersteht Neustarts.') }}
   {% if zustand.reifetabelle %}
   <div class="hinweis">Läuft: <b>{{ zustand.reifetabelle.name }}</b>, Schritt {{ zustand.reifetabelle.schritt }} von {{ zustand.reifetabelle.schritte }},
-    noch {{ '%.1f'|format(zustand.reifetabelle.rest_gesamt_h / 24) }} Tage.
+    noch {{ (zustand.reifetabelle.rest_gesamt_h / 24)|zahl1 }} Tage.
     <div class="knopfreihe"><a class="knopf" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Beenden unter Einstellungen → Betrieb</a></div>
   </div>
   {% endif %}
@@ -16,7 +16,7 @@
     <tr>
       <td><a href="{{ url_for('reifetabelle', name=t.name) }}">{{ t.name }}</a><div class="leise klein">{{ t.beschreibung }}</div></td>
       <td>{{ t.schritte if not t.fehler else 'fehlerhaft' }}</td>
-      <td>{% if not t.fehler %}{{ '%.1f'|format(t.stunden / 24) }} Tage{% endif %}</td>
+      <td>{% if not t.fehler %}{{ (t.stunden / 24)|zahl1 }} Tage{% endif %}</td>
       <td>
         <a class="knopf klein" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Starten unter Einstellungen</a>
       </td>
