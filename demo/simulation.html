@@ -2,7 +2,7 @@
 <div class="raster">
 <div class="karte breit">
   <h2>Schrank und Umgebung</h2>
-  <p class="leise">Gerechnet wird im Browser mit dem Schrankmodell des Pi-Ager und den Schaltpunkten seiner Regelung. Das Lernen der echten Regelung und das Abtauen fehlen hier, deshalb schaltet der echte Pi-Ager nach ein paar Stunden meist etwas ruhiger.</p>
+  <p class="leise">Gerechnet wird im Browser mit dem Schrankmodell des Pi-Ager und den Schaltpunkten seiner Regelung. Das Lernen der echten Regelung und das Abtauen fehlen hier, deshalb schaltet der echte Pi-Ager nach ein paar Stunden meist etwas ruhiger. Jede Änderung wird sofort neu gerechnet und im Browser gemerkt. Sollwerte und Hysteresen, die man in der Demo unter Einstellungen oder im Sollwert-Dialog der Übersicht speichert, gelten hier gleich mit.</p>
   <form id="sim-form">
     <div class="knopfreihe">
       <span class="leise">Vorlagen:</span>
@@ -28,8 +28,9 @@
       <label><span><input type="checkbox" name="vereisung" checked> Verdampfer vereist</span></label>
       <label><span><input type="checkbox" name="entfeuchter" checked> Entfeuchter vorhanden</span></label>
     </div>
-    <div class="knopfreihe"><button class="haupt">Rechnen</button></div>
+    <div class="knopfreihe"><button class="haupt">Rechnen</button><button type="button" id="sim-zuruecksetzen">Standardwerte</button></div>
   </form>
+  <p class="hinweis" id="sim-uebernommen" hidden>Sollwerte und Hysteresen kommen aus den Einstellungen dieser Demo. Was dort gespeichert wird, gilt hier gleich mit.</p>
   <p class="leise klein">Erwärmung: So schnell wird der ausgeschaltete Schrank wärmer, wenn es draußen 10 K wärmer ist. Gut gedämmter Kühlschrank etwa 1,3 K/h, einfacher etwa 2,4 K/h. Messen lässt es sich am eigenen Schrank: Kompressor aus, Tür zu, eine Stunde warten.</p>
 </div>
 <div class="karte breit">

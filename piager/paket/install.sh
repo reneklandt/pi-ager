@@ -157,9 +157,7 @@ if [ $PIP = 1 ] && [ $SIM = 0 ]; then
   # nur fuer DHT11/22 und SHT75 noetig - ohne Internet nicht schlimm
   "$BASIS/venv/bin/pip" install -q --disable-pip-version-check adafruit-circuitpython-dht pi-sht1x \
     || warnung "DHT-/SHT75-Bibliotheken nicht installiert (nur für diese Sensoren nötig)"
-  # nur fuer das Uebertragen der Display-Firmware (wie im Original: nextion-fw-upload)
-  "$BASIS/venv/bin/pip" install -q --disable-pip-version-check nextion \
-    || warnung "nextion-fw-upload nicht installiert (nur für die Display-Firmware nötig)"
+  # Display-Firmware: eigener Uploader (piager/werkzeuge/nextion_flash.py) mit python3-serial, kein pip-Paket
 fi
 "$BASIS/venv/bin/python" -m compileall -q "$ZIEL/piager" >/dev/null || true
 (cd "$ZIEL" && PIAGER_HARDWARE=sim "$BASIS/venv/bin/python" -c 'import piager.core.dienst, piager.web.app, piager.werkzeuge.update') \

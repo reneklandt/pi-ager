@@ -421,7 +421,7 @@ def auftrag():
                 nfs_ausfuehren()
         elif a.get('aktion') == 'display':
             if a.get('quelle') == 'eingebaut':
-                display_firmware(eingebaute_firmware(a.get('typ')), behalten=True)
+                display_firmware(eingebaute_firmware(a.get('typ')), behalten=True, typ=a.get('typ'))
             else:
                 display_firmware(_pfad(d, 'eingang', 'display.tft'))
         elif a.get('aktion') == 'zurueck':
@@ -459,21 +459,25 @@ def eingebaute_firmware(typ):
     return None
 
 
-def display_firmware(datei, behalten=False):
-    """Nextion-Firmware (.tft) uebertragen wie das Original (nextion-fw-upload aus dem Paket „nextion“)"""
+def display_firmware(datei, behalten=False, typ=None, port='/dev/serial0'):
+    """Nextion-Firmware (.tft) uebertragen wie das Original (Fortschritt in Prozent im Update-Status)"""
+    from . import nextion_flash
     if not datei or not os.path.isfile(datei):
         raise Fehler('Firmware-Datei für diesen Display-Typ nicht gefunden.')
-    werkzeug = shutil.which('nextion-fw-upload') or _pfad(BASIS, 'venv', 'bin', 'nextion-fw-upload')
-    if not os.path.exists(werkzeug):
-        raise Fehler('nextion-fw-upload fehlt (pip-Paket „nextion“, wird von install.sh eingerichtet).')
-    status('auspacken', 'Firmware wird auf das Display übertragen …')
+    name = DISPLAY_TYPEN.get(int(typ)) if str(typ or '').isdigit() else None
+    status('display', 'Verbindung zum Display wird aufgebaut …', fortschritt=0)
     _systemctl('stop', 'piager-nextion')
     try:
-        r = subprocess.run([werkzeug, '-ub', '115200', '/dev/serial0', datei], capture_output=True, text=True,
-                           timeout=1800)
-        if r.returncode != 0:
-            raise Fehler(f'Übertragung fehlgeschlagen: {(r.stderr or r.stdout).strip()[-300:]}')
-        status('fertig', 'Firmware übertragen. Das Display startet neu.', True)
+        def melden(p):
+            status('display', f'Firmware wird übertragen: {p} %', fortschritt=p)
+        try:
+            r = nextion_flash.flashen(datei, port=port, typ=name, fortschritt=melden)
+        except nextion_flash.Fehler as e:
+            raise Fehler(str(e))
+        except OSError as e:
+            raise Fehler(f'Übertragung fehlgeschlagen: {e}')
+        status('fertig', f"Firmware übertragen ({r['modell'] or 'Display'}). Das Display startet neu.", True,
+               fortschritt=100)
     finally:
         if not behalten and os.path.exists(datei):
             os.remove(datei)

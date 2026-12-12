@@ -149,7 +149,8 @@ class Waage:
         return {'aktiv': bool(e.get('aktiv')), 'wert': None if self.wert is None else round(self.wert, 1),
                 'zeit': self.zeit, 'fehler': self.fehler, 'startgewicht': start, 'verlust': verlust,
                 'kalibrierung': self.kal_schritt, 'kalibrierung_text': SCHRITT.get(self.kal_schritt, ''),
-                'tara': self.tara_laeuft}
+                'tara': self.tara_laeuft, 'referenz': round(e.get('referenz') or 1, 3),
+                'gewicht_kalibrierung': self.kal_gewicht}
 
     # ---- Lesefaden
     def _messen(self, n, nullpunkt=None, referenz=None):

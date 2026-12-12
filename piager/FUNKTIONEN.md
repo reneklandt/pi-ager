@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.2 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.3 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -83,6 +83,11 @@ Stand: Version 4.1.3-mod 1.2 (alle Funktionen des Originals, Oberfläche Deutsch
 - Kalibrierung seit 2026.12.6: **unterbrechen und fortsetzen** (Knopf; Stopp der Regelung, Sensorausfall und Neustart unterbrechen ebenfalls, nach Sensorausfall und Neustart geht es von selbst weiter). Während der Pause regelt der Pi-Ager normal, fertige Temperaturen bleiben erhalten (`/var/lib/pi-ager/kalibrierung_lauf.json`), die angefangene wird wiederholt. **Protokoll** jedes Schritts live unter System, **Bericht** als Text (Tabelle + Protokoll) und Tabelle als CSV zum Herunterladen. Ist das Ziel beim Anfahren absehbar erreichbar, verlängert sich das Zeitlimit bis zum Doppelten. Dauer im Modell 26–34 h.
 - Neu **Über** (Fuß jeder Seite): Verweis auf das Original, das Thema im Grillsportverein und die Ersteller (GitHub und Forum), Lizenz.
 - Versionsnummer seit 4.1.3-mod 1.0: Stand des Originals + „-mod“ + eigene Zählung. Die Entwicklungsstände 2026.12.x-MOD gelten beim Online-Update als älter.
+- Seit 4.1.3-mod 1.3:
+  - **Waagen-Wizard** (`/system/waage`) wie Original scale_wizzard.php: Waage wählen → leer messen → Gewicht eingeben → Ergebnis mit Anzeige und Referenzwert, Schrittanzeige, Seite aktualisiert sich selbst.
+  - **Display-Firmware** mit eigenem Uploader (`piager/werkzeuge/nextion_flash.py`, Nextion-Upload-Protokoll v1.1, pyserial): Fortschritt in Prozent als Balken wie im Original, Typwahl direkt neben dem Knopf, Abbruch, wenn das Display ein anderes Modell meldet. Das pip-Paket „nextion“ 3.0.0 bricht beim Upload mit TypeError ab und meldet trotzdem Erfolg; es wird nicht mehr installiert.
+  - **Bluetooth-Geräte suchen** (System → Zubehör): Liste aller Geräte mit Namen, MiThermometer mit Werten, Xiaomi mit Werksfirmware markiert, „Übernehmen“ trägt den Sensor ein (neu, im Original nur Kommandozeile).
+  - **Demo:** Sollwerte und Hysteresen aus den Demo-Einstellungen und dem Sollwert-Dialog gelten sofort für „Selbst simulieren“; Eingaben werden beim Tippen gerechnet und im Browser gemerkt.
 - Seit 4.1.3-mod 1.2:
   - **Alle übrigen Anleitungen aus den Hilfetexten des Originals:** Telegram-Bot, Pushover und E-Mail einrichten, Ereignisse und Summer (Benachrichtigungen), Fleischfühler und Stromsensor LEM HO 6-P/SP33 mit 3 Windungen und Platinenversionen (Fleischfühler und Strom), MQTT-Themen (Anbindung), NFS-Freigabe vorbereiten (Sicherung).
 - Seit 4.1.3-mod 1.1:

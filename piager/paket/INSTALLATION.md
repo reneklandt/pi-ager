@@ -2,10 +2,11 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.2** (technisch `4.1.3-mod-1.2`)
+> **Versionsstand: 4.1.3-mod 1.3** (technisch `4.1.3-mod-1.3`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und mit einer Testinstallation. **Noch nicht an echter Hardware**: Fleischfühler, Waagen, Nextion-Display und die Boot-Einstellungen eines frischen Raspi sind nach dem Original nachgebaut, aber erst am echten Pi-Ager geprüft, wenn er wieder läuft. Die ersten Tage bitte beobachten.
 > - Oberfläche auf Deutsch und Englisch (Auswahl unter Einstellungen → System oder unten auf jeder Seite).
+> - Neu in 1.3: Waagen-Wizard Schritt für Schritt wie im Original (System → Zubehör), Display-Firmware mit eigenem Uploader und Fortschrittsbalken in Prozent (das pip-Paket „nextion“ 3.0.0 bricht beim Upload ab und meldet trotzdem Erfolg, es wird nicht mehr installiert), Bluetooth-Geräte suchen und das MiThermometer per Knopf übernehmen.
 > - Neu in 1.2: alle übrigen Anleitungen aus den Hilfetexten des Originals direkt in den Einstellungen – Telegram-Bot, Pushover, E-Mail, Ereignisse und Summer, Fleischfühler und Stromsensor (LEM HO 6-P/SP33 für 3,3 V, Leitung dreimal durch den Sensor), MQTT-Themen, NFS-Freigabe.
 > - Neu in 1.1: Anleitungen zu Waage, Nextion-Display und MiThermometer unter System → Zubehör, Display-Firmware des Originals im Paket, MiThermometer auch mit BTHome, Waage zeigt nach dem Kalibrieren sofort richtig an.
 
@@ -61,9 +62,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
     4. Neu verbinden. Der Sensor heißt jetzt ATC_xxxxxx (die letzten drei Bytes der MAC, vorne immer A4:C1:38).
     5. Das Werbeformat einstellen, „Send Config“ und danach unbedingt „Disconnect“ drücken. Solange das Flashtool verbunden ist, sendet der Sensor nichts.
   - Die ausführliche Anleitung steht in der Oberfläche unter System → Zubehör.
-  - Den Sensor suchen mit `sudo piager-mi-suchen`. Das zeigt 30 s lang alle Sensoren in Reichweite mit Namen, Werten und Akku.
-  - Den Namen trägt man unter Einstellungen → Sensoren → „MiThermometer“ ein. Aus der alten Datenbank wird er übernommen.
-  - Dann bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen.
+  - Den Sensor suchen unter System → Zubehör → „Geräte suchen“: 30 s lang erscheinen alle Bluetooth-Geräte mit Namen, Sensoren mit Werten, Akku und Signal. Ein Xiaomi-Sensor mit Werksfirmware wird als solcher markiert. „Übernehmen“ trägt den Sensor ein und macht ihn zum Außensensor, falls noch keiner gewählt ist. Auf der Kommandozeile geht das mit `sudo piager-mi-suchen`.
+  - Von Hand: den Namen unter Einstellungen → Sensoren → „MiThermometer“ eintragen (aus der alten Datenbank wird er übernommen), dann bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen.
   - Der Dienst `piager-mi` empfängt die Werte. Werte älter als 10 Minuten gelten als Sensorausfall.
 
 ## Zubehör
@@ -71,10 +71,10 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 - **Fleischfühler (MCP3204):** bis zu vier Thermometer an den Buchsen 1–4, 17 Typen wie im Original (Fantast, Maverick, iGrill2, ThermoWorks, ET-73 …). Typ je Buchse unter Einstellungen → Fleischfühler und Strom.
 - **Stromsensor LEM HO 6-P (AC/DC) an Buchse 4:** misst den Strom des Kompressors. Wie im Original meldet der Pi-Ager „Kühlung läuft nicht“, wenn die letzten drei Schaltzustände „an“ sind und kaum Strom fließt, und „Kompressor läuft, obwohl aus“ im umgekehrten Fall. Schwelle 1,0 A, Wiederholung alle 15 min.
 - **Waagen (HX711):** Tara und Kalibrieren unter System → Zubehör. Mit Startgewicht zeigt die Übersicht den Gewichtsverlust in %. Diagramm unter Diagramme.
-  - Kalibrieren wie der Waagen-Wizard des Originals:
-    1. Alles abnehmen, „Kalibrieren“ drücken. Die Waage misst leer.
-    2. Ein bekanntes Gewicht anhängen, z. B. 1 kg Zucker.
-    3. Das Gewicht in g eingeben und „Gewicht liegt auf“ drücken.
+  - Kalibrieren mit dem Waagen-Wizard (System → Zubehör → „Waagen-Wizard starten“ oder Einstellungen → Waagen), wie im Original Schritt für Schritt:
+    1. Waage wählen, alles abnehmen, „Waage ist leer – weiter“. Die Waage misst leer.
+    2. Ein bekanntes Gewicht anhängen, z. B. 1 kg Zucker, das Gewicht in g eingeben, „Gewicht hängt – weiter“.
+    3. Ergebnis: angezeigtes Gewicht und neuer Referenzwert. Gewicht abnehmen.
   - Referenzwert und Nullpunkt werden berechnet und gespeichert, ein Tara danach ist nicht nötig.
   - Typische Referenzwerte (Original): 10-kg-Zelle 205, 20 kg 102, 20 kg Edelstahl 186, 50 kg Edelstahl 74.
 - **MQTT:** alle 5 s, Themen wie im Original (`<Rechnername>/status/temperature_avg`, `…/status_cooling_compressor`, `…/scale1` usw.).
@@ -84,7 +84,7 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Die Firmware des Originals für alle sechs Typen ist im Paket enthalten (NX3224K/F/T 024/028).
   - Einrichten:
     1. Einstellungen → MQTT, Webcam, Display: Display einschalten und den Typ wählen. Er steht auf der Rückseite des Displays.
-    2. System → Zubehör → „Firmware übertragen“ (nextion-fw-upload, 115200 Baud, 3–10 min).
+    2. System → Zubehör → „Firmware übertragen“ (eigener Uploader mit Fortschrittsanzeige wie im Original, 115200 Baud, 3–10 min).
   - Die Regelung läuft dabei weiter. Eigene Firmware: .tft oder, wie im Original, eine .zip mit pi-ager.tft.
   - Ohne Pi: Die .tft auf eine microSD (FAT32) kopieren und ins Display stecken.
 - **Meldung „Schaltzustand geändert“** (Original GPIO_status_changed): Einstellungen → MQTT, Webcam, Display (Expertenansicht).
@@ -183,7 +183,7 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 |---|---|
 | Weboberfläche nicht erreichbar | `systemctl status piager-web`, Port belegt? (`sudo ss -ltnp`) |
 | „Sensorfehler“ | `sudo i2cdetect -y 3`, Sensortyp unter Einstellungen → Sensoren, Protokoll |
-| MiThermometer ohne Werte | `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
+| MiThermometer ohne Werte | System → Zubehör → „Geräte suchen“ oder `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
 | Relais schalten nicht | Läuft die Regelung? (Einstellungen → Betrieb). Relaistest unter System bei gestoppter Regelung |
 | Update hängt | System → Protokoll → Update, oder `journalctl -u piager-update` |
 | „GitHub verweigert den Zugriff“ | Token fehlt, abgelaufen oder ohne „Contents: Read-only“ für das Projekt |

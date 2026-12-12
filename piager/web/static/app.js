@@ -29,17 +29,23 @@ document.addEventListener('click', async ev => {
   const r = await sende('/aktion/' + b.dataset.aktion, b.dataset.werte ? JSON.parse(b.dataset.werte) : {});
   b.disabled = false;
   if (r) meldung(r.ok ? T('Befehl gesendet: {was}', {was: b.textContent.trim()}) : T('Fehler'), !r.ok);
-  if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => location.reload(), 2500);
+  if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => waageNeu(b.dataset.werte ? JSON.parse(b.dataset.werte).waage : 0), 2500);
 });
 
+// im Waagen-Wizard bei der gewaehlten Waage bleiben
+function waageNeu(nr) {
+  if (location.pathname.endsWith('/system/waage') && nr) location.href = location.pathname + '?waage=' + nr;
+  else location.reload();
+}
 // Waage kalibrieren: Gewicht eingeben (Original calibrate_scale Schritt 2 -> 3)
 document.querySelectorAll('form[data-waage-kalib]').forEach(f => f.addEventListener('submit', async ev => {
   ev.preventDefault();
   const r = await sende('/aktion/waage_kalibrieren', {waage: +f.dataset.waageKalib, schritt: 'gewicht', gewicht: +f.gewicht.value});
-  if (r) { meldung(r.ok ? T('Wird gemessen …') : T('Fehler'), !r.ok); setTimeout(() => location.reload(), 4000); }
+  if (r) { meldung(r.ok ? T('Wird gemessen …') : T('Fehler'), !r.ok); setTimeout(() => waageNeu(+f.dataset.waageKalib), 4000); }
 }));
 // laufende Waagen-Schritte: Seite aktuell halten
 if (document.querySelector('[data-waage-laeuft]')) setTimeout(() => location.reload(), 4000);
+else if (document.querySelector('[data-waage-laeuft-langsam]')) setTimeout(() => location.reload(), 8000);
 
 document.addEventListener('submit', ev => {
   const f = ev.target;

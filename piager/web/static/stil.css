@@ -310,3 +310,20 @@ pre.notiz { white-space: pre-wrap; font-size: .85rem; max-height: 16rem; overflo
 input.kurz { width: 9rem; }
 .ueber-liste td:first-child { white-space: nowrap; padding-right: 1rem; }
 .ueber-liste td { overflow-wrap: anywhere; }
+
+/* Waagen-Wizard (wie Original scale_wizzard) */
+.wizard-schritte { display: flex; gap: .5rem; list-style: none; padding: 0; margin: .5rem 0 1rem; counter-reset: schritt; flex-wrap: wrap; }
+.wizard-schritte li { counter-increment: schritt; flex: 1 1 8rem; padding: .4rem .6rem; border: 1px solid var(--linie); border-radius: 6px; color: var(--leise, #888); }
+.wizard-schritte li::before { content: counter(schritt) ". "; font-weight: bold; }
+.wizard-schritte li.aktiv { border-color: var(--akzent); color: var(--text); font-weight: bold; }
+.wizard-schritte li.erledigt { color: var(--text); }
+.wizard-schritte li.erledigt::after { content: " ✓"; }
+.drehen { display: inline-block; width: 1em; height: 1em; border: 2px solid var(--linie); border-top-color: var(--akzent); border-radius: 50%; animation: drehen 1s linear infinite; vertical-align: middle; }
+@keyframes drehen { to { transform: rotate(360deg); } }
+/* Fortschritt der Display-Firmware (wie Original-Fortschrittsbalken) */
+.fw-fortschritt { display: flex; align-items: center; gap: .6rem; margin: .5rem 0; }
+.fw-fortschritt[hidden] { display: none; }
+.fw-fortschritt progress { flex: 1; height: 1.2rem; accent-color: var(--akzent); }
+/* Bluetooth-Liste */
+.bt-art { font-size: .85em; padding: .1rem .4rem; border-radius: 4px; border: 1px solid var(--linie); white-space: nowrap; }
+.bt-art.mi { border-color: var(--akzent); }

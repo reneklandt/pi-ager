@@ -26,6 +26,23 @@ os.makedirs(os.path.join(D, 'var', 'update', 'eingang'), exist_ok=True)
 sys.path.insert(0, WURZEL)
 from piager.web import app as webapp, auth, sprache                       # noqa: E402
 from piager.settings import store, schema                                 # noqa: E402
+from piager.core import austausch                                         # noqa: E402
+
+# Beispiel-Geraete fuer „Geraete suchen“ (System → Zubehoer)
+_jetzt = __import__('time').time()
+os.makedirs(os.path.join(D, 'run'), exist_ok=True)
+BLUETOOTH = {'zeit': _jetzt, 'suche_bis': 0, 'fehler': None, 'geraete': [
+    {'mac': 'A4:C1:38:5E:21:7B', 'name': 'ATC_5E217B', 'rssi': -61, 'zeit': _jetzt, 'art': 'mi',
+     'temperatur': 6.4, 'feuchte': 71.2, 'akku': '2.94 V'},
+    {'mac': 'A4:C1:38:0D:9A:44', 'name': 'LYWSD03MMC', 'rssi': -74, 'zeit': _jetzt, 'art': 'werk'},
+    {'mac': 'F4:12:FA:63:08:C1', 'name': 'Mi Smart Band 7', 'rssi': -88, 'zeit': _jetzt, 'art': 'sonstig'}]}
+with open(os.path.join(D, 'run', 'bluetooth.json'), 'w', encoding='utf-8') as f:
+    json.dump(BLUETOOTH, f, ensure_ascii=False)
+
+# Waagen-Wizard: je Schritt eine Seite (Zustand der Waage 1 vorgegeben)
+_zustand_echt = austausch.zustand_lesen
+WIZARD = {'waage.html': None, 'waage-schritt2.html': {'kalibrierung': 2},
+          'waage-fertig.html': {'kalibrierung': 4, 'wert': 1000.4, 'gewicht_kalibrierung': 1000.0, 'referenz': 102.37}}
 
 VERSION = open(os.path.join(WURZEL, 'piager', 'VERSION')).read().strip()
 webapp.systeminfo = lambda: {'modell': 'Raspberry Pi 4 Model B Rev 1.5', 'cpu_temp': 46.8, 'laufzeit': '3 d 2 h',
@@ -43,7 +60,8 @@ shutil.copy(os.path.join(HIER, 'simulation.js'), os.path.join(O, 'static', 'simu
 
 slug = lambda n: re.sub(r'[^A-Za-z0-9_-]', '_', n)
 seiten = {'/': 'index.html', '/diagramme': 'diagramme.html', '/reifetabellen': 'reifetabellen.html',
-          '/system': 'system.html', '/ueber': 'ueber.html', '/reifetabellen/neu': 'reifetabelle-neu.html'}
+          '/system': 'system.html', '/ueber': 'ueber.html', '/reifetabellen/neu': 'reifetabelle-neu.html',
+          '/system/waage': 'waage.html'}
 for g in schema.GRUPPEN:
     seiten[f'/einstellungen/{g.name}'] = f'einstellungen-{g.name}.html'
 for t in store.tabellen():
@@ -106,6 +124,23 @@ for sp in ('de', 'en'):
         assert r.status_code == 200, (url, r.status_code)
         with open(os.path.join(unter, datei), 'w', encoding='utf-8') as f:
             f.write(umschreiben(r.get_data(as_text=True), sp))
+    for datei, waage in WIZARD.items():
+        if not waage:
+            continue
+        def zustand(waage=waage):
+            z = _zustand_echt() or {}
+            w = z.setdefault('zubehoer', {}).setdefault('waagen', {}).setdefault('1', {})
+            w.update(waage)
+            return z
+        austausch.zustand_lesen = zustand
+        try:
+            r = c.get('/system/waage?waage=1')
+        finally:
+            austausch.zustand_lesen = _zustand_echt
+        assert r.status_code == 200, (datei, r.status_code)
+        html = umschreiben(r.get_data(as_text=True), sp).replace(' data-waage-laeuft-langsam', '')
+        with open(os.path.join(unter, datei), 'w', encoding='utf-8') as f:
+            f.write(html)
     # Seite „Selbst simulieren“: Rahmen der Über-Seite, Inhalt aus simulation.html
     rahmen = umschreiben(c.get('/ueber').get_data(as_text=True), sp)
     inhalt = sprache.seite(SIM, sp) if sp != 'de' else SIM
@@ -121,6 +156,7 @@ for sp in ('de', 'en'):
 
 # Live-Daten (fuer beide Sprachen gleich; Texte uebersetzt demo.js nicht, die Felder sind Zahlen)
 open(os.path.join(O, 'api', 'zustand.json'), 'w').write(c.get('/api/zustand').get_data(as_text=True))
+open(os.path.join(O, 'api', 'bluetooth.json'), 'w').write(c.get('/api/bluetooth').get_data(as_text=True))
 for h in (6, 24, 72, 168, 720):
     open(os.path.join(O, 'api', f'verlauf-{h}.json'), 'w').write(c.get(f'/api/verlauf?stunden={h}').get_data(as_text=True))
 c.set_cookie('sprache', 'en')

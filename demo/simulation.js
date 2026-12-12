@@ -229,12 +229,42 @@
     ev.preventDefault();
     const v = VORLAGEN[b.dataset.vorlage];
     for (const k in v) { const e = document.querySelector(`#sim-form [name="${k}"]`); if (e) e.value = v[k]; }
-    los();
+    merken(); los();
   });
+  // eingegebene Werte im Browser merken; Werte aus den Demo-Einstellungen (demo.js) gelten gleich
+  const SIM_KEY = 'piager-demo-sim';
+  function merken() {
+    const w = {};
+    document.querySelectorAll('#sim-form [name]').forEach(e => { w[e.name] = e.type === 'checkbox' ? e.checked : parseFloat(e.value); });
+    try { localStorage.setItem(SIM_KEY, JSON.stringify(w)); } catch (e) { /* privat: nicht merken */ }
+  }
+  function laden() {
+    let w;
+    try { w = JSON.parse(localStorage.getItem(SIM_KEY) || 'null'); } catch (e) { w = null; }
+    if (!w) return false;
+    for (const k in w) {
+      const e = document.querySelector(`#sim-form [name="${k}"]`); if (!e) continue;
+      if (e.type === 'checkbox') { e.checked = !!w[k]; continue; }
+      let v = parseFloat(w[k]); if (isNaN(v)) continue;
+      if (e.min !== '') v = Math.max(parseFloat(e.min), v);
+      if (e.max !== '') v = Math.min(parseFloat(e.max), v);
+      e.value = v;
+    }
+    return w._quelle === 'einstellungen';
+  }
   document.addEventListener('DOMContentLoaded', () => {
     const f = $('sim-form'); if (!f) return;
-    f.addEventListener('submit', ev => { ev.preventDefault(); ev.stopImmediatePropagation(); los(); }, true);
-    f.addEventListener('change', los);
+    const ausEinst = laden();
+    const hinweis = $('sim-uebernommen');
+    if (hinweis) hinweis.hidden = !ausEinst;
+    f.addEventListener('submit', ev => { ev.preventDefault(); ev.stopImmediatePropagation(); merken(); los(); }, true);
+    f.addEventListener('change', () => { merken(); los(); });
+    let tippen; f.addEventListener('input', ev => {          // beim Tippen gleich neu rechnen
+      if (ev.target.type === 'checkbox') return;
+      clearTimeout(tippen); tippen = setTimeout(() => { if (ev.target.checkValidity()) { merken(); los(); } }, 400);
+    });
+    const zurueck = $('sim-zuruecksetzen');
+    if (zurueck) zurueck.addEventListener('click', () => { try { localStorage.removeItem(SIM_KEY); } catch (e) { /* egal */ } location.reload(); });
     let warte; window.addEventListener('resize', () => { clearTimeout(warte); warte = setTimeout(los, 250); });
     los();
   });

@@ -347,7 +347,8 @@ GRUPPEN = (
                           '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '
                           'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx), „atc1441“ oder „BTHome“ ohne '
                           'Verschlüsselung. Schritt-für-Schritt-Anleitung zum Flashen unter System → Zubehör. Sensoren '
-                          'in Reichweite zeigt: sudo piager-mi-suchen'),
+                          'in Reichweite zeigt System → Zubehör → „Geräte suchen“, dort lässt sich der '
+                          'Sensor auch direkt übernehmen.'),
                Feld('feuchte_versatz_innen', 'float', 0.0, 'Feuchtekorrektur innen', min=-20, max=20, schritt=0.1,
                     einheit='%', legacy='@humidity_offset.innen',
                     hilfe='Wird zur gemessenen Feuchte addiert (Abgleich, z. B. mit Salztest 75 %).'),

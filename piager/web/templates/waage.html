@@ -1,0 +1,55 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block titel %}Waagen-Wizard – Pi-Ager{% endblock %}
+{% block inhalt %}
+<div class="raster">
+<div class="karte breit wizard" id="waagen-wizard">
+  <h1>Waagen-Wizard</h1>
+  {% if not aktive %}
+  <p>Es ist keine Waage eingeschaltet. Zuerst unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a> „Waage 1 messen“ oder „Waage 2 messen“ einschalten und speichern.</p>
+  {% else %}
+  {% set k = w.kalibrierung or 0 %}
+  {% if aktive|length > 1 and k not in (1, 2, 3) %}
+  <div class="knopfreihe">{% for n in aktive %}<a class="knopf{{ ' haupt' if n == nr }}" href="{{ url_for('waagen_wizard', waage=n) }}">Waage {{ n }}</a>{% endfor %}</div>
+  {% endif %}
+  <ol class="wizard-schritte">
+    <li class="{{ 'aktiv' if k in (0, 1) else 'erledigt' if k in (2, 3, 4) }}">Leer messen</li>
+    <li class="{{ 'aktiv' if k in (2, 3) else 'erledigt' if k == 4 }}">Gewicht anhängen</li>
+    <li class="{{ 'aktiv' if k in (4, 5) }}">Ergebnis</li>
+  </ol>
+  <h2>Waage {{ nr }}</h2>
+  {% if w.fehler %}<div class="hinweis fehler">{{ w.fehler }}</div>{% endif %}
+  {% if k == 0 %}
+  <p><b>Schritt 1 von 3:</b> Alles von der Wägezelle abnehmen, was nicht mitgewogen werden soll. Haken, Stangen oder Netze, die immer dranbleiben, hängen lassen. Während des Wizards misst die Waage nichts anderes.</p>
+  <p class="leise">Aktuelle Anzeige: {{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }} · Referenzwert {{ w.referenz if w.referenz is defined else e['waage%d_referenz' % nr] }}</p>
+  <div class="knopfreihe"><button class="haupt" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}'>Waage ist leer – weiter</button>
+    <a class="knopf" href="{{ url_for('system') }}#zubehoer">Abbrechen</a></div>
+  {% elif k == 1 %}
+  <p data-waage-laeuft><b>Schritt 1 von 3:</b> Die Waage misst ohne Gewicht … <span class="drehen" aria-hidden="true"></span></p>
+  <p class="leise">Das dauert je nach Einstellung „Messungen für den Mittelwert“ 5 bis 20 Sekunden. Die Seite aktualisiert sich selbst.</p>
+  {% elif k == 2 %}
+  <p><b>Schritt 2 von 3:</b> Jetzt ein bekanntes Gewicht an die Wägezelle hängen, zum Beispiel 1 kg Zucker oder eine vorher gewogene Wasserflasche. Je näher am späteren Gewicht der Ware, desto genauer. Ruhig hängen lassen, nicht pendeln. Dann das Gewicht in Gramm eingeben:</p>
+  <form class="knopfreihe" data-waage-kalib="{{ nr }}">
+    <label>Gewicht <input type="number" name="gewicht" min="1" max="100000" step="1" required class="kurz" autofocus> g</label>
+    <button class="haupt">Gewicht hängt – weiter</button>
+    <button type="button" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button>
+  </form>
+  {% elif k == 3 %}
+  <p data-waage-laeuft><b>Schritt 2 von 3:</b> Die Waage misst mit {{ '%.0f'|format(w.gewicht_kalibrierung or 0) }} g … <span class="drehen" aria-hidden="true"></span></p>
+  {% elif k == 4 %}
+  <p><b>Fertig.</b> Die Waage zeigt jetzt <b>{{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }}</b>{% if w.gewicht_kalibrierung %} (aufgehängt: {{ '%.0f'|format(w.gewicht_kalibrierung) }} g){% endif %}. Neuer Referenzwert: <b>{{ w.referenz }}</b>.</p>
+  <p>Jetzt das Gewicht abnehmen. Die Anzeige sollte dann nahe 0 g stehen, sonst auf der Systemseite „Tara“ drücken. Referenzwert und Nullpunkt sind gespeichert, ein Tara ist sonst nicht nötig.</p>
+  <p class="leise" data-waage-laeuft-langsam>Die Anzeige aktualisiert sich alle paar Sekunden.</p>
+  <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('system') }}#zubehoer">Fertig</a>
+    <button data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Noch einmal kalibrieren? Vorher alles abnehmen.">Noch einmal</button></div>
+  {% elif k == 5 %}
+  <div class="hinweis fehler"><b>Fehler:</b> Mit und ohne Gewicht wurde kein Unterschied gemessen.</div>
+  <p>Hing das Gewicht frei? Sind Daten- und Taktleitung des HX711 richtig angeschlossen (Waage 1: Daten GPIO 5, Takt GPIO 6; Waage 2: Daten GPIO 10, Takt GPIO 9)? Die alten Werte bleiben unverändert.</p>
+  <div class="knopfreihe"><button class="haupt" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Neu beginnen? Vorher alles abnehmen.">Neu beginnen</button>
+    <a class="knopf" href="{{ url_for('system') }}#zubehoer">Zurück</a></div>
+  {% endif %}
+  {{ hilfe('Wie der Waagen-Wizard des Originals (Einstellungen → „calibrate wizzard“), nur in anderer Reihenfolge: erst leer, dann mit Gewicht. Dabei werden Nullpunkt und Referenzwert in einem Durchgang bestimmt. Typische Referenzwerte aus dem Original, nur als Anhalt: 10-kg-Zelle (China) 205, 20-kg-Zelle (China) 102, 20-kg-Edelstahlzelle 186, 50-kg-Edelstahlzelle 74. Ein negativer Referenzwert ist kein Fehler, die Anzeige stimmt trotzdem.', 'Wie funktioniert das?') }}
+  {% endif %}
+</div>
+</div>
+{% endblock %}

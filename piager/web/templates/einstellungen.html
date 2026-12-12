@@ -88,6 +88,8 @@
       <p>Im Original gab es drei Tabellen: Ereignisse (Event), Systemfehler (Messenger) und Alarmarten (Alarm) mit Wiederholungen, Pause, Ein- und Aus-Zeit. Hier steht alles in einer Tabelle: je Ereignis die Kanäle ankreuzen und eine Summerart wählen. „kurz“ und „lang“ entsprechen den beiden Alarmarten des Originals (3× 0,5 s bzw. 3× 3 s), „bis quittiert“ piept so lange, bis die Störung vorbei ist oder auf der Übersicht quittiert wurde.</p>
       <p>Anders als im Original wirken Änderungen sofort nach dem Speichern, ein Neustart ist nicht nötig. Bei einem Systemfehler beendet sich das Programm nicht wie im Original: Alle Relais gehen aus, die Meldung „Fehler im Regelzyklus“ wird verschickt, und der Dienst versucht es im nächsten Messzyklus erneut. Einzelheiten stehen im Protokoll.</p>
       {% endcall %}
+      {% elif g.name == 'waagen' %}
+      <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard (kalibrieren)</a><a class="knopf" href="{{ url_for('system') }}#zubehoer">Tara und Anzeige unter System</a></div>
       {% elif g.name == 'fuehler' %}
       {% call anleitung('Anleitung: Fleischfühler und Stromsensor anschließen') %}
       <p><b>Fleischfühler:</b> An die vier Buchsen der Platine passen NTC-Fühler, wie sie auch das WLANThermo-Projekt verwendet. Für die niedrigen Temperaturen im Reifeschrank sind 100-kΩ-Fühler wegen der besseren Auflösung zu empfehlen, 1000-kΩ-Fühler funktionieren ebenfalls. Nicht belegte Buchsen auf „kein Fühler“ stellen.</p>

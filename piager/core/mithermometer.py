@@ -16,6 +16,10 @@ pvvx-Firmware sendet das ab Werk. Teilpakete werden je Sensor zusammengefuehrt.
 Die Werte landen in /run/pi-ager/mithermometer.json; der Regeldienst liest sie dort (sensoren.MiThermometer).
 Der Dienst wartet still, solange kein Sensor auf "mithermometer" steht.
 
+Geraeteliste (neu, im Original nur ueber die Kommandozeile): Waehrend der Dienst lauscht, merkt er sich alle
+Bluetooth-Geraete mit Namen oder MiThermometer-Werten in /run/pi-ager/bluetooth.json. Die Weboberflaeche
+fordert ueber /run/pi-ager/bluetooth_suchen eine Suche von 30 s an, auch wenn noch kein Sensor eingestellt ist.
+
 Aufruf:  python3 -m piager.core.mithermometer            Dienst
          python3 -m piager.core.mithermometer --suchen   30 s lang alle ATC-Sensoren in Reichweite anzeigen
 """
@@ -82,8 +86,8 @@ def auswerten_bthome(daten):
     return w or None
 
 
-def _schreiben(werte):
-    pfad = pfade.datei(pfade.run(), 'mithermometer.json')
+def _schreiben(werte, name='mithermometer.json'):
+    pfad = pfade.datei(pfade.run(), name)
     tmp = pfad + '.tmp'
     with open(tmp, 'w') as f:
         json.dump(werte, f)
@@ -104,13 +108,90 @@ def _gesucht():
     return adresse(s.get('mithermometer', ''))
 
 
-async def _lauschen(sekunden, rueckruf):
+SUCHDAUER = 30
+LISTE_MAX = 40
+XIAOMI_WERK = ('LYWSD03MMC', 'MJWSD05MMC', 'LYWSD02', 'MHO-C401', 'CGG1')   # bekannte Modelle mit Werksfirmware
+
+
+def suche_anfordern(jetzt=None):
+    """von der Weboberflaeche: Suche fuer SUCHDAUER Sekunden anfordern"""
+    pfad = pfade.datei(pfade.run(), 'bluetooth_suchen')
+    with open(pfad + '.tmp', 'w') as f:
+        f.write(str(jetzt or time.time()))
+    os.replace(pfad + '.tmp', pfad)
+
+
+def liste_lesen():
+    """{'zeit': .., 'suche_bis': .., 'geraete': [..]} oder None"""
+    try:
+        with open(os.path.join(pfade.run(), 'bluetooth.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _suche_bis():
+    """Ende einer angeforderten Suche (Zeitstempel) oder 0"""
+    try:
+        with open(os.path.join(pfade.run(), 'bluetooth_suchen')) as f:
+            return float(f.read().strip() or 0) + SUCHDAUER
+    except (OSError, ValueError):
+        return 0
+
+
+def einordnen(name, werte):
+    """'mi' = sendet Werte (geflasht), 'werk' = Xiaomi-Sensor mit Werksfirmware, sonst 'sonstig'"""
+    if werte:
+        return 'mi'
+    if any((name or '').upper().startswith(m) for m in XIAOMI_WERK):
+        return 'werk'
+    return 'sonstig'
+
+
+class Liste:
+    """alle gesehenen Geraete; schreibt bluetooth.json hoechstens alle 2 s"""
+
+    def __init__(self, uhr=time.time, schreiben=True):
+        self.uhr, self.schreiben = uhr, schreiben
+        self.geraete, self.geschrieben, self.suche_bis, self.fehler = {}, 0, 0, None
+        alt = liste_lesen() if schreiben else None
+        for g in (alt or {}).get('geraete', []):
+            self.geraete[g['mac']] = g
+
+    def merken(self, mac, name, rssi, werte=None):
+        g = self.geraete.get(mac, {})
+        name = name or g.get('name') or ''
+        if not name and not werte and not g:
+            return                                       # namenlose Geraete (Handys, Uhren ...) weglassen
+        g.update(mac=mac, name=name, rssi=rssi, zeit=self.uhr())
+        if werte:
+            g.update(temperatur=werte.get('temperatur'), feuchte=werte.get('feuchte'),
+                     akku=_akku(werte) if (werte.get('akku_v') or werte.get('akku_prozent') is not None) else None)
+        g['art'] = einordnen(name, werte) if werte or g.get('art') != 'mi' else 'mi'
+        self.geraete[mac] = g
+        self.ablegen()
+
+    def ablegen(self, sofort=False):
+        if not self.schreiben or (not sofort and self.uhr() - self.geschrieben < 2):
+            return
+        grenze = self.uhr() - 3600                       # eine Stunde nicht gesehen: aus der Liste
+        alle = [g for g in self.geraete.values() if g.get('zeit', 0) >= grenze]
+        alle.sort(key=lambda g: ({'mi': 0, 'werk': 1}.get(g.get('art'), 2), -(g.get('rssi') or -999)))
+        self.geraete = {g['mac']: g for g in alle[:LISTE_MAX]}
+        _schreiben({'zeit': self.uhr(), 'suche_bis': self.suche_bis, 'fehler': self.fehler,
+                    'geraete': alle[:LISTE_MAX]}, 'bluetooth.json')
+        self.geschrieben = self.uhr()
+
+
+async def _lauschen(sekunden, rueckruf, alle=None):
     from bleak import BleakScanner
 
     teile = {}                                           # BTHome: Teilpakete je Sensor
 
     def gesehen(geraet, werbung):
         daten = werbung.service_data or {}
+        if alle:
+            alle(geraet.address.upper(), werbung.local_name or geraet.name or '', werbung.rssi)
         if UUID_181A in daten:
             w = auswerten(daten[UUID_181A])
         elif UUID_FCD2 in daten:
@@ -128,6 +209,8 @@ async def _lauschen(sekunden, rueckruf):
             w['name'] = werbung.local_name or geraet.name or ''
             w['rssi'] = werbung.rssi
             rueckruf(geraet.address.upper(), w)
+            if alle:
+                alle(geraet.address.upper(), w['name'], werbung.rssi, w)
 
     scanner = BleakScanner(detection_callback=gesehen)
     await scanner.start()
@@ -162,6 +245,7 @@ def suchen(sekunden=30):
 def dienst():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     letzte = {'zeit': 0}
+    liste = Liste()
 
     def empfangen(mac, w):
         if mac == ziel[0]:
@@ -175,17 +259,33 @@ def dienst():
     fehler = 0
     while True:
         ziel[0] = _gesucht()
-        if not ziel[0]:
-            time.sleep(60)                               # kein MiThermometer eingestellt
+        suche = _suche_bis()
+        if not ziel[0] and suche <= time.time():
+            time.sleep(3)                                # kein Sensor eingestellt: nur auf Suchauftraege achten
             continue
+        dauer = 60 if ziel[0] else max(1.0, suche - time.time())
+        liste.suche_bis = suche if suche > time.time() else 0
+        liste.fehler = None
+        liste.ablegen(sofort=True)
         try:
-            asyncio.run(_lauschen(60, empfangen))        # alle 60 s Einstellungen neu lesen
+            asyncio.run(_lauschen(dauer, empfangen, liste.merken))   # alle 60 s Einstellungen neu lesen
             fehler = 0
         except Exception as e:                           # Bluetooth aus, Adapter belegt ...
             fehler += 1
             log.warning('Bluetooth: %s', e)
+            liste.fehler = f'Bluetooth: {e}'
+            liste.suche_bis = 0
+            liste.ablegen(sofort=True)
+            if suche > time.time():                      # Suchauftrag nicht endlos wiederholen
+                try:
+                    os.remove(os.path.join(pfade.run(), 'bluetooth_suchen'))
+                except OSError:
+                    pass
             time.sleep(min(300, 10 * fehler))
-
+            continue
+        if liste.suche_bis and time.time() >= liste.suche_bis:
+            liste.suche_bis = 0
+        liste.ablegen(sofort=True)
 
 if __name__ == '__main__':
     if '--suchen' in sys.argv:

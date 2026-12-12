@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 12.12.2026, Version 4.1.3-mod 1.2 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
+Stand 12.12.2026, Version 4.1.3-mod 1.3 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -9,7 +9,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Prüfen, ob das Pi-Ager-Team inzwischen eine neuere Version veröffentlicht hat. Änderungen an Regelung, Sensoren, GPIO und Datenbank übernehmen bzw. abgleichen.
    - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.migrate_sqlite`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
    - Hardware prüfen: I²C-Overlay Bus 3 (GPIO 17/27), Relais aktiv LOW, USV-Eingänge, Schalter GPIO 22.
-   - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Kalibrieren nach der Anleitung unter System → Zubehör mit 1 kg, danach muss die Anzeige ohne Tara stimmen), Nextion (mitgelieferte Firmware übertragen, Seiten, Tasten, Licht), MiThermometer (`sudo piager-mi-suchen`; Werbeformat custom oder BTHome), MQTT, Webcam.
+   - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Waagen-Wizard mit 1 kg, danach muss die Anzeige ohne Tara stimmen), Nextion (mitgelieferte Firmware übertragen – **der eigene Uploader ist nur gegen ein nachgebildetes Display getestet**, Balken muss bis 100 % laufen und das Display neu starten; Seiten, Tasten, Licht), MiThermometer (System → Zubehör → „Geräte suchen“, Übernehmen; Werbeformat custom oder BTHome), MQTT, Webcam.
    - Frischer Raspi: Boot-Block in `config.txt` und serielle Konsole aus `cmdline.txt` – nur am echten Pi testbar.
 2. **Paket für die Neuinstallation bauen**
    - Version anheben (4.1.3-mod-1.x), `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, privates Release mit tar.gz und SHA256SUMS. Auf dem Pi Lese-Token eintragen, dann geht das Update online.
@@ -41,3 +41,4 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
 - Englische Oberfläche (1.1).
 - Anleitungen Waage, Display, MiThermometer wie im Original; Display-Firmware des Originals im Paket (1.1).
 - Alle übrigen Hilfetexte des Originals als Anleitungen in den Einstellungen: Telegram, Pushover, E-Mail, Ereignisse/Summer, Fleischfühler und Stromsensor, MQTT-Themen, NFS (1.2).
+- Waagen-Wizard, Display-Firmware mit Fortschritt und eigenem Uploader (nextion 3.0.0 defekt), Bluetooth-Geräteliste mit Übernehmen, Demo-Einstellungen gelten für die Simulation (1.3).

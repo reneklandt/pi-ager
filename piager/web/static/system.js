@@ -2,7 +2,8 @@
 'use strict';
 (function () {
   const box = document.getElementById('update-status'); if (!box) return;
-  const PHASEN = {pruefen: T('Prüfen'), sichern: T('Sichern'), auspacken: T('Auspacken'), umschalten: T('Umschalten'), laden: T('Laden'), fertig: T('Fertig'), fehler: T('Fehler')};
+  const PHASEN = {pruefen: T('Prüfen'), sichern: T('Sichern'), auspacken: T('Auspacken'), umschalten: T('Umschalten'), laden: T('Laden'), display: T('Display'), fertig: T('Fertig'), fehler: T('Fehler')};
+  const balken = document.getElementById('display-fortschritt');
   let zuletzt = null, fehlschlaege = 0;
   async function abfragen() {
     try {
@@ -15,6 +16,11 @@
         const b = document.createElement('b'); b.textContent = (PHASEN[s.phase] || s.phase) + ': ';
         const t = document.createElement('span'); t.textContent = s.text;
         box.replaceChildren(b, t);
+        if (balken && s.fortschritt !== undefined) {         // Display-Firmware: Balken wie im Original
+          balken.hidden = false;
+          balken.querySelector('progress').value = s.fortschritt;
+          balken.querySelector('span').textContent = s.text;
+        }
         if (zuletzt && zuletzt !== s.phase && (s.phase === 'fertig' || s.phase === 'fehler')) setTimeout(() => location.reload(), 2500);
         zuletzt = s.phase;
       }
@@ -23,7 +29,7 @@
       if (++fehlschlaege < 90) setTimeout(abfragen, 2000);
     }
   }
-  if (box.dataset.laeuft === '1' || location.hash === '#update') abfragen();
+  if (box.dataset.laeuft === '1' || location.hash === '#update' || location.hash === '#zubehoer') abfragen();
 })();
 
 // Schrank-Kalibrierung: Protokoll und Status live, bei neuer Stufe/Pause/Ende Seite neu laden
@@ -52,4 +58,51 @@
     setTimeout(abfragen, sk.aktiv ? 15000 : 10000);   // auch ohne Lauf: Start per Knopf erkennen
   }
   setTimeout(abfragen, 5000);
+})();
+
+// Bluetooth: Suche anfordern und Liste live aktualisieren
+(function () {
+  const knopf = document.getElementById('bt-suchen'); if (!knopf) return;
+  const tbody = document.querySelector('#bt-liste tbody'), stand = document.getElementById('bt-stand');
+  const fehler = document.getElementById('bt-fehler');
+  const ART = {mi: T('MiThermometer'), werk: T('Werksfirmware – erst flashen'), sonstig: T('anderes Gerät')};
+  const zahl = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', DEZ);
+  const zelle = (inhalt, klasse) => { const td = document.createElement('td'); if (klasse) td.className = klasse; td.append(...[].concat(inhalt)); return td; };
+  function zeile(g) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('b'); name.textContent = g.name || '–';
+    const art = document.createElement('span'); art.className = 'bt-art ' + g.art; art.textContent = ART[g.art] || g.art;
+    const mac = document.createElement('code'); mac.textContent = g.mac;
+    let werte = '–';
+    if (g.temperatur != null) werte = `${zahl(g.temperatur)} °C · ${zahl(g.feuchte)} %` + (g.akku ? ' · ' + T('Akku') + ' ' + g.akku : '');
+    let aktion = '';
+    if (g.art === 'mi') {
+      const f = document.createElement('form'); f.method = 'post'; f.action = '/system/bluetooth/uebernehmen';
+      for (const [n, v] of [['csrf', CSRF], ['mac', g.mac], ['name', g.name || '']]) {
+        const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.append(i);
+      }
+      const b = document.createElement('button'); b.className = 'klein'; b.textContent = T('Übernehmen'); f.append(b);
+      aktion = f;
+    }
+    tr.append(zelle([name, ' ', art]), zelle(mac), zelle(werte), zelle((g.rssi ?? '–') + ' dBm'), zelle(aktion));
+    return tr;
+  }
+  async function abfragen(bis) {
+    let j;
+    try { j = await (await fetch('/api/bluetooth', {cache: 'no-store'})).json(); } catch (e) { j = null; }
+    if (j) {
+      if ((j.geraete || []).length) tbody.replaceChildren(...j.geraete.map(zeile));
+      fehler.hidden = !j.fehler; fehler.textContent = j.fehler || '';
+      const rest = Math.max(0, Math.round(bis - Date.now() / 1000));
+      stand.textContent = rest > 0 ? T('Suche läuft … noch {n} s', {n: rest}) : T('Suche beendet, {n} Geräte', {n: (j.geraete || []).length});
+    }
+    if (Date.now() / 1000 < bis + 3) setTimeout(() => abfragen(bis), 2000);
+    else knopf.disabled = false;
+  }
+  knopf.addEventListener('click', async () => {
+    knopf.disabled = true;
+    const r = await sende('/system/bluetooth/suchen', {});
+    if (!r || !r.ok) { knopf.disabled = false; meldung(T('Fehler'), true); return; }
+    abfragen(Date.now() / 1000 + (r.dauer || 30));
+  });
 })();

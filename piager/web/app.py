@@ -25,7 +25,7 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, r
                    url_for)
 
 from . import auth, sprache, webcam
-from ..core import austausch, benachrichtigung, schrankkalibrierung, verlauf
+from ..core import austausch, benachrichtigung, mithermometer, schrankkalibrierung, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
 
@@ -542,6 +542,7 @@ def erzeugen():
                                update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
                                online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
                                anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN,
+                               bluetooth=mithermometer.liste_lesen(),
                                display_fw=bool(upd.eingebaute_firmware(store.laden()['anbindung'].get('display_typ'))))
 
     def kalibrierung_daten():
@@ -648,9 +649,15 @@ def erzeugen():
     def display_firmware():
         """wie im Original (Admin → Nextion Display Firmware): mitgelieferte Firmware zum eingestellten Typ
         programmieren oder eine eigene Datei hochladen (.tft, oder wie im Original .zip mit pi-ager.tft)"""
-        from ..werkzeuge.update import eingebaute_firmware
+        from ..werkzeuge.update import DISPLAY_TYPEN, eingebaute_firmware
         typ = store.laden()['anbindung'].get('display_typ', 1)
         try:
+            neu = request.form.get('typ', type=int)
+            if neu is not None and neu != typ:
+                if neu not in DISPLAY_TYPEN:
+                    raise ValueError('Unbekannter Display-Typ.')
+                store.aendern({'anbindung': {'display_typ': neu}})
+                typ = neu
             if request.form.get('quelle') == 'eingebaut':
                 if not eingebaute_firmware(typ):
                     raise ValueError('Für diesen Display-Typ ist keine Firmware mitgeliefert.')
@@ -684,10 +691,62 @@ def erzeugen():
                     os.remove(ziel)
                     raise ValueError('Datei zu groß.')
                 auftrag_ablegen('display')
-            flash('Firmware wird auf das Display übertragen (einige Minuten). Währenddessen ist das Display dunkel.')
+            flash('Firmware wird auf das Display übertragen (einige Minuten). Der Fortschritt steht unten beim Display.')
         except ValueError as e:
             flash(str(e), 'fehler')
         return redirect(url_for('system') + '#zubehoer')
+
+    # ---- Waagen-Wizard (Original scale_wizzard.php / calibrate_scale.php)
+    @app.route('/system/waage')
+    @login_noetig
+    def waagen_wizard():
+        e = store.laden()['waagen']
+        aktive = [nr for nr in (1, 2) if e.get(f'waage{nr}_aktiv')]
+        nr = request.args.get('waage', type=int)
+        waagen = ((austausch.zustand_lesen() or {}).get('zubehoer') or {}).get('waagen') or {}
+        if nr not in aktive:      # laufende Kalibrierung zuerst, sonst die erste aktive Waage
+            nr = next((n for n in aktive if (waagen.get(str(n)) or {}).get('kalibrierung') in (1, 2, 3)),
+                      aktive[0] if aktive else None)
+        w = waagen.get(str(nr)) or {} if nr else {}
+        return render_template('waage.html', seite='system', aktive=aktive, nr=nr, w=w, e=e)
+
+    # ---- Bluetooth-Geraete (MiThermometer suchen)
+    @app.route('/api/bluetooth')
+    @login_noetig
+    def api_bluetooth():
+        return jsonify(dict(mithermometer.liste_lesen() or {'geraete': []}, jetzt=time.time()))
+
+    @app.route('/system/bluetooth/suchen', methods=['POST'])
+    @login_noetig
+    def bluetooth_suchen():
+        mithermometer.suche_anfordern()
+        if request.is_json:
+            return jsonify({'ok': True, 'dauer': mithermometer.SUCHDAUER})
+        flash(f'Suche läuft {mithermometer.SUCHDAUER} Sekunden.')
+        return redirect(url_for('system') + '#bluetooth')
+
+    @app.route('/system/bluetooth/uebernehmen', methods=['POST'])
+    @login_noetig
+    def bluetooth_uebernehmen():
+        mac, name = request.form.get('mac', ''), request.form.get('name', '').strip()
+        # ATC_xxxxxx wie im Original, sonst (eigener Name, BTHome) die MAC
+        kennung = name if name.upper().startswith('ATC_') and mithermometer.adresse(name) else mithermometer.adresse(mac)
+        if not kennung:
+            flash('Ungültiges Gerät.', 'fehler')
+            return redirect(url_for('system') + '#bluetooth')
+        sen = store.laden()['sensoren']
+        neu = {'mithermometer': kennung}
+        if 'mithermometer' not in (sen.get('innen'), sen.get('aussen')):
+            if sen.get('aussen') in (None, '', 'aus'):
+                neu['aussen'] = 'mithermometer'
+                flash(f'„{kennung}“ ist jetzt der Außensensor. Die Werte erscheinen nach spätestens einer Minute.')
+            else:
+                flash(f'„{kennung}“ eingetragen. Unter Einstellungen → Sensoren noch „Xiaomi MiThermometer (BLE)“ '
+                      'als Sensor innen oder außen wählen.')
+        else:
+            flash(f'„{kennung}“ eingetragen. Die Werte erscheinen nach spätestens einer Minute.')
+        store.aendern({'sensoren': neu})
+        return redirect(url_for('system') + '#bluetooth')
 
     @app.route('/webcam.jpg')
     @lesen_noetig
