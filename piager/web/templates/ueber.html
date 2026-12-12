@@ -1,0 +1,59 @@
+{% extends 'basis.html' %}
+{% block titel %}Über – Pi-Ager{% endblock %}
+{% block inhalt %}
+{% set gsv = 'https://www.grillsportverein.de/forum/' %}
+<div class="raster">
+  <div class="karte breit">
+    <h1>Über den Pi-Ager {{ anzeige(version) }}</h1>
+    <p>Diese Software ist eine inoffizielle Neufassung („MOD“) der Reifeschranksteuerung <b>Pi-Ager 4.1.3</b>.
+      Sie nutzt dieselbe Platine, dieselben Sensoren und dieselbe Pinbelegung, übernimmt Einstellungen und
+      Reifetabellen des Originals und kann jederzeit wieder gegen das Original getauscht werden. Die Versionsnummer
+      <b>4.1.3-mod 1.0</b> zeigt, auf welchem Stand des Originals sie beruht.</p>
+    <p>Alle Ideen, die Hardware und die Regelung im Kern stammen vom Pi-Ager-Team aus dem Forum des
+      Grillsportvereins. Ihm gebührt der Dank.</p>
+    <div class="knopfreihe">
+      <a class="knopf haupt" href="https://github.com/Tronje-the-Falconer/Pi-Ager" target="_blank" rel="noopener">Original Pi-Ager auf GitHub</a>
+      <a class="knopf" href="{{ gsv }}threads/reifeschranksteuerung-per-raspberry-pi-tutorial.231649/" target="_blank" rel="noopener">Thema im Grillsportverein</a>
+      <a class="knopf" href="{{ gsv }}forums/pi-ager.548/" target="_blank" rel="noopener">Forum Pi-Ager</a>
+    </div>
+  </div>
+  <div class="karte">
+    <h2>Pi-Ager-Team (Original)</h2>
+    <table class="ueber-liste">
+      {% for name, rolle, gh in (('Tronje the Falconer', 'Front- und Backend', 'Tronje-the-Falconer'), ('Flatmike', 'Backend', 'Flatmike'),
+            ('GSV-Ha-Ma', 'Hardware und Tests', 'GSV-Ha-Ma'), ('GSV-DerBurgermeister', 'Backend', 'GSV-DerBurgermeister'),
+            ('phylax2020', 'Front- und Backend', 'phylax2020'), ('Marfinho', 'Frontend', 'Marfinho'),
+            ('GSV-Steinbacher', 'Frontend', 'GSV-Steinbacher')) %}
+      <tr><td><a href="https://github.com/{{ gh }}" target="_blank" rel="noopener">{{ name }}</a></td><td>{{ rolle }}</td></tr>
+      {% endfor %}
+      <tr><td><a href="{{ gsv }}members/tommy_j.54659/" target="_blank" rel="noopener">Tommy_J</a></td><td>Idee und erste Fassung</td></tr>
+    </table>
+    <p class="leise klein">Angaben wie im README des Originals. Alle Mitwirkenden:
+      <a href="https://github.com/Tronje-the-Falconer/Pi-Ager/graphs/contributors" target="_blank" rel="noopener">Contributors</a>.</p>
+  </div>
+  <div class="karte">
+    <h2>Die Ersteller im Grillsportverein</h2>
+    <table class="ueber-liste">
+      {% for name, pfad, rolle in (('Tronje the Falconer', 'tronje-the-falconer.73106', 'Backend und Linux'),
+            ('DerBurgermeister', 'derburgermeister.83866', 'Backend und Linux'), ('svN', 'svn.112183', 'Hardware und Tests'),
+            ('Phylax', 'phylax.128059', 'Allrounder'), ('Ha-Ma', 'ha-ma.74075', 'Hardware und Tests'),
+            ('Steinbacher', 'steinbacher.79220', 'Frontend'), ('Flatmike', 'flatmike.103390', 'Backend'),
+            ('Tommy_J', 'tommy_j.54659', 'Idee und erste Fassung')) %}
+      <tr><td><a href="{{ gsv }}members/{{ pfad }}/" target="_blank" rel="noopener">{{ name }}</a></td><td>{{ rolle }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="leise klein">Fragen zum Pi-Ager, zur Platine und zum Bau des Schranks am besten im Forum stellen.</p>
+  </div>
+  <div class="karte">
+    <h2>Neufassung (MOD)</h2>
+    <p><b>René Klandt</b>: Regelung, Weboberfläche, Installation und Update, auf Grundlage des Originals.</p>
+    <p class="leise">Fehler der Neufassung bitte nicht dem Pi-Ager-Team melden. Sie gehören nicht zum Original.</p>
+  </div>
+  <div class="karte">
+    <h2>Lizenz</h2>
+    <p>Wie das Original unter der <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License v3</a>.
+      Nach dem Wunsch des Pi-Ager-Teams <b>nicht für den Verkauf und keine kommerzielle Nutzung</b>.</p>
+    <p class="leise klein">Ohne Gewähr. Arbeiten an 230 V nur durch eine Elektrofachkraft.</p>
+  </div>
+</div>
+{% endblock %}

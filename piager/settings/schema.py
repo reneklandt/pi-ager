@@ -44,6 +44,7 @@ class Gruppe:
 
 
 from ..core.sensoren import TYPEN as SENSOREN   # noqa: E402  (nur Datentabelle, keine Hardware)
+from ..core.fuehler import AUSWAHL as FUEHLER_ALLE, AUSWAHL_THERMO as FUEHLER_THERMO   # noqa: E402
 
 MODI = ((0, 'Kühlen'), (1, 'Kühlen mit Befeuchten'), (2, 'Heizen mit Befeuchten'),
         (3, 'Automatik mit Befeuchten'), (4, 'Automatik mit Be- und Entfeuchten'))
@@ -404,6 +405,96 @@ GRUPPEN = (
                           'merkt Monitor64 das am fehlenden Herzschlag. Die Periode der Prüfung in Monitor64 etwa '
                           'doppelt so lang wählen (Standard 5 min → Periode 10 min). 0 = nur bei Änderungen.'),
            )),
+    Gruppe('fuehler', 'Fleischfühler und Strom',
+           'Vier Fleischfühler am Analog-Digital-Wandler MCP3204 der Platine (wie im Original). Am Fühler 4 kann '
+           'statt eines Thermometers der Stromsensor LEM HO 6-P stecken: Er misst den Strom des Kompressors und '
+           'meldet, wenn die Kühlung nicht läuft, obwohl sie soll, oder läuft, obwohl sie aus ist.',
+           (
+               Feld('fleisch1', 'choice', 0, 'Fühler 1', auswahl=FUEHLER_THERMO, legacy='meat1_sensortype',
+                    hilfe='Typ des Thermometers an Buchse 1. „kein Fühler“ = nicht messen und nicht anzeigen.'),
+               Feld('fleisch2', 'choice', 0, 'Fühler 2', auswahl=FUEHLER_THERMO, legacy='meat2_sensortype'),
+               Feld('fleisch3', 'choice', 0, 'Fühler 3', auswahl=FUEHLER_THERMO, legacy='meat3_sensortype'),
+               Feld('fleisch4', 'choice', 0, 'Fühler 4 / Strom', auswahl=FUEHLER_ALLE, legacy='meat4_sensortype',
+                    hilfe='Thermometer oder Stromsensor LEM-HO6P-AC bzw. -DC (Original: nur an Buchse 4).'),
+               Feld('strom_pruefen', 'bool', True, 'Kühlung über den Strom überwachen', legacy='@current_check',
+                    hilfe='Nur mit Stromsensor an Fühler 4. Sind die letzten drei Schaltzustände des Kompressors '
+                          '„aus“, fließt aber Strom über der Schwelle, kommt „Kompressor läuft, obwohl aus“. Sind '
+                          'sie „an“ und es fließt kaum Strom, kommt „Kühlung läuft nicht“ (Original '
+                          'cooler_turned_off_failure / cooler_turned_on_failure).'),
+               Feld('strom_schwelle', 'float', 1.0, 'Stromschwelle', min=0.1, max=10, schritt=0.1, einheit='A',
+                    legacy='@current_check',
+                    hilfe='Darüber gilt der Kompressor als laufend. Original 1,0 A.'),
+               Feld('strom_wiederholen', 'int', 15, 'Meldung wiederholen alle', min=0, max=1440, einheit='min',
+                    legacy='@current_check', hilfe='Solange der Fehler besteht. 0 = nur einmal. Original 15 min.'),
+           )),
+    Gruppe('waagen', 'Waagen',
+           'Zwei Wägezellen mit HX711 (Waage 1: GPIO 5/6, Waage 2: GPIO 10/9). Tara und Kalibrieren unter '
+           'System → Waagen. Aus Startgewicht und aktuellem Gewicht wird der Gewichtsverlust berechnet.',
+           tuple(f for nr in (1, 2) for f in (
+               Feld(f'waage{nr}_aktiv', 'bool', False, f'Waage {nr} messen', legacy=f'@scale{nr}',
+                    hilfe='Nur einschalten, wenn eine Wägezelle angeschlossen ist.'),
+               Feld(f'waage{nr}_startgewicht', 'int', 0, f'Waage {nr}: Startgewicht', min=0, max=100000, einheit='g',
+                    legacy=f'take_off_weight_scale{nr}',
+                    hilfe='Gewicht der Ware beim Einhängen. Daraus der Gewichtsverlust in % (Original: Abnahme). '
+                          '0 = keine Berechnung.'),
+               Feld(f'waage{nr}_referenz', 'float', 1.0, f'Waage {nr}: Referenzwert', min=-1e7, max=1e7, experte=True,
+                    legacy=f'@scale{nr}',
+                    hilfe='Rohwert je Gramm. Wird beim Kalibrieren ermittelt, von Hand nur bei bekanntem Wert ändern.'),
+               Feld(f'waage{nr}_nullpunkt', 'float', 0.0, f'Waage {nr}: Nullpunkt', min=-1e9, max=1e9, experte=True,
+                    legacy=f'@scale{nr}', hilfe='Wird mit Tara gesetzt.'),
+               Feld(f'waage{nr}_messungen', 'int', 20, f'Waage {nr}: Messungen für den Mittelwert', min=3, max=100,
+                    experte=True, legacy=f'@scale{nr}',
+                    hilfe='Gefiltert wird über so viele Werte (größter und kleinster weg, nur Werte innerhalb einer '
+                          'Standardabweichung). Original 20.'),
+               Feld(f'waage{nr}_gain', 'choice', 128, f'Waage {nr}: Verstärkung', experte=True, legacy=f'@scale{nr}',
+                    auswahl=((128, '128 (Kanal A)'), (64, '64 (Kanal A)'), (32, '32 (Kanal B)'))),
+           ))),
+    Gruppe('anbindung', 'MQTT, Webcam, Display',
+           'Anbindung an andere Systeme und Zubehör.',
+           (
+               Feld('mqtt_aktiv', 'bool', False, 'MQTT senden', legacy='@mqtt',
+                    hilfe='Alle 5 s alle Werte an einen MQTT-Broker (z. B. Home Assistant), Themen wie im Original: '
+                          '<Name>/status/temperature_avg, …/status_cooling_compressor, …/scale1 usw.'),
+               Feld('mqtt_broker', 'str', '', 'MQTT: Broker', legacy='@mqtt',
+                    hilfe='Name oder Adresse des Brokers.'),
+               Feld('mqtt_port', 'int', 1883, 'MQTT: Port', min=1, max=65535, legacy='@mqtt'),
+               Feld('mqtt_benutzer', 'str', '', 'MQTT: Benutzer', legacy='@mqtt'),
+               Feld('mqtt_passwort', 'secret', '', 'MQTT: Passwort', legacy='@mqtt',
+                    hilfe='Leer lassen = unverändert.'),
+               Feld('mqtt_praefix', 'str', '', 'MQTT: Name vor /status', experte=True,
+                    hilfe='Leer = Rechnername wie im Original (z. B. pi-ager/status/…).'),
+               Feld('webcam_aktiv', 'bool', False, 'Webcam',
+                    hilfe='USB-Kamera (fswebcam) für einen Blick in den Schrank, auf Übersicht und System. '
+                          'Ein Bild wird nur beim Aufruf aufgenommen.'),
+               Feld('webcam_geraet', 'str', '/dev/video0', 'Webcam: Gerät', experte=True),
+               Feld('webcam_aufloesung', 'choice', '1280x720', 'Webcam: Auflösung',
+                    auswahl=(('640x480', '640 × 480'), ('1280x720', '1280 × 720'), ('1920x1080', '1920 × 1080'))),
+               Feld('display_aktiv', 'bool', False, 'Nextion-Display',
+                    hilfe='Touch-Display Nextion an der seriellen Schnittstelle (GPIO 14/15) mit der Firmware des '
+                          'Originals. Zeigt Werte und Schaltzustände, schaltet Licht und Pi-Ager, Sollwerte änderbar.'),
+               Feld('display_typ', 'choice', 1, 'Display-Typ', legacy='tft_display_type',
+                    auswahl=((1, 'NX3224K028'), (2, 'NX3224F028'), (3, 'NX3224T028'), (4, 'NX3224K024'),
+                             (5, 'NX3224F024'), (6, 'NX3224T024'))),
+               Feld('schaltzustand_melden', 'bool', False, 'Schaltzustände melden', experte=True,
+                    hilfe='Bei jedem Schaltwechsel eines Relais eine Meldung „Schaltzustand geändert“ auslösen '
+                          '(Original GPIO_status_changed). Kanäle unter Benachrichtigungen. Erzeugt viele Meldungen.'),
+           )),
+    Gruppe('sicherung', 'Sicherung auf NAS',
+           'Regelmäßige Sicherung auf eine NFS-Freigabe (Original pi-ager_backup.sh). Gesichert werden '
+           'Einstellungen, Reifetabellen, Gelerntes und Messwerte; auf Wunsch zusätzlich ein Abbild der SD-Karte.',
+           (
+               Feld('nfs_aktiv', 'bool', False, 'Sicherung auf NFS', legacy='@nfs'),
+               Feld('nfs_freigabe', 'str', '', 'NFS-Freigabe', legacy='@nfs',
+                    hilfe='Server und Pfad, z. B. nas:/volume1/backup oder 192.168.x.y:/export/piager.'),
+               Feld('nfs_optionen', 'str', 'soft,nosuid,nodev', 'Mount-Optionen', experte=True, legacy='@nfs'),
+               Feld('nfs_anzahl', 'int', 3, 'Anzahl aufheben', min=1, max=30, legacy='@nfs',
+                    hilfe='Ältere Sicherungen werden gelöscht.'),
+               Feld('nfs_name', 'str', 'PiAgerBackup', 'Name', legacy='@nfs'),
+               Feld('nfs_uhrzeit', 'time', '03:15', 'Uhrzeit', hilfe='Täglich um diese Uhrzeit.'),
+               Feld('nfs_abbild', 'bool', False, 'Zusätzlich Abbild der SD-Karte',
+                    hilfe='Ganzes System als .img.gz (wie das Original). Dauert lange und braucht Platz in Größe der '
+                          'belegten Karte. Nicht während eine Reifetabelle läuft (wie im Original).'),
+           )),
     Gruppe('kalibrierung', 'Kalibrierung',
            'Einmal messen, wie sich der Schrank verhält, und daraus die Startwerte der Automatik setzen. '
            'Gestartet wird unter System → Schrank kalibrieren.',
@@ -456,10 +547,17 @@ GRUPPEN = (
                Feld('speichern_alle', 'int', 60, 'Messwerte speichern alle', min=10, max=600, einheit='s',
                     legacy='save_temperature_humidity_loops', legacy_faktor=5,
                     hilfe='Abstand der Messpunkte im Verlauf. Kürzer = genauere Diagramme, mehr Daten.'),
+               Feld('update_quelle', 'str', 'reneklandt/pi-ager', 'Updates: GitHub-Projekt', experte=True,
+                    hilfe='Besitzer/Projekt auf GitHub, in dessen Releases nach neuen Versionen gesucht wird '
+                          '(System → Update → „Nach Updates suchen“).'),
+               Feld('update_token', 'secret', '', 'Updates: Zugangsschlüssel (Token)',
+                    hilfe='Nur nötig, wenn das GitHub-Projekt privat ist: ein „fine-grained personal access token“ '
+                          'mit nur Lesezugriff auf „Contents“ dieses einen Projekts. Wird nie angezeigt. '
+                          'Leer lassen = unverändert.'),
                Feld('update_seite', 'str', 'https://github.com/reneklandt/pi-ager/releases', 'Download-Seite für Updates',
                     experte=True,
-                    hilfe='Unter System → Update wird auf diese Seite verwiesen. Dort die Datei '
-                          'pi-ager-neu-<Version>.tar.gz herunterladen und auf der Update-Seite hochladen.'),
+                    hilfe='Für das Update von Hand: Dort die Datei pi-ager-<Version>.tar.gz herunterladen und auf der '
+                          'Update-Seite hochladen.'),
            )),
 )
 

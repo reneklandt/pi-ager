@@ -2,10 +2,10 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand**
-> - Dieses Paket ist eine inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Grundlage ist Pi-Ager 4.1.3, GPL.
-> - Getestet wurde es im Emulator und im Schrankmodell, aber noch nicht über eine ganze Reifung an echter Hardware. Die ersten Tage bitte beobachten.
-> - **Noch nicht enthalten (Etappe 4):** Waagen, Fleischfühler, Kompressor-Stromsensor, Nextion-Display, Messenger (E-Mail, Pushover, Telegram), MQTT, NFS-Sicherung und Webcam. Wer davon etwas braucht, bleibt vorerst beim Original. Der Rückweg ist jederzeit möglich, siehe unten.
+> **Versionsstand: 4.1.3-mod 1.0** (technisch `4.1.3-mod-1.0`)
+> - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
+> - Getestet im Emulator, im Schrankmodell und mit einer Testinstallation. **Noch nicht an echter Hardware**: Fleischfühler, Waagen, Nextion-Display und die Boot-Einstellungen eines frischen Raspi sind nach dem Original nachgebaut, aber erst am echten Pi-Ager geprüft, wenn er wieder läuft. Die ersten Tage bitte beobachten.
+> - Englische Oberfläche: noch nicht übersetzt, nur Deutsch.
 
 ## Was das Paket ändert
 
@@ -14,7 +14,7 @@ Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team,
 | Programm | `/opt/pi-ager` (bleibt unangetastet) | `/opt/piager/releases/<version>`, aktiv ist `/opt/piager/aktuell` |
 | Einstellungen | `/var/www/config/pi-ager.sqlite3` (bleibt unangetastet) | `/etc/pi-ager/settings.json` und `reifetabellen/`, beim ersten Start aus der alten Datenbank übernommen |
 | Laufzeitdaten | dieselbe Datenbank | `/var/lib/pi-ager` (Verlauf, Gelerntes, Sicherungen) |
-| Dienste | `pi-ager_main`, `lighttpd` | `piager-regelung`, `piager-web`, `piager-mi`, `piager-update.path` |
+| Dienste | `pi-ager_main`, `lighttpd` | `piager-regelung`, `piager-web`, `piager-mi`, `piager-nextion`, `piager-update.path`, `piager-nfs-zeitplan.timer` |
 
 Original und Neufassung laufen nie gleichzeitig: `piager-regelung` hat `Conflicts=pi-ager_main.service`. Beide steuern dieselben Relais.
 
@@ -30,7 +30,9 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 | Abluft | 23 | | Entfeuchter | 7 |
 | Summer | 13 | | Schalter (Tür) | 22 |
 | USV Akku leer | 11 | | Netzüberwachung | 26 |
-| Sensor SDA / SCL | 17 / 27 | | | |
+| Sensor SDA / SCL | 17 / 27 | | Display TX / RX | 14 / 15 |
+| Waage 1 Daten / Takt | 5 / 6 | | Waage 2 Daten / Takt | 10 / 9 |
+| MCP3204 (SPI1) MISO / MOSI / SCLK / CS | 19 / 20 / 21 / 16 | | | |
 
 - Die Relais sind aktiv LOW wie im Original: Beim Start sind alle aus, und beim Beenden schaltet der Dienst alle ab.
 - **Arbeiten an der 230-V-Seite (Relais, Kompressor, Heizung) nur durch eine Elektrofachkraft.** Für die Neufassung muss an der Verdrahtung nichts geändert werden.
@@ -55,14 +57,37 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Dann bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen.
   - Der Dienst `piager-mi` empfängt die Werte. Werte älter als 10 Minuten gelten als Sensorausfall.
 
+## Zubehör
+
+- **Fleischfühler (MCP3204):** bis zu vier Thermometer an den Buchsen 1–4, 17 Typen wie im Original (Fantast, Maverick, iGrill2, ThermoWorks, ET-73 …). Typ je Buchse unter Einstellungen → Fleischfühler und Strom.
+- **Stromsensor LEM HO 6-P (AC/DC) an Buchse 4:** misst den Strom des Kompressors. Wie im Original meldet der Pi-Ager „Kühlung läuft nicht“, wenn die letzten drei Schaltzustände „an“ sind und kaum Strom fließt, und „Kompressor läuft, obwohl aus“ im umgekehrten Fall. Schwelle 1,0 A, Wiederholung alle 15 min.
+- **Waagen (HX711):** Tara und Kalibrieren unter System → Zubehör. Mit Startgewicht zeigt die Übersicht den Gewichtsverlust in %. Diagramm unter Diagramme.
+- **MQTT:** alle 5 s, Themen wie im Original (`<Rechnername>/status/temperature_avg`, `…/status_cooling_compressor`, `…/scale1` usw.).
+- **Sicherung auf NAS (NFS):** täglich zur eingestellten Uhrzeit, optional mit Abbild der SD-Karte, alte Stände werden rotiert. Von Hand: System → „Jetzt auf NAS sichern“ oder `sudo piager-update nfs`.
+- **Webcam:** USB-Kamera über `fswebcam`, Bild auf Übersicht und System.
+- **Nextion-Display:** gleiche Display-Firmware wie das Original. Werte, Schaltzustände, Licht, Start/Stopp und Sollwerte. Firmware übertragen unter System → Zubehör.
+- **Meldung „Schaltzustand geändert“** (Original GPIO_status_changed): Einstellungen → MQTT, Webcam, Display (Expertenansicht).
+
+## Installation auf einem frischen Raspberry Pi
+
+1. Raspberry Pi OS Lite (64 Bit, Bookworm oder Trixie) mit dem Raspberry Pi Imager auf die SD-Karte schreiben. Im Imager Benutzer, WLAN und SSH einstellen.
+2. Den Pi starten, per SSH anmelden und das Paket wie unten beschrieben installieren.
+3. `install.sh` richtet auf einem frischen System zusätzlich die Boot-Konfiguration ein, genau wie das Pi-Ager-Image des Originals:
+   - Sensorbus 3 an GPIO 17/27 (`dtoverlay=i2c-gpio,bus=3,…`)
+   - SPI1 für den MCP3204 (`dtoverlay=spi1-1cs,cs0_pin=16`)
+   - serielle Schnittstelle für das Display (`enable_uart=1`, `dtoverlay=miniuart-bt`, serielle Konsole aus)
+   - Vorher legt es `config.txt.vor-piager-<Datum>` und `cmdline.txt.vor-piager-<Datum>` an. Der Block in `config.txt` ist mit „Pi-Ager“ markiert.
+4. Danach einmal neu starten (`install.sh` fragt, mit `--neustart` ohne Frage).
+5. Mit `--ohne-boot` lässt `install.sh` die Boot-Konfiguration unangetastet.
+
 ## Installation
 
-1. Das Paket `pi-ager-neu-<version>.tar.gz` und die Datei `SHA256SUMS` herunterladen und auf den Pi kopieren, z. B. mit `scp`.
+1. Das Paket `pi-ager-<version>.tar.gz` und die Datei `SHA256SUMS` herunterladen und auf den Pi kopieren, z. B. mit `scp`.
 2. Auf dem Pi:
    ```bash
    sha256sum -c SHA256SUMS                    # muss „OK“ melden
-   tar xzf pi-ager-neu-<version>.tar.gz
-   cd pi-ager-neu-<version>
+   tar xzf pi-ager-<version>.tar.gz
+   cd pi-ager-<version>
    sudo ./install.sh                          # Weboberfläche auf Port 80, ersetzt die alte Oberfläche
    # oder: sudo ./install.sh --port 8080      # alte Oberfläche bleibt auf Port 80 erreichbar
    ```
@@ -79,14 +104,20 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 Weitere Optionen von `install.sh`:
 - `--sim`: ohne Hardware, mit Schrankmodell zum Ausprobieren
 - `--ohne-apt` und `--ohne-pip`: ohne Paketinstallation
+- `--ohne-boot`: Boot-Konfiguration nicht ändern
+- `--neustart`: nach geänderter Boot-Konfiguration ohne Rückfrage neu starten
 - `--ja`: ohne Rückfrage
 
 ## Update
 
-**Über die Weboberfläche:**
-1. Unter System → „Update und Datensicherung“ steht der Link zur Download-Seite. Der Pi lädt selbst nichts aus dem Internet.
-2. Das neue Paket herunterladen und dort hochladen.
-3. Danach läuft alles von selbst ab:
+**Über die Weboberfläche (online):**
+1. Unter System → „Update und Datensicherung“ auf **„Nach Updates suchen“** tippen. Der Pi fragt die Releases des GitHub-Projekts ab (Einstellungen → System → „Updates: GitHub-Projekt“).
+2. Ist das Projekt privat, braucht der Pi einen Zugangsschlüssel: auf GitHub unter Settings → Developer settings → Fine-grained tokens einen Token nur für dieses Projekt mit „Contents: Read-only“ anlegen und unter Einstellungen → System → „Updates: Zugangsschlüssel“ eintragen. Er wird nie angezeigt.
+3. Gibt es eine neuere Version, erscheint **„Version … installieren“**. Der Pi lädt das Paket, prüft es gegen `SHA256SUMS` aus demselben Release und installiert es nur, wenn die Prüfsumme stimmt.
+
+**Über die Weboberfläche (Datei):** Ohne Internet am Pi das Paket herunterladen und unter „Update von Hand“ hochladen.
+
+Danach läuft alles von selbst ab:
    1. Paket prüfen
    2. **Daten sichern** (Einstellungen, Reifetabellen, Gelerntes, Verlauf, alte Datenbank)
    3. neue Version auspacken und testen
@@ -96,23 +127,23 @@ Weitere Optionen von `install.sh`:
 
 **Auf der Kommandozeile:**
 ```bash
-sudo piager-update installieren pi-ager-neu-<version>.tar.gz
+sudo piager-update installieren pi-ager-<version>.tar.gz
 sudo piager-update liste          # Versionen und Sicherungen
 sudo piager-update zurueck        # vorherige Version wieder aktivieren (vorher Datensicherung)
 sudo piager-update sichern        # Datensicherung jetzt
 ```
 
-Es bleiben die letzten 3 Versionen und die letzten 10 Datensicherungen. Neue Python-Pakete installiert ein Update nicht. Braucht eine Version welche, steht das in ihren Hinweisen, und `install.sh` der neuen Version wird erneut ausgeführt. Das ist jederzeit gefahrlos möglich.
+Mit einem Update neu hinzugekommene Dienste und Timer werden automatisch eingerichtet. Es bleiben die letzten 3 Versionen und die letzten 10 Datensicherungen. Neue Python-Pakete installiert ein Update nicht. Braucht eine Version welche, steht das in ihren Hinweisen, und `install.sh` der neuen Version wird erneut ausgeführt. Das ist jederzeit gefahrlos möglich.
 
 ## Datensicherung zurückspielen
 
 Eine Sicherung ist ein `tar.gz` mit `etc/` (für /etc/pi-ager), `var/` (für /var/lib/pi-ager) und gegebenenfalls `alt/pi-ager.sqlite3`. Man lädt sie unter System herunter oder findet sie in `/var/lib/pi-ager/sicherungen/`.
 ```bash
-sudo systemctl stop piager-regelung piager-web piager-mi
+sudo systemctl stop piager-regelung piager-web piager-mi piager-nextion
 mkdir /tmp/rueck && tar xzf SICHERUNG.tar.gz -C /tmp/rueck
 sudo cp -a /tmp/rueck/etc/. /etc/pi-ager/
 sudo cp -a /tmp/rueck/var/. /var/lib/pi-ager/
-sudo systemctl start piager-regelung piager-web piager-mi
+sudo systemctl start piager-regelung piager-web piager-mi piager-nextion
 ```
 Einstellungen und Reifetabellen allein gehen auch über System → „Einstellungen sichern“ (ZIP).
 
@@ -134,5 +165,10 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 | MiThermometer ohne Werte | `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
 | Relais schalten nicht | Läuft die Regelung? (Einstellungen → Betrieb). Relaistest unter System bei gestoppter Regelung |
 | Update hängt | System → Protokoll → Update, oder `journalctl -u piager-update` |
+| „GitHub verweigert den Zugriff“ | Token fehlt, abgelaufen oder ohne „Contents: Read-only“ für das Projekt |
+| Fleischfühler zeigen nichts | `ls /dev/spidev1.0` (fehlt: Boot-Konfiguration, Neustart), Fühlertyp eingestellt? |
+| Waage zeigt Unsinn | Tara, dann Kalibrieren mit bekanntem Gewicht; Verdrahtung Daten/Takt |
+| Display bleibt dunkel | `systemctl status piager-nextion`, `ls -l /dev/serial0`, serielle Konsole aus? Display unter Einstellungen eingeschaltet? |
+| NFS-Sicherung schlägt fehl | Freigabe `server:/pfad`, Rechte auf dem NAS für die IP des Pi, `journalctl -u piager-nfs` |
 
 Protokolle: `journalctl -u piager-regelung -f` (bzw. `piager-web`, `piager-mi`, `piager-update`), oder in der Oberfläche unter System → Protokoll.

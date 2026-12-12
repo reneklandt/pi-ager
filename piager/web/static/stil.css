@@ -302,3 +302,10 @@ table.kalib th { font-size: .8rem; }
 .kal-protokoll summary { cursor: pointer; font-weight: 600; }
 .kal-protokoll ol { max-height: 18rem; overflow-y: auto; margin: .4rem 0 0; padding-left: 2.4rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .kal-protokoll li { padding: .05rem 0; }
+
+/* Zubehoer */
+img.webcam { width: 100%; max-width: 640px; height: auto; border-radius: 6px; background: #333; }
+.fehlertext { color: var(--rot); }
+pre.notiz { white-space: pre-wrap; font-size: .85rem; max-height: 16rem; overflow: auto; }
+input.kurz { width: 9rem; }
+.ueber-liste td:first-child { white-space: nowrap; padding-right: 1rem; }

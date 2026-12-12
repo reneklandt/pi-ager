@@ -29,6 +29,33 @@
     </div>
     {% endif %}
   </div>
+  {% set fu = e.fuehler %}{% set wa = e.waagen %}
+  {% if fu.fleisch1 or fu.fleisch2 or fu.fleisch3 or fu.fleisch4 or wa.waage1_aktiv or wa.waage2_aktiv %}
+  <div class="karte breit" id="zubehoer">
+    <h2>Fleischfühler und Waagen</h2>
+    <div class="sensorreihe">
+      {% for i in range(1, 5) %}{% set typ = fu['fleisch%d' % i] %}{% if typ and typ < 18 %}
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v8"/></svg>
+        <span class="messwert"><span data-z="fleisch{{ i }}">–</span> <small>°C</small></span><span class="beschriftung">Fühler {{ i }}</span></div>
+      {% elif typ and typ >= 18 %}
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></svg>
+        <span class="messwert"><span data-z="strom">–</span> <small>A</small></span><span class="beschriftung">Strom Kompressor</span></div>
+      {% endif %}{% endfor %}
+      {% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}
+      <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5 8h14l-3 7a4 4 0 0 1-8 0Z"/><path d="M4 21h16"/></svg>
+        <span class="messwert"><span data-z="waage{{ nr }}">–</span> <small>g</small></span><span class="beschriftung">Waage {{ nr }}<span class="leise" data-z="verlust{{ nr }}"></span></span></div>
+      {% endif %}{% endfor %}
+    </div>
+    <p class="leise klein" data-z="zubehoer-fehler"></p>
+  </div>
+  {% endif %}
+  {% if e.anbindung.webcam_aktiv %}
+  <div class="karte">
+    <h2>Webcam</h2>
+    <p><img id="webcam" class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+    <button type="button" id="webcam-neu">Neues Bild</button>
+  </div>
+  {% endif %}
   <div class="karte breit">
     <h2>Temperatur- und Feuchteregelung <small class="leise" data-z="modus-kurz"></small></h2>
     <div class="tabelle-scroll">

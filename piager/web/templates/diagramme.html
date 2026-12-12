@@ -13,6 +13,16 @@
   <h2 class="abstand-oben">Luftfeuchte</h2>
   <div class="legende" data-fuer="diagramm-rh"></div>
   <div class="diagramm-box"><canvas class="diagramm" id="diagramm-rh"></canvas><div class="tooltip" data-fuer="diagramm-rh" hidden></div></div>
+  {% if fuehler_an %}
+  <h2 class="abstand-oben">Fleischfühler</h2>
+  <div class="legende" data-fuer="diagramm-fl"></div>
+  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-fl"></canvas><div class="tooltip" data-fuer="diagramm-fl" hidden></div></div>
+  {% endif %}
+  {% if waagen_an %}
+  <h2 class="abstand-oben">Waagen</h2>
+  <div class="legende" data-fuer="diagramm-wa"></div>
+  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-wa"></canvas><div class="tooltip" data-fuer="diagramm-wa" hidden></div></div>
+  {% endif %}
   <h2 class="abstand-oben">Schaltzustände</h2>
   <div class="legende" data-fuer="diagramm-spuren"></div>
   <div class="diagramm-box"><canvas class="diagramm spuren" id="diagramm-spuren"></canvas><div class="tooltip" data-fuer="diagramm-spuren" hidden></div></div>

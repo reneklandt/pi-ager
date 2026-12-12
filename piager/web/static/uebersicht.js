@@ -2,7 +2,7 @@
 'use strict';
 const MODI = {0: 'Kühlen', 1: 'Kühlen mit Befeuchten', 2: 'Heizen mit Befeuchten', 3: 'Automatik mit Befeuchten',
               4: 'Automatik mit Be- und Entfeuchten'};
-const NAMEN = {sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
+const NAMEN = {kuehler_an: 'Kühlung läuft nicht', kuehler_aus: 'Kompressor läuft', schaltzustand: 'Schaltzustand', sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
                temp_min: 'Temperatur tief', befeuchter: 'Befeuchter', zu_feucht: 'Feuchte hoch', abtauen: 'Abtauen',
                tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig',
                wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', fehler: 'Fehler',
@@ -109,6 +109,15 @@ async function laden() {
     band('rh', m.rh, m.soll_rh - 15, m.soll_rh + 15, fs.bef_ein, z.modus === 4 ? fs.ent_ein : fs.bef_aus);
   }
   regeltabelle(z, m, s, fs, fi);
+  const zb = z.zubehoer || {}, fl = zb.fleisch || {};
+  for (let i = 1; i <= 4; i++) setze('fleisch' + i, zahl(fl['fleisch' + i]));
+  setze('strom', zahl(zb.strom, 2));
+  for (const nr of ['1', '2']) {
+    const w = (zb.waagen || {})[nr] || {};
+    setze('waage' + nr, w.wert == null ? '–' : zahl(w.wert, 0));
+    setze('verlust' + nr, w.verlust != null ? ` · Verlust ${zahl(w.verlust)} % von ${w.startgewicht} g` : (w.fehler ? ' · ' + w.fehler : ''));
+  }
+  setze('zubehoer-fehler', zb.fuehler_fehler || '');
   document.querySelectorAll('[data-geraet]').forEach(c => c.classList.toggle('an', !!(z.relais || {})[c.dataset.geraet]));
   const a = z.abtauen || {};
   setze('abtau-phase', {aus: 'bereit', abtauen: 'taut ab', abtropfen: 'tropft ab'}[a.phase] || '–');
@@ -138,3 +147,5 @@ async function laden() {
   }
 }
 laden(); setInterval(laden, 3000);
+const wc = document.getElementById('webcam'), wcn = document.getElementById('webcam-neu');
+if (wc && wcn) wcn.addEventListener('click', () => { wc.src = wc.src.split('?')[0] + '?t=' + Date.now(); });

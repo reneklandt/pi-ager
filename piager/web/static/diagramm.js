@@ -16,7 +16,15 @@ const SERIEN = {
       {feld: 'soll_t', name: 'Soll', farbe: '#b4552c', strich: true, breite: 1.5, einheit: '°C'}],
   rh: [{feld: 'rh', name: 'innen', farbe: '#3c6e8f', einheit: '%'},
        {feld: 'rh_aussen', name: 'außen', farbe: '#8a7b6c', breite: 1.5, einheit: '%'},
-       {feld: 'soll_rh', name: 'Soll', farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}]};
+       {feld: 'soll_rh', name: 'Soll', farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}],
+  // Okabe-Ito-Farben: auch bei Farbschwäche unterscheidbar, Legende nennt jeden Fühler
+  fl: [{feld: 'fleisch1', name: 'Fühler 1', farbe: '#D55E00', einheit: '°C'},
+       {feld: 'fleisch2', name: 'Fühler 2', farbe: '#0072B2', einheit: '°C'},
+       {feld: 'fleisch3', name: 'Fühler 3', farbe: '#009E73', einheit: '°C'},
+       {feld: 'fleisch4', name: 'Fühler 4', farbe: '#CC79A7', einheit: '°C'},
+       {feld: 't', name: 'Schrank', farbe: '#8a7b6c', breite: 1.5, einheit: '°C'}],
+  wa: [{feld: 'waage1', name: 'Waage 1', farbe: '#D55E00', einheit: 'g'},
+       {feld: 'waage2', name: 'Waage 2', farbe: '#0072B2', einheit: 'g'}]};
 const RAND = {L: 88, R: 14, O: 10, U: 26};   // links Platz fuer Spurnamen, alle Diagramme gleich ausgerichtet
 const farbe = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const zahl = (v, n = 1) => v == null ? '–' : Number(v).toFixed(n).replace('.', ',');
@@ -220,7 +228,7 @@ function anmelden(id, art, serien) {
   canvas.addEventListener('pointerleave', () => { if (D.hoverId !== id) return; D.hoverZeit = null; D.hoverId = null; alleZeichnen(); if (dg.tip) dg.tip.hidden = true; });
 }
 
-async function zeichneVerlauf(stunden, idT, idRH, idSpuren) {
+async function zeichneVerlauf(stunden, idT, idRH, idSpuren, idFl, idWa) {
   let r;
   try { r = await (await fetch('/api/verlauf?stunden=' + stunden)).json(); } catch (e) { return; }
   D.daten = r.daten || []; D.bis = r.bis || (Date.now() / 1000); D.von = r.von || (D.bis - stunden * 3600);
@@ -228,6 +236,10 @@ async function zeichneVerlauf(stunden, idT, idRH, idSpuren) {
   if (idT) anmelden(idT, 'linien', SERIEN.t);
   if (idRH) anmelden(idRH, 'linien', SERIEN.rh);
   if (idSpuren) anmelden(idSpuren, 'spuren', null);
+  // Fuehler und Waagen: nur, was im Zeitraum Werte hat (nicht angeschlossene erscheinen nicht in der Legende)
+  const belegt = serien => serien.filter(s => s.feld === 't' || D.daten.some(d => d[s.feld] != null));
+  if (idFl) anmelden(idFl, 'linien', belegt(SERIEN.fl));
+  if (idWa) anmelden(idWa, 'linien', belegt(SERIEN.wa));
   alleZeichnen();
 }
 window.zeichneVerlauf = zeichneVerlauf;

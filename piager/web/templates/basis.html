@@ -34,7 +34,7 @@
 {% block inhalt %}{% endblock %}
 </main>
 {% block unten %}{% endblock %}
-<footer class="fuss">Pi-Ager {{ VERSION }} · Original: Pi-Ager-Team (GPL v3) · MOD: René Klandt · <a href="{{ url_for('system') }}#ueber">Über</a>
+<footer class="fuss">Pi-Ager {{ VERSION_ANZEIGE }} · Original: <a href="https://github.com/Tronje-the-Falconer/Pi-Ager" target="_blank" rel="noopener">Pi-Ager-Team</a> (GPL v3) · MOD: René Klandt · <a href="{{ url_for('ueber') }}">Über</a>
   <label class="layout-wahl">· Layout auf diesem Gerät <select id="layout-geraet" aria-label="Layout auf diesem Gerät">
     <option value="">wie eingestellt</option>{% for w, t in LAYOUTS %}<option value="{{ w }}" {{ 'selected' if request.cookies.get('layout') == w }}>{{ t.split(' (')[0] }}</option>{% endfor %}
   </select></label></footer>

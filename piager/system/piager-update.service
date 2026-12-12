@@ -6,4 +6,4 @@ Type=oneshot
 EnvironmentFile=-/opt/piager/umgebung
 WorkingDirectory=/opt/piager/aktuell
 ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.update auftrag
-TimeoutStartSec=900
+TimeoutStartSec=2400

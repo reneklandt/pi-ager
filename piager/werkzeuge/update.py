@@ -23,7 +23,9 @@ Aufruf:
   piager-update zurueck                  vorherige Version wieder aktivieren
   piager-update liste                    installierte Versionen und Sicherungen
   piager-update auftrag                  Auftrag der Weboberflaeche ausfuehren (systemd piager-update.path):
-                                         installieren, zurueck, sichern, neustart, herunterfahren
+                                         installieren, online, zurueck, sichern, nfs, neustart, herunterfahren
+  piager-update nfs                      jetzt auf die NFS-Freigabe sichern (Einstellungen → Sicherung auf NAS)
+  piager-update nfs-zeitplan             vom Timer piager-nfs.timer: zur eingestellten Uhrzeit sichern
 """
 import json
 import os
@@ -41,7 +43,7 @@ ETC = os.environ.get('PIAGER_ETC', '/etc/pi-ager')
 VAR = os.environ.get('PIAGER_VAR', '/var/lib/pi-ager')
 RUN = os.environ.get('PIAGER_RUN', '/run/pi-ager')
 ALTE_DB = os.environ.get('PIAGER_ALTE_DB', '/var/www/config/pi-ager.sqlite3')
-DIENSTE = ('piager-regelung', 'piager-mi', 'piager-web')
+DIENSTE = ('piager-regelung', 'piager-mi', 'piager-nextion', 'piager-web')
 VERSION_MUSTER = re.compile(r'^[0-9][0-9A-Za-z.+-]{0,40}$')
 SICHERUNGEN_BEHALTEN = 10
 RELEASES_BEHALTEN = 3
@@ -222,10 +224,11 @@ def _units_aktualisieren(release):
         return False
     quelle = _pfad(release, 'piager', 'system')
     geaendert = False
+    neue = []
     if not os.path.isdir(quelle):
         return False
     for n in sorted(os.listdir(quelle)):
-        if not (n.startswith('piager-') and n.endswith(('.service', '.path'))):
+        if not (n.startswith('piager-') and n.endswith(('.service', '.path', '.timer'))):
             continue
         neu = open(_pfad(quelle, n), 'rb').read()
         ziel = _pfad(UNIT_ZIEL, n)
@@ -238,8 +241,14 @@ def _units_aktualisieren(release):
                 f.write(neu)
             os.replace(ziel + '.tmp', ziel)
             geaendert = True
+            if alt is None and b'[Install]' in neu:
+                neue.append(n)
     if geaendert:
         _systemctl('daemon-reload')
+    for n in neue:                       # mit einem Update neu hinzugekommene Dienste/Timer einschalten
+        _systemctl('enable', n)
+        if n.endswith('.timer'):
+            _systemctl('start', n)
     return geaendert
 
 
@@ -384,6 +393,34 @@ def auftrag():
             finally:
                 if os.path.exists(paket):
                     os.remove(paket)
+        elif a.get('aktion') == 'online':
+            from . import online
+            from ..settings import store
+            sy = store.laden()['system']
+            status('pruefen', 'Lade das Update von GitHub …')
+            fortschritt = lambda n, g: status('pruefen', f'Lade das Update von GitHub … {n * 100 // g} %')
+            try:
+                paket, v = online.laden(sy.get('update_quelle') or 'reneklandt/pi-ager', sy.get('update_token') or None,
+                                        _pfad(d, 'eingang'), fortschritt)
+            except online.Fehler as e:
+                raise Fehler(str(e))
+            if v == aktuelle_version():
+                os.remove(paket)
+                status('fertig', f'Version {online.anzeige(v)} ist bereits installiert.', True)
+                return
+            try:
+                installieren(paket)
+            finally:
+                if os.path.exists(paket):
+                    os.remove(paket)
+        elif a.get('aktion') == 'nfs':
+            # eigener Dienst: ein Abbild der SD-Karte dauert laenger als ein Auftrag darf
+            from . import online
+            online.nfs_status(None, 'Sicherung auf NFS startet …')
+            if subprocess.run(['systemctl', 'start', '--no-block', 'piager-nfs.service']).returncode != 0:
+                nfs_ausfuehren()
+        elif a.get('aktion') == 'display':
+            display_firmware(_pfad(d, 'eingang', 'display.tft'))
         elif a.get('aktion') == 'zurueck':
             zurueck()
         elif a.get('aktion') == 'sichern':
@@ -402,6 +439,52 @@ def auftrag():
         raise
 
 
+def display_firmware(datei):
+    """Nextion-Firmware (.tft) uebertragen wie das Original (nextion-fw-upload aus dem Paket „nextion“)"""
+    werkzeug = shutil.which('nextion-fw-upload') or _pfad(BASIS, 'venv', 'bin', 'nextion-fw-upload')
+    if not os.path.exists(werkzeug):
+        raise Fehler('nextion-fw-upload fehlt (pip-Paket „nextion“, wird von install.sh eingerichtet).')
+    status('auspacken', 'Firmware wird auf das Display übertragen …')
+    _systemctl('stop', 'piager-nextion')
+    try:
+        r = subprocess.run([werkzeug, '-ub', '115200', '/dev/serial0', datei], capture_output=True, text=True,
+                           timeout=1800)
+        if r.returncode != 0:
+            raise Fehler(f'Übertragung fehlgeschlagen: {(r.stderr or r.stdout).strip()[-300:]}')
+        status('fertig', 'Firmware übertragen. Das Display startet neu.', True)
+    finally:
+        if os.path.exists(datei):
+            os.remove(datei)
+        _systemctl('start', 'piager-nextion')
+
+
+def nfs_ausfuehren():
+    from . import online
+    from ..settings import store
+    from ..core import reifetabelle
+    e = store.laden()['sicherung']
+    online.nfs_status(None, 'Sicherung auf NFS läuft …')
+    try:
+        dateien = online.nfs_sichern(e, lambda: sichern('nfs'), reifetabelle_laeuft=bool(reifetabelle.laden()))
+        online.nfs_status(True, 'Gesichert: ' + ', '.join(dateien), dateien=dateien)
+    except (online.Fehler, OSError, subprocess.SubprocessError) as fehler:
+        online.nfs_status(False, f'Sicherung auf NFS fehlgeschlagen: {fehler}')
+        raise Fehler(str(fehler))
+
+
+def nfs_zeitplan():
+    """vom Timer piager-nfs.timer: zur eingestellten Uhrzeit einmal am Tag"""
+    from . import online
+    from ..settings import store
+    e = store.laden()['sicherung']
+    letzte = (online.nfs_status_lesen() or {}).get('zeit')
+    if online.nfs_faellig(e, letzte=letzte):
+        try:
+            nfs_ausfuehren()
+        except Fehler:
+            pass
+
+
 def main(argv):
     if not argv or argv[0] in ('-h', '--help', 'hilfe'):
         print(__doc__)
@@ -418,6 +501,10 @@ def main(argv):
             print(json.dumps(liste(), ensure_ascii=False, indent=2))
         elif befehl == 'auftrag':
             auftrag()
+        elif befehl == 'nfs':
+            nfs_ausfuehren()
+        elif befehl == 'nfs-zeitplan':
+            nfs_zeitplan()
         else:
             print(__doc__)
             return 2

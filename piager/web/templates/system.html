@@ -4,17 +4,28 @@
 <div class="raster">
   <div class="karte breit" id="update">
     <h2>Update und Datensicherung</h2>
-    <p>Installiert: <b>Version {{ version }}</b>{% if info.modell %} · {{ info.modell }}{% endif %}</p>
+    <p>Installiert: <b>Version {{ anzeige(version) }}</b>{% if info.modell %} · {{ info.modell }}{% endif %}</p>
     {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
       <b>{{ {'pruefen':'Prüfen','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
       <span>{{ update_status.text }}</span></div>{% else %}<div id="update-status" hidden></div>{% endif %}
-    {{ hilfe('Ablauf: Paket herunterladen (Link unten), hier hochladen. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und zehn Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
-    <p class="leise">Neue Versionen gibt es{% if update_seite %} unter <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% else %} beim Herausgeber{% endif %}. Das Paket <code>pi-ager-neu-VERSION.tar.gz</code> herunterladen und hier einspielen – der Pi selbst lädt nichts aus dem Internet.</p>
+    {{ hilfe('Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und zehn Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
+    {% if update_bereit %}
+    <div class="knopfreihe">
+      <form method="post" action="{{ url_for('update_suchen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Nach Updates suchen</button></form>
+      {% if online and online.neu %}<form method="post" action="{{ url_for('update_online') }}" data-bestaetigen="Version {{ online.anzeige }} herunterladen und installieren? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen. Startet die neue Version nicht sauber, kehrt der Pi-Ager von selbst zurück."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Version {{ online.anzeige }} installieren</button></form>{% endif %}
+    </div>
+    {% if online %}<p class="leise klein">Neueste Version: <b>{{ online.anzeige }}</b>{% if online.datum %} vom {{ online.datum[8:10] }}.{{ online.datum[5:7] }}.{{ online.datum[:4] }}{% endif %}{% if not online.neu %} – installiert ist bereits der neueste Stand.{% endif %}</p>
+    {% if online.notiz and online.neu %}<details><summary>Was ist neu?</summary><pre class="notiz">{{ online.notiz }}</pre></details>{% endif %}{% endif %}
+    {% if not e.system.update_token %}<p class="leise klein">Ist das GitHub-Projekt privat, unter <a href="{{ url_for('einstellungen', gruppe='system') }}">Einstellungen → System</a> einen Lese-Token eintragen.</p>{% endif %}
+    <details><summary>Update von Hand (Datei hochladen)</summary>
+    <p class="leise">Ohne Internet am Pi: Paket <code>pi-ager-VERSION.tar.gz</code>{% if update_seite %} von <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% endif %} herunterladen und hier einspielen.</p>
+    {% endif %}
     {% if update_bereit %}
     <form method="post" action="{{ url_for('update_hochladen') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Update einspielen? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen.">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="file" name="paket" accept=".tar.gz,.tgz,application/gzip" required><button class="haupt">Update einspielen</button>
+      <input type="file" name="paket" accept=".tar.gz,.tgz,application/gzip" required><button>Update einspielen</button>
     </form>
+    </details>
     <div class="knopfreihe">
       <form method="post" action="{{ url_for('system_auftrag', aktion='sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt sichern</button></form>
       {% if update.versionen|length > 1 %}<form method="post" action="{{ url_for('system_auftrag', aktion='zurueck') }}" data-bestaetigen="Zur vorherigen Version zurückkehren? Die Daten werden vorher gesichert."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Vorherige Version wiederherstellen</button></form>{% endif %}
@@ -121,6 +132,49 @@
     {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
     <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
   </div>
+  {% set wa = e.waagen %}{% set zb = zustand.zubehoer or {} %}
+  <div class="karte breit" id="zubehoer">
+    <h2>Zubehör</h2>
+    {% if wa.waage1_aktiv or wa.waage2_aktiv %}
+    <h3>Waagen</h3>
+    <div class="tabelle-scroll"><table>
+      <thead><tr><th>Waage</th><th>Gewicht</th><th>Verlust</th><th>Tara</th><th>Kalibrieren</th></tr></thead>
+      <tbody>{% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}{% set w = (zb.waagen or {}).get(nr|string, {}) %}
+        <tr><td><b>Waage {{ nr }}</b>{% if w.fehler %}<br><span class="leise klein">{{ w.fehler }}</span>{% endif %}</td>
+          <td>{{ ('%.0f g'|format(w.wert)) if w.wert is not none else '–' }}</td>
+          <td>{{ (w.verlust|zahl1 ~ ' %') if w.verlust is not none else '–' }}</td>
+          <td><button class="klein" data-aktion="waage_tara" data-werte='{"waage": {{ nr }}}' data-bestaetigen="Waage {{ nr }} auf 0 setzen? Vorher alles abnehmen, was nicht mitgewogen werden soll (Haken bleiben dran).">Tara</button>{% if w.tara %} <span class="leise" data-waage-laeuft>läuft …</span>{% endif %}</td>
+          <td>{% set k = w.kalibrierung or 0 %}
+            {% if k in (0, 4, 5) %}<button class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Waage {{ nr }} kalibrieren: Zuerst wird ohne Gewicht gemessen. Alles abnehmen und OK drücken.">Kalibrieren</button>{% if k == 4 %} <span class="leise">fertig</span>{% elif k == 5 %} <span class="fehlertext">Fehler – kein Unterschied gemessen</span>{% endif %}
+            {% elif k == 2 %}<form class="knopfreihe" data-waage-kalib="{{ nr }}"><input type="number" name="gewicht" min="1" max="100000" step="1" placeholder="Gewicht in g" required class="kurz"><button class="klein haupt">Gewicht liegt auf</button><button type="button" class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button></form>
+            {% else %}<span class="leise" data-waage-laeuft>{{ w.kalibrierung_text }}</span>{% endif %}</td></tr>
+      {% endif %}{% endfor %}</tbody>
+    </table></div>
+    {{ hilfe('Wie im Original: Tara setzt den Nullpunkt (alles abnehmen). Kalibrieren: erst ohne Gewicht messen, dann ein bekanntes Gewicht (z. B. 1 kg Zucker, auf das Gramm genau) auflegen, das Gewicht eingeben und „Gewicht liegt auf“ drücken. Daraus wird der Referenzwert berechnet. Startgewicht für den Gewichtsverlust unter Einstellungen → Waagen.') }}
+    {% endif %}
+    <h3>Sicherung auf NAS (NFS)</h3>
+    {% if e.sicherung.nfs_aktiv %}
+    <p>Täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr nach <code>{{ e.sicherung.nfs_freigabe }}</code>, {{ e.sicherung.nfs_anzahl }} Stände{% if e.sicherung.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>
+    {% else %}<p class="leise">Aus – unter <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a> einrichten.</p>{% endif %}
+    {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }}">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
+    {% if update_bereit and e.sicherung.nfs_freigabe %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt auf NAS sichern</button></form></div>{% endif %}
+    {% if e.anbindung.webcam_aktiv %}
+    <h3>Webcam</h3>
+    <p><img class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+    {% endif %}
+    <h3>MQTT und Display</h3>
+    <p>MQTT: {% if e.anbindung.mqtt_aktiv %}{% set mq = zb.mqtt or {} %}<b>{{ 'verbunden' if mq.verbunden else ('Fehler' if mq.verbunden == false else 'startet') }}</b> ({{ e.anbindung.mqtt_broker }}){% if mq.fehler %} <span class="leise klein">{{ mq.fehler }}</span>{% endif %}{% else %}aus{% endif %}
+      · Nextion-Display: {{ 'an' if e.anbindung.display_aktiv else 'aus' }}</p>
+    {% if update_bereit and e.anbindung.display_aktiv %}
+    <details><summary>Firmware auf das Display übertragen</summary>
+      <form method="post" action="{{ url_for('display_firmware') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Firmware übertragen? Das dauert einige Minuten, das Display ist solange dunkel.">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="firmware" accept=".tft" required><button>Übertragen</button>
+      </form>
+      <p class="leise klein">Die passende .tft-Datei zum Display-Typ gibt es beim Pi-Ager-Projekt (Original).</p>
+    </details>
+    {% endif %}
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('einstellungen', gruppe='fuehler') }}">Fühler</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='waagen') }}">Waagen</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='anbindung') }}">MQTT, Webcam, Display</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='sicherung') }}">Sicherung</a></div>
+  </div>
   <div class="karte">
     <h2>Raspberry Pi</h2>
     <table>
@@ -139,20 +193,10 @@
     {% endif %}
     <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
   </div>
-  <div class="karte doppelt" id="ueber">
+  <div class="karte" id="ueber">
     <h2>Über</h2>
-    <p><b>Pi-Ager {{ version }}</b> – inoffizielle Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3. Lizenz GPL v3, keine kommerzielle Nutzung.</p>
-    <table>
-      <tr><td><b>René Klandt</b></td><td>Neufassung MOD: Regelung, Weboberfläche, Installation und Update</td></tr>
-      <tr><td>Tronje the Falconer</td><td>Front- und Backend (Original)</td></tr>
-      <tr><td>Flatmike</td><td>Backend (Original)</td></tr>
-      <tr><td>GSV-Ha-Ma</td><td>Hardware und Tests (Original)</td></tr>
-      <tr><td>GSV-DerBurgermeister</td><td>Backend (Original)</td></tr>
-      <tr><td>phylax2020</td><td>Front- und Backend (Original)</td></tr>
-      <tr><td>Marfinho</td><td>Frontend (Original)</td></tr>
-      <tr><td>GSV-Steinbacher</td><td>Frontend (Original)</td></tr>
-      <tr><td>Tommy_J</td><td>Idee und erste Fassung (Grillsportverein-Forum)</td></tr>
-    </table>
+    <p><b>Pi-Ager {{ anzeige(version) }}</b> – Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3 vom Pi-Ager-Team aus dem Grillsportverein. GPL v3, keine kommerzielle Nutzung.</p>
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('ueber') }}">Original, Ersteller und Lizenz</a></div>
   </div>
   <div class="karte">
     <h2>Passwort ändern</h2>

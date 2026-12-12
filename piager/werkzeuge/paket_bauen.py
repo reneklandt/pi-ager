@@ -2,9 +2,9 @@
 """
 Installationspaket bauen:  python3 -m piager.werkzeuge.paket_bauen [zielordner]   (Standard: dist/)
 
-Ergebnis: pi-ager-neu-<version>.tar.gz und SHA256SUMS
-  pi-ager-neu-<version>/install.sh, deinstallieren.sh, INSTALLATION.md, LICENSE
-  pi-ager-neu-<version>/piager/...   (ohne __pycache__, ohne paket/)
+Ergebnis: pi-ager-<version>.tar.gz und SHA256SUMS
+  pi-ager-<version>/install.sh, deinstallieren.sh, INSTALLATION.md, LICENSE
+  pi-ager-<version>/piager/...   (ohne __pycache__, ohne paket/)
 """
 import hashlib
 import io
@@ -19,7 +19,7 @@ PAKET = os.path.join(WURZEL, 'piager')
 
 def bauen(ziel):
     version = open(os.path.join(PAKET, 'VERSION')).read().strip()
-    oben = f'pi-ager-neu-{version}'
+    oben = f'pi-ager-{version}'
     os.makedirs(ziel, exist_ok=True)
     datei = os.path.join(ziel, oben + '.tar.gz')
     zeit = int(time.time())

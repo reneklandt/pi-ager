@@ -39,6 +39,9 @@ EREIGNISSE = (
     ('tuer', 'Tür offen', 'neu'),
     ('abtauen', 'Abtauen', 'Defrost_started / Defrost_stopped'),
     ('befeuchter', 'Befeuchter wirkt nicht', 'humidifier_failure'),
+    ('kuehler_an', 'Kühlung läuft nicht (Strom)', 'cooler_turned_on_failure'),
+    ('kuehler_aus', 'Kompressor läuft, obwohl aus (Strom)', 'cooler_turned_off_failure'),
+    ('schaltzustand', 'Schaltzustand geändert', 'GPIO_status_changed'),
     ('zu_feucht', 'Feuchte lange zu hoch', 'neu'),
     ('tabelle_abweichung', 'Abweichung von der Reifetabelle', 'Reifetabelle (failure_*_delta)'),
     ('reifetabelle_ende', 'Reifetabelle abgeschlossen', 'neu'),
@@ -55,7 +58,7 @@ KANAL_NAMEN = (('email', 'E-Mail', 'Mail'), ('pushover', 'Pushover', 'Push'), ('
 KANAL_LISTE = tuple(k for k, _, _ in KANAL_NAMEN)
 KANAL_NAME = {k: n for k, n, _ in KANAL_NAMEN}
 # Monitor64 kennt nur einen Zustand: Ereignisse ohne „behoben“ (Info) setzen ihn nicht auf down
-OHNE_ZUSTAND = {'start', 'schalter', 'abtauen', 'reifetabelle_ende', 'reifetabelle', 'kalibrierung'}
+OHNE_ZUSTAND = {'start', 'schalter', 'abtauen', 'reifetabelle_ende', 'reifetabelle', 'kalibrierung', 'schaltzustand'}
 STOERUNGEN = tuple(a for a, _, _ in EREIGNISSE if a not in OHNE_ZUSTAND)
 SUMMER = (('', 'aus'), ('kurz', 'kurz (3×)'), ('lang', 'lang (3×)'), ('dauernd', 'bis quittiert'))
 # Original config_alarm: short = 3 x 0,5 s ein / 0,5 s aus, long = 3 x 3 s ein / 3 s aus
@@ -65,8 +68,8 @@ MUSTER = {'kurz': (3, 0.5, 0.5), 'lang': (3, 3.0, 3.0)}
 def standard_ereignisse():
     """wie im Original alle Kanaele des Originals aus; Summer bis zur Quittung bei den bisherigen Alarmen.
     Gotify und Monitor64 (neu) sind fuer die wichtigen Stoerungen vorbelegt - sie wirken erst mit Server/Adresse."""
-    dauernd = {'temp_max', 'temp_min', 'sensor', 'befeuchter', 'notbetrieb'}
-    wichtig = dauernd | {'netz', 'akku', 'speicher', 'fehler', 'ende'}
+    dauernd = {'temp_max', 'temp_min', 'sensor', 'befeuchter', 'notbetrieb', 'kuehler_an'}
+    wichtig = dauernd | {'netz', 'akku', 'speicher', 'fehler', 'ende', 'kuehler_aus'}
     return {a: {'email': False, 'pushover': False, 'telegram': False, 'gotify': a in wichtig,
                 'monitor64': a in wichtig and a in STOERUNGEN, 'summer': 'dauernd' if a in dauernd else ''}
             for a, _, _ in EREIGNISSE}

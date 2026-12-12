@@ -24,9 +24,10 @@ import zipfile
 from flask import (Flask, abort, flash, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
 
-from . import auth
+from . import auth, webcam
 from ..core import austausch, benachrichtigung, schrankkalibrierung, verlauf
 from ..settings import schema, store
+from ..werkzeuge import online
 
 GERAETE = (('kuehlen', 'Kühlung'), ('heizung', 'Heizung'), ('befeuchter', 'Befeuchter'),
            ('entfeuchter', 'Entfeuchter'), ('abluft', 'Abluft'), ('umluft', 'Umluft'), ('licht', 'Licht'),
@@ -35,7 +36,8 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'T�
              'temp_min': 'Temperatur tief', 'befeuchter': 'Befeuchter', 'zu_feucht': 'Feuchte hoch',
              'abtauen': 'Abtauen', 'reifetabelle': 'Reifetabelle', 'reifetabelle_ende': 'Reifetabelle fertig',
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
-             'kalibrierung': 'Kalibrierung',
+             'kalibrierung': 'Kalibrierung', 'kuehler_an': 'Kühlung (Strom)', 'kuehler_aus': 'Kompressor (Strom)',
+             'schaltzustand': 'Schaltzustand',
              'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher'}
 SEITEN = (('uebersicht', 'Übersicht'), ('diagramme', 'Diagramme'), ('reifetabellen', 'Reifetabellen'),
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
@@ -148,7 +150,7 @@ def erzeugen():
         if 'csrf' not in session:
             session['csrf'] = secrets.token_hex(16)
         return {'angemeldet': angemeldet(), 'csrf': session['csrf'], 'SEITEN': SEITEN, 'GERAETE': GERAETE,
-                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION,
+                'MELDUNGEN': MELDUNGEN, 'GRUPPEN': schema.GRUPPEN, 'MODI': dict(schema.MODI), 'VERSION': VERSION, 'VERSION_ANZEIGE': online.anzeige(VERSION),
                 'LAYOUT': layout_waehlen(), 'LAYOUTS': schema.feld('system', 'layout').auswahl}
 
     def layout_waehlen():
@@ -276,6 +278,11 @@ def erzeugen():
                                sensor_aussen=(namen.get(e['sensoren']['aussen'], e['sensoren']['aussen'])
                                               if e['sensoren']['aussen'] != 'aus' else None))
 
+    @app.route('/ueber')
+    @lesen_noetig
+    def ueber():
+        return render_template('ueber.html', seite='ueber', version=VERSION, anzeige=online.anzeige)
+
     @app.route('/handy')
     def handy():                                         # fruehere eigene Handyseite: alte Lesezeichen
         return redirect(url_for('uebersicht'))
@@ -283,7 +290,10 @@ def erzeugen():
     @app.route('/diagramme')
     @lesen_noetig
     def diagramme():
-        return render_template('diagramme.html', seite='diagramme')
+        e = store.laden()
+        return render_template('diagramme.html', seite='diagramme',
+                               fuehler_an=any(0 < int(e['fuehler'][f'fleisch{i}']) < 18 for i in range(1, 5)),
+                               waagen_an=e['waagen']['waage1_aktiv'] or e['waagen']['waage2_aktiv'])
 
     @app.route('/api/zustand')
     @lesen_noetig
@@ -320,13 +330,15 @@ def erzeugen():
         puffer = io.StringIO()
         w = csv.writer(puffer, delimiter=';')
         w.writerow(['Zeit', 'Temperatur °C', 'Feuchte %', 'Temperatur außen °C', 'Feuchte außen %', 'Soll °C',
-                    'Soll %'] + [t for _, t in GERAETE])
+                    'Soll %'] + [t for _, t in GERAETE] + [f'Fühler {i} °C' for i in range(1, 5)] +
+                   ['Waage 1 g', 'Waage 2 g'])
         zahl = lambda x: '' if x is None else f'{x:.2f}'.replace('.', ',')
         for d in daten:
             m = d.get('relais') or 0
             w.writerow([time.strftime('%d.%m.%Y %H:%M:%S', time.localtime(d['zeit']))] +
                        [zahl(d.get(k)) for k in ('t', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh')] +
-                       [1 if m >> i & 1 else 0 for i in range(len(GERAETE))])
+                       [1 if m >> i & 1 else 0 for i in range(len(GERAETE))] +
+                       [zahl(d.get(k)) for k in ('fleisch1', 'fleisch2', 'fleisch3', 'fleisch4', 'waage1', 'waage2')])
         return send_file(io.BytesIO(('\ufeff' + puffer.getvalue()).encode('utf-8')), mimetype='text/csv',
                          as_attachment=True, download_name=time.strftime('pi-ager-verlauf-%Y-%m-%d.csv'))
 
@@ -477,7 +489,9 @@ def erzeugen():
                                kal_datei=schrankkalibrierung.laden(),
                                version=VERSION, info=systeminfo(), update=upd.liste(), update_status=update_status(),
                                update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
-                               update_seite=store.laden()['system'].get('update_seite', ''))
+                               update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
+                               online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
+                               anzeige=online.anzeige)
 
     def kalibrierung_daten():
         """laufende Kalibrierung aus dem Zustand, sonst das letzte Ergebnis (Datei mit vollem Protokoll)"""
@@ -530,7 +544,7 @@ def erzeugen():
         datei = request.files.get('paket')
         try:
             if not datei or not datei.filename.endswith(('.tar.gz', '.tgz')):
-                raise ValueError('Bitte das Paket pi-ager-neu-….tar.gz auswählen.')
+                raise ValueError('Bitte das Paket pi-ager-….tar.gz auswählen.')
             d = os.path.join(_update_dir(), 'eingang')
             if not os.access(d, os.W_OK):
                 raise ValueError('Der Update-Dienst ist nicht eingerichtet (piager-update.path, siehe INSTALLATION.md).')
@@ -549,20 +563,80 @@ def erzeugen():
             flash(str(e), 'fehler')
         return redirect(url_for('system') + '#update')
 
+    @app.route('/system/update/suchen', methods=['POST'])
+    @login_noetig
+    def update_suchen():
+        sy = store.laden()['system']
+        try:
+            info = online.suchen(sy.get('update_quelle') or 'reneklandt/pi-ager', sy.get('update_token') or None)
+            neu = online.neuer(info['version'], VERSION)
+            session['online_suche'] = {'version': info['version'], 'anzeige': info['anzeige'], 'neu': neu,
+                                       'titel': info.get('titel'), 'datum': info.get('datum'),
+                                       'notiz': (info.get('notiz') or '')[:1500], 'zeit': time.time()}
+            flash(f"Neue Version {info['anzeige']} verfügbar." if neu else
+                  f"Kein Update nötig: {online.anzeige(VERSION)} ist aktuell (neueste: {info['anzeige']}).")
+        except online.Fehler as e:
+            session.pop('online_suche', None)
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + '#update')
+
+    @app.route('/system/update/online', methods=['POST'])
+    @login_noetig
+    def update_online():
+        try:
+            auftrag_ablegen('online')
+            session.pop('online_suche', None)
+            flash('Das Update wird heruntergeladen und geprüft. Vorher werden alle Daten gesichert; der Fortschritt '
+                  'steht unten.')
+        except ValueError as e:
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + '#update')
+
+    @app.route('/system/display', methods=['POST'])
+    @login_noetig
+    def display_firmware():
+        datei = request.files.get('firmware')
+        try:
+            if not datei or not datei.filename.lower().endswith('.tft'):
+                raise ValueError('Bitte die Firmware-Datei (.tft) des Displays auswählen.')
+            d = os.path.join(_update_dir(), 'eingang')
+            if not os.access(d, os.W_OK):
+                raise ValueError('Der Update-Dienst ist nicht eingerichtet.')
+            ziel = os.path.join(d, 'display.tft')
+            datei.save(ziel)
+            if os.path.getsize(ziel) > 32 * 1024 * 1024:
+                os.remove(ziel)
+                raise ValueError('Datei zu groß.')
+            auftrag_ablegen('display')
+            flash('Firmware wird auf das Display übertragen (einige Minuten). Währenddessen ist das Display dunkel.')
+        except ValueError as e:
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + '#zubehoer')
+
+    @app.route('/webcam.jpg')
+    @lesen_noetig
+    def webcam_bild():
+        an = store.laden()['anbindung']
+        if not an.get('webcam_aktiv'):
+            abort(404)
+        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'))
+
     @app.route('/system/auftrag/<aktion>', methods=['POST'])
     @login_noetig
     def system_auftrag(aktion):
-        if aktion not in ('zurueck', 'sichern', 'neustart', 'herunterfahren'):
+        if aktion not in ('zurueck', 'sichern', 'neustart', 'herunterfahren', 'nfs'):
             abort(404)
         try:
             auftrag_ablegen(aktion)
             flash({'zurueck': 'Die vorherige Version wird wiederhergestellt (vorher Datensicherung).',
                    'sichern': 'Datensicherung wird erstellt.',
+                   'nfs': 'Sicherung auf die NFS-Freigabe läuft. Das Ergebnis steht unter „Sicherung auf NAS“.',
                    'neustart': 'Daten werden gesichert, dann startet der Pi neu. Die Seite ist etwa eine Minute weg.',
                    'herunterfahren': 'Daten werden gesichert, dann fährt der Pi herunter. Danach erst den Strom trennen.'}[aktion])
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else ''))
+        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else
+                                             '#zubehoer' if aktion == 'nfs' else ''))
 
     @app.route('/system/update/status')
     @login_noetig

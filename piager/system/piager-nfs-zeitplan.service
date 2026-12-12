@@ -1,0 +1,12 @@
+[Unit]
+Description=Pi-Ager: Sicherung auf NFS zur eingestellten Uhrzeit
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.update nfs-zeitplan
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=6h

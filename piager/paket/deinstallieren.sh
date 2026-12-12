@@ -16,7 +16,8 @@ if [ $JA = 0 ]; then
 fi
 
 /usr/local/sbin/piager-update sichern vor-deinstallation 2>/dev/null || true
-for u in piager-update.path piager-update.service piager-mi.service piager-web.service piager-regelung.service; do
+for u in piager-update.path piager-update.service piager-nfs-zeitplan.timer piager-nfs-zeitplan.service piager-nfs.service \
+         piager-nextion.service piager-mi.service piager-web.service piager-regelung.service; do
   systemctl disable --now "$u" >/dev/null 2>&1 || true
   rm -f "/etc/systemd/system/$u"
 done
@@ -31,3 +32,4 @@ if [ -s "$BASIS/vorher-aktiv" ]; then
   mv "$BASIS/vorher-aktiv" "$BASIS/vorher-aktiv.erledigt-$(date +%Y%m%d%H%M%S)"
 fi
 echo "Fertig. Daten und Programm liegen weiter in $BASIS, /etc/pi-ager und /var/lib/pi-ager."
+echo "Die Boot-Konfiguration (Block „Pi-Ager“ in config.txt) bleibt – sie entspricht dem Pi-Ager-Image des Originals."

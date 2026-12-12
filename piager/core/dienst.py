@@ -18,7 +18,8 @@ import signal
 import subprocess
 import time
 
-from . import austausch, hardware, kalibrierung, pfade, reifetabelle, schrankkalibrierung, sensoren, verlauf, zeitsteuerung
+from . import (austausch, hardware, kalibrierung, pfade, reifetabelle, schrankkalibrierung, sensoren, verlauf,
+               zeitsteuerung, zubehoer)
 from ..control import kennlinie
 from ..control.abtauen import Abtauen
 from ..control.feuchte import FeuchteRegler, abs_feuchte
@@ -84,6 +85,7 @@ class Dienst:
         self.skal = schrankkalibrierung.SchrankKalibrierung()
         self._skal_auto_geprueft = False
         self.verlauf = verlauf.Verlauf()
+        self.zub = zubehoer.Zubehoer(self.hw, self.uhr, self.sim)
         if self.sim and not self.hw.manuell:
             # Emulator im Zeitraffer: die Modellzeit laeuft der Uhr voraus. Nach einem Neustart dort weitermachen,
             # sonst landen neue Messwerte zwischen den alten.
@@ -306,6 +308,16 @@ class Dienst:
                 self.stunden[w['geraet']] = 0
                 _json_speichern(self.p_stunden, self.stunden)
                 self.melden('wartung', False)
+            elif n == 'sollwerte':
+                # Display (Original Nextion Seite 17/19): nicht, solange eine Reifetabelle die Sollwerte setzt
+                if not reifetabelle.laden():
+                    neu = {k: w[k] for k in ('soll_temperatur', 'soll_feuchte', 'modus') if k in w}
+                    try:
+                        store.aendern({'betrieb': neu})
+                    except store.Fehler as fehler:
+                        log.warning('Sollwerte vom Display abgelehnt: %s', fehler)
+            elif n in ('waage_tara', 'waage_kalibrieren'):
+                self.zub.befehl(n, w)
             elif n == 'summer_aus':
                 self.summer.dauernd(False)
                 self._summer_quittiert = set(self._aktiv)
@@ -317,6 +329,10 @@ class Dienst:
         self._letzter_zyklus = jetzt
         self.befehle()
         e = self._einstellungen()
+        try:
+            self.zub.einstellen(e)
+        except Exception:
+            log.exception('Zubehör einstellen')
         wirksam, tabelle = reifetabelle.auswerten(e, jetzt)
         if tabelle and tabelle.get('ende'):
             reifetabelle.stoppen()
@@ -384,8 +400,8 @@ class Dienst:
                 rh_mit = sum(self.mittel_rh) / len(self.mittel_rh)
                 self.melden('tabelle_abweichung', abs(t_mit - soll_t) > g['tabelle_abweichung_t']
                             or abs(rh_mit - soll_rh) > g['tabelle_abweichung_rh'],
-                            f'Abweichung von der Reifetabelle: {t_mit:.1f} °C / {rh_mit:.0f} % '
-                            f'statt {soll_t:g} °C / {soll_rh:g} %')
+                            (f'Abweichung von der Reifetabelle: {t_mit:.1f} °C / {rh_mit:.0f} % '
+                             f'statt {soll_t:g} °C / {soll_rh:g} %').replace('.', ','))
 
         # einmal von selbst kalibrieren (nur echte Hardware/Emulator, nicht in Tests und Simulationen)
         if not self._skal_auto_geprueft and self.laeuft and sensor_ok and not getattr(self.hw, 'manuell', False):
@@ -556,6 +572,13 @@ class Dienst:
         if self.laeuft:
             self.stunden['pi_ager'] = self.stunden.get('pi_ager', 0) + dt
         self.relais = r
+        try:
+            self.zub.zyklus(jetzt, e, r, self.laeuft, self.melden, self.benachrichtigen)
+            neue = self.zub.neue_waagenwerte()
+            if neue:
+                store.aendern({'waagen': neue})
+        except Exception:
+            log.exception('Zubehör')
         uv_grenze = g.get('uv_wartung_stunden', 0)
         self.melden('wartung', bool(uv_grenze) and self.stunden.get('uv', 0) / 3600 >= uv_grenze,
                     f'UV-Lampe über {uv_grenze} Betriebsstunden – Lampe und Lüfter prüfen bzw. tauschen, '
@@ -573,6 +596,7 @@ class Dienst:
             self.ende = True
 
         werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh}
+        werte.update(self.zub.verlaufswerte())
         self._letzter_stand = werte
         m = verlauf.maske(r)
         # Schreibfehler (z. B. SD-Karte voll) duerfen die Regelung nicht unterbrechen - die Relais sind schon gesetzt
@@ -603,7 +627,7 @@ class Dienst:
                          'minuten': round((jetzt - st[0][0]) / 60)}
 
         try:
-            austausch.zustand_schreiben({
+            zustand = {
                 'zeit': jetzt, 'laeuft': self.laeuft, 'modus': modus, 'messwerte': werte, 'mittel_1h': mittel_1h,
                 'abs_innen': round(abs_feuchte(t, rh), 2) if sensor_ok and rh is not None else None,
                 'abs_aussen': round(abs_feuchte(ta, rha), 2) if ta is not None and rha is not None else None,
@@ -618,7 +642,9 @@ class Dienst:
                 'kennlinie': {k: round(pt[k], 2) for k in ('offset_kuehlen', 'offset_heizen')} |
                              {k: round(pf[k], 2) for k in ('befeuchter_verzoegerung', 'versatz_befeuchten',
                                                           'entfeuchten_verzoegerung', 'versatz_entfeuchten')},
-                'stand_einstellungen': self.stand, 'simulation': self.sim})
+                'stand_einstellungen': self.stand, 'simulation': self.sim, 'zubehoer': self.zub.info()}
+            self.zub.mqtt.zustand_setzen(zustand)
+            austausch.zustand_schreiben(zustand)
         except OSError as fehler:
             log.error('Zustand nicht schreibbar: %s', fehler)
 
@@ -680,6 +706,7 @@ class Dienst:
                 time.sleep(max(0.05, intervall - (time.monotonic() - beginn)))
         finally:
             self.gelerntes_sichern()
+            self.zub.beenden()
             self.benachrichtigen('ende', 'Regeldienst beendet')
             self.bote.warten(8)
             self.hw.schliessen()

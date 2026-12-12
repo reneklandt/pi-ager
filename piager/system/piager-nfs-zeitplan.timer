@@ -1,0 +1,9 @@
+[Unit]
+Description=Pi-Ager: alle 15 min prüfen, ob die NFS-Sicherung fällig ist
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=false
+
+[Install]
+WantedBy=timers.target

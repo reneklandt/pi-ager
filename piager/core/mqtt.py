@@ -1,0 +1,107 @@
+# -*- coding: utf-8 -*-
+"""
+MQTT wie im Original (pi_ager_cl_mqtt.py): alle 5 s verbinden, unter <hostname>/status/<schluessel>
+veroeffentlichen und wieder trennen. Gleiche Schluessel und Werte wie das Original, damit
+bestehende Auswertungen (Home Assistant, Node-RED) weiterlaufen.
+
+Laeuft in einem eigenen Faden des Regeldienstes; ein nicht erreichbarer Broker stoert die Regelung nie.
+"""
+import logging
+import socket
+import threading
+
+log = logging.getLogger('piager.mqtt')
+GERAET_SCHLUESSEL = (('heizung', 'status_heater'), ('kuehlen', 'status_cooling_compressor'),
+                     ('befeuchter', 'status_humidifier'), ('abluft', 'status_exhaust_air'),
+                     ('umluft', 'status_circulating_air'), ('uv', 'status_uv'), ('licht', 'status_light'),
+                     ('entfeuchter', 'status_dehumidifier'))
+
+
+def nachrichten(z):
+    """Zustand der Neufassung -> {schluessel: wert} wie im Original"""
+    m = z.get('messwerte') or {}
+    mi = z.get('mittel_1h') or {}
+    fl = z.get('zubehoer', {}).get('fleisch') or {}
+    wa = z.get('zubehoer', {}).get('waagen') or {}
+    ein = z.get('eingaenge') or {}
+    r = z.get('relais') or {}
+    aus = {
+        'status_piager': 1 if z.get('laeuft') else 0,
+        'temperature_avg': m.get('t'), 'humidity_avg': m.get('rh'), 'humidity_abs_avg': z.get('abs_innen'),
+        'sensor_extern_temperature': m.get('t_aussen'), 'sensor_extern_humidity': m.get('rh_aussen'),
+        'sensor_extern_humidity_abs': z.get('abs_aussen'),
+    }
+    for i in range(1, 5):
+        aus[f'temperature_meat{i}'] = fl.get(f'fleisch{i}')
+    for g, k in GERAET_SCHLUESSEL:
+        aus[k] = 1 if r.get(g) else 0
+    for nr in (1, 2):
+        w = wa.get(str(nr)) or wa.get(nr) or {}
+        if w.get('aktiv'):
+            aus[f'scale{nr}'] = w.get('wert')
+    aus['pi_switch_state'] = 'on' if ein.get('schalter_zu', True) else 'off'
+    aus['power_monitor_state'] = 'powergood' if ein.get('netz_ok', True) else 'powerfail'
+    aus['UPS_battery_state'] = 'ok' if ein.get('akku_ok', True) else 'low'
+    aus['event'] = ', '.join(z.get('aktive_meldungen') or []) or 'none'
+    return aus
+
+
+class Mqtt:
+    def __init__(self, intervall=5.0):
+        self.intervall = intervall
+        self.einst = {}
+        self.zustand = None
+        self.status = {'verbunden': None, 'fehler': None, 'zeit': None}
+        self._stop = threading.Event()
+        self._faden = None
+        self._lock = threading.Lock()
+
+    def einstellen(self, e, uhr):
+        self.einst, self.uhr = dict(e), uhr
+        if e.get('aktiv') and e.get('broker') and self._faden is None:
+            self._stop.clear()
+            self._faden = threading.Thread(target=self._laufen, name='mqtt', daemon=True)
+            self._faden.start()
+        elif not (e.get('aktiv') and e.get('broker')) and self._faden is not None:
+            self._stop.set()
+            self._faden = None
+
+    def zustand_setzen(self, z):
+        with self._lock:
+            self.zustand = z
+
+    def beenden(self):
+        self._stop.set()
+
+    def senden(self, werte, client_fabrik=None):
+        e = self.einst
+        if client_fabrik is None:
+            import paho.mqtt.client as paho
+            try:
+                client = paho.Client(paho.CallbackAPIVersion.VERSION2)
+            except AttributeError:                  # paho < 2
+                client = paho.Client()
+        else:
+            client = client_fabrik()
+        if e.get('benutzer'):
+            client.username_pw_set(e['benutzer'], e.get('passwort') or None)
+        client.connect(e['broker'], int(e.get('port') or 1883), keepalive=30)
+        praefix = (e.get('praefix') or socket.gethostname()).strip('/')
+        for k, v in werte.items():
+            client.publish(f'{praefix}/status/{k}', '' if v is None else str(v), qos=0, retain=False)
+        client.loop(timeout=1.0)
+        client.disconnect()
+
+    def _laufen(self):
+        while not self._stop.is_set():
+            with self._lock:
+                z = self.zustand
+            if z:
+                try:
+                    self.senden(nachrichten(z))
+                    self.status = {'verbunden': True, 'fehler': None, 'zeit': self.uhr()}
+                except Exception as e:
+                    if self.status.get('fehler') != str(e):
+                        log.warning('MQTT: %s', e)
+                    self.status = {'verbunden': False, 'fehler': f'{type(e).__name__}: {e}'[:200], 'zeit': self.uhr()}
+            self._stop.wait(self.intervall)

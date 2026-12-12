@@ -1,0 +1,13 @@
+[Unit]
+Description=Pi-Ager: Sicherung auf NFS-Freigabe (Original pi-ager_backup.sh)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.update nfs
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=6h

@@ -3,22 +3,29 @@
 #
 #   sudo ./install.sh                 Installation, Weboberflaeche auf Port 80 (ersetzt lighttpd des Originals)
 #   sudo ./install.sh --port 8080     Weboberflaeche auf 8080, lighttpd/Original-Oberflaeche bleibt auf 80
-#   Optionen: --sim (ohne Hardware, Schrankmodell)  --ohne-apt  --ohne-pip  --kein-systemd  --ja (ohne Rueckfrage)
+#   Optionen: --sim (ohne Hardware, Schrankmodell)  --ohne-apt  --ohne-pip  --kein-systemd  --ohne-boot
+#             --neustart (bei geaenderter Boot-Konfiguration am Ende neu starten)  --ja (ohne Rueckfrage)
+#
+# Geht auf einem frischen Raspberry Pi OS (Lite, Bookworm oder Trixie) ebenso wie neben einem Pi-Ager-Image.
 #
 # Was passiert (alles mit Datensicherung und Rueckweg ./deinstallieren.sh):
-#   1. Pakete: python3-flask, gunicorn, smbus2, RPi.GPIO (lgpio), bluez, bleak, i2c-tools
+#   1. Pakete: python3-flask, gunicorn, smbus2, RPi.GPIO (lgpio), spidev, paho-mqtt, pyserial, bluez, bleak,
+#      i2c-tools, fswebcam, nfs-common
+#   1b. Boot-Konfiguration wie das Pi-Ager-Image: Sensorbus 3 (GPIO 17/27), SPI1 fuer den MCP3204 (Fleischfuehler),
+#      serielle Schnittstelle fuer das Nextion-Display (ohne Konsole) - vorher gesichert, wirkt nach Neustart
 #   2. Datensicherung: /etc/pi-ager, /var/lib/pi-ager, alte Datenbank /var/www/config/pi-ager.sqlite3
 #   3. Programm nach /opt/piager/releases/<version>, Python-Umgebung /opt/piager/venv
 #   4. Einstellungen aus der alten Datenbank uebernehmen (nur wenn noch keine settings.json existiert)
 #   5. Original-Regeldienst pi-ager_main (und bei Port 80 lighttpd) stoppen und deaktivieren - gemerkt fuer den Rueckweg
-#   6. Dienste piager-regelung, piager-web, piager-mi, piager-update.path einrichten und starten
+#   6. Dienste piager-regelung, piager-web, piager-mi, piager-nextion, piager-update.path,
+#      piager-nfs-zeitplan.timer einrichten und starten
 set -euo pipefail
 
 QUELLE=$(cd "$(dirname "$0")" && pwd)
 VERSION=$(cat "$QUELLE/piager/VERSION")
 BASIS=/opt/piager
 ALTE_DB=/var/www/config/pi-ager.sqlite3
-PORT=""; SIM=0; APT=1; PIP=1; SYSTEMD=1; JA=0
+PORT=""; SIM=0; APT=1; PIP=1; SYSTEMD=1; JA=0; BOOT=1; NEUSTART=0; BOOT_GEAENDERT=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -27,8 +34,10 @@ while [ $# -gt 0 ]; do
     --ohne-apt) APT=0 ;;
     --ohne-pip) PIP=0 ;;
     --kein-systemd) SYSTEMD=0 ;;
+    --ohne-boot) BOOT=0 ;;
+    --neustart) NEUSTART=1 ;;
     --ja|-y) JA=1 ;;
-    -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,24p "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1"; exit 2 ;;
   esac
   shift
@@ -49,7 +58,7 @@ case "$PORT" in ''|*[!0-9]*) echo "Ungueltiger Port: $PORT"; exit 2 ;; esac
 ORIGINAL=0
 [ -f /etc/systemd/system/pi-ager_main.service ] || [ -d /opt/pi-ager ] && ORIGINAL=1
 
-echo "Pi-Ager $VERSION"
+echo "Pi-Ager $(echo "$VERSION" | sed 's/-mod-/-mod /')"
 echo "  Ziel:          $BASIS/releases/$VERSION"
 echo "  Weboberfläche: Port $PORT"
 [ $SIM = 1 ] && echo "  Betrieb:       SIMULATION (keine Relais, Schrankmodell)"
@@ -64,13 +73,57 @@ if [ $APT = 1 ]; then
   schritt "Pakete installieren"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -q
-  apt-get install -y -q python3-venv python3-flask python3-gunicorn python3-smbus2 i2c-tools
-  # Bluetooth fuer MiThermometer, GPIO - je nach System verfuegbar
-  for p in bluez python3-bleak; do apt-get install -y -q "$p" || warnung "$p nicht installierbar (MiThermometer geht dann nicht)"; done
+  apt-get install -y -q python3-venv python3-pip python3-flask python3-gunicorn python3-smbus2 i2c-tools curl
+  # Bluetooth fuer MiThermometer, Zubehoer - je nach System verfuegbar, fehlt eins, geht nur dieses Zubehoer nicht
+  for p in bluez:MiThermometer python3-bleak:MiThermometer python3-spidev:Fleischfühler python3-paho-mqtt:MQTT \
+           python3-serial:Nextion-Display fswebcam:Webcam nfs-common:NFS-Sicherung python3-cryptography:Mail-Übernahme; do
+    apt-get install -y -q "${p%%:*}" || warnung "${p%%:*} nicht installierbar (${p#*:} geht dann nicht)"
+  done
   if [ $SIM = 0 ]; then
     if apt-cache show python3-rpi-lgpio >/dev/null 2>&1; then apt-get install -y -q python3-rpi-lgpio
     else apt-get install -y -q python3-rpi.gpio || warnung "RPi.GPIO nicht installierbar - ist das ein Raspberry Pi?"; fi
   fi
+fi
+
+# ---------------------------------------------------------------- 1b. Boot-Konfiguration (wie Pi-Ager-Image)
+BOOTDIR=${PIAGER_BOOTDIR:-/boot/firmware}; [ -f $BOOTDIR/config.txt ] || BOOTDIR=/boot
+if [ $BOOT = 1 ] && [ $SIM = 0 ] && [ -f $BOOTDIR/config.txt ]; then
+  schritt "Boot-Konfiguration ($BOOTDIR/config.txt)"
+  STEMPEL=$(date +%Y%m%d%H%M%S)
+  ZEILEN=""
+  grep -qE '^dtoverlay=i2c-gpio,bus=3' $BOOTDIR/config.txt || ZEILEN="$ZEILEN
+# Sensorbus des Pi-Agers: Stecker Sensor (SDA GPIO 17, SCL GPIO 27)
+dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27"
+  grep -qE '^dtoverlay=spi1-1cs' $BOOTDIR/config.txt || ZEILEN="$ZEILEN
+# MCP3204 fuer Fleischfuehler und Stromsensor (SPI1, CS GPIO 16)
+dtoverlay=spi1-1cs,cs0_pin=16"
+  grep -qE '^enable_uart=1' $BOOTDIR/config.txt || ZEILEN="$ZEILEN
+# Nextion-Display an GPIO 14/15
+enable_uart=1"
+  if ! grep -qE '^dtoverlay=(miniuart-bt|disable-bt)' $BOOTDIR/config.txt && ! grep -q 'Raspberry Pi 5' /proc/device-tree/model 2>/dev/null; then
+    ZEILEN="$ZEILEN
+dtoverlay=miniuart-bt"
+  fi
+  if [ -n "$ZEILEN" ]; then
+    cp -p $BOOTDIR/config.txt "$BOOTDIR/config.txt.vor-piager-$STEMPEL"
+    printf '\n[all]\n# --- Pi-Ager (install.sh %s) ---%s\n# --- Ende Pi-Ager ---\n' "$VERSION" "$ZEILEN" >> $BOOTDIR/config.txt
+    echo "    ergänzt, Sicherung: $BOOTDIR/config.txt.vor-piager-$STEMPEL"
+    BOOT_GEAENDERT=1
+  else
+    echo "    schon eingerichtet"
+  fi
+  # serielle Konsole aus: sonst stoert sie das Display (wie raspi-config „Login-Shell über seriell: nein“)
+  if [ -f $BOOTDIR/cmdline.txt ] && grep -qE 'console=(serial0|ttyAMA0|ttyS0)' $BOOTDIR/cmdline.txt; then
+    cp -p $BOOTDIR/cmdline.txt "$BOOTDIR/cmdline.txt.vor-piager-$STEMPEL"
+    sed -i -E 's/ ?console=(serial0|ttyAMA0|ttyS0),[0-9]+//g; s/^ +//' $BOOTDIR/cmdline.txt
+    echo "    serielle Konsole aus cmdline.txt entfernt, Sicherung: $BOOTDIR/cmdline.txt.vor-piager-$STEMPEL"
+    BOOT_GEAENDERT=1
+  fi
+  for g in serial-getty@ttyAMA0.service serial-getty@ttyS0.service serial-getty@serial0.service; do
+    systemctl disable --now "$g" >/dev/null 2>&1 || true
+  done
+  # Webcam (video) und Display (dialout) fuer die Dienste unter www-data
+  for gr in video dialout; do getent group $gr >/dev/null && usermod -aG $gr www-data 2>/dev/null || true; done
 fi
 
 # ---------------------------------------------------------------- 2. Datensicherung
@@ -104,6 +157,9 @@ if [ $PIP = 1 ] && [ $SIM = 0 ]; then
   # nur fuer DHT11/22 und SHT75 noetig - ohne Internet nicht schlimm
   "$BASIS/venv/bin/pip" install -q --disable-pip-version-check adafruit-circuitpython-dht pi-sht1x \
     || warnung "DHT-/SHT75-Bibliotheken nicht installiert (nur für diese Sensoren nötig)"
+  # nur fuer das Uebertragen der Display-Firmware (wie im Original: nextion-fw-upload)
+  "$BASIS/venv/bin/pip" install -q --disable-pip-version-check nextion \
+    || warnung "nextion-fw-upload nicht installiert (nur für die Display-Firmware nötig)"
 fi
 "$BASIS/venv/bin/python" -m compileall -q "$ZIEL/piager" >/dev/null || true
 (cd "$ZIEL" && PIAGER_HARDWARE=sim "$BASIS/venv/bin/python" -c 'import piager.core.dienst, piager.web.app, piager.werkzeuge.update') \
@@ -179,11 +235,13 @@ EOT
 chmod 755 /usr/local/sbin/piager-update /usr/local/bin/piager-mi-suchen
 if [ $SYSTEMD = 1 ]; then
   schritt "Dienste einrichten"
-  install -m 644 "$ZIEL"/piager/system/piager-*.service "$ZIEL"/piager/system/piager-*.path /etc/systemd/system/
+  install -m 644 "$ZIEL"/piager/system/piager-*.service "$ZIEL"/piager/system/piager-*.path \
+    "$ZIEL"/piager/system/piager-*.timer /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable piager-regelung.service piager-web.service piager-mi.service piager-update.path >/dev/null 2>&1
-  systemctl restart piager-regelung.service piager-web.service piager-mi.service
-  systemctl start piager-update.path
+  systemctl enable piager-regelung.service piager-web.service piager-mi.service piager-nextion.service \
+    piager-update.path piager-nfs-zeitplan.timer >/dev/null 2>&1
+  systemctl restart piager-regelung.service piager-web.service piager-mi.service piager-nextion.service
+  systemctl start piager-update.path piager-nfs-zeitplan.timer
   for i in $(seq 1 30); do
     curl -fs -o /dev/null "http://127.0.0.1:$PORT/anmelden" 2>/dev/null && break
     python3 -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:$PORT/anmelden', timeout=2)" 2>/dev/null && break
@@ -193,15 +251,24 @@ if [ $SYSTEMD = 1 ]; then
 fi
 
 # ---------------------------------------------------------------- Hinweise
-if [ $SIM = 0 ] && [ -f /boot/firmware/config.txt ] && ! grep -qE '^dtoverlay=i2c-gpio,bus=3' /boot/firmware/config.txt; then
-  warnung "Der Sensorbus des Pi-Agers fehlt in /boot/firmware/config.txt. Für SHT/AHT-Sensoren am Stecker \"Sensor\" eintragen und neu starten:"
+if [ $SIM = 0 ] && [ $BOOT = 0 ] && [ -f $BOOTDIR/config.txt ] && ! grep -qE '^dtoverlay=i2c-gpio,bus=3' $BOOTDIR/config.txt; then
+  warnung "Der Sensorbus des Pi-Agers fehlt in $BOOTDIR/config.txt (--ohne-boot). Für SHT/AHT-Sensoren eintragen und neu starten:"
   echo "      dtoverlay=i2c-gpio,bus=3,i2c_gpio_sda=17,i2c_gpio_scl=27"
   echo "    (Nicht I2C über raspi-config einschalten: GPIO 3 schaltet das Heizungsrelais.)"
 fi
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
-echo "Fertig: Pi-Ager $VERSION"
+echo "Fertig: Pi-Ager $(echo "$VERSION" | sed 's/-mod-/-mod /')"
 echo "  Weboberfläche: http://${IP:-<IP des Pi>}$([ "$PORT" = 80 ] || echo ":$PORT")/  - beim ersten Aufruf Passwort festlegen"
 echo "  Datensicherung: $SICHERUNG"
 echo "  Update später: Weboberfläche → System, oder: sudo piager-update installieren PAKET.tar.gz"
 echo "  Rückweg zum Original: sudo $ZIEL/deinstallieren.sh"
+if [ $BOOT_GEAENDERT = 1 ]; then
+  echo
+  echo "  Die Boot-Konfiguration wurde ergänzt (Sensorbus, SPI1, serielle Schnittstelle). Sie wirkt nach einem Neustart."
+  if [ $NEUSTART = 1 ]; then echo "  Neustart in 5 s …"; sleep 5; systemctl reboot
+  elif [ $JA = 0 ]; then
+    read -r -p "  Jetzt neu starten? [j/N] " a
+    case "$a" in j|J|ja|Ja|y|Y) systemctl reboot ;; *) echo "  Bitte später neu starten: sudo reboot" ;; esac
+  else echo "  Bitte neu starten: sudo reboot"; fi
+fi

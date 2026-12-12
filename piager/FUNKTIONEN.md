@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.6-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 4.1.3-mod 1.0 (alle Funktionen des Originals). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -39,17 +39,17 @@ Stand: Version 2026.12.6-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 
 | Funktion im Original | Neufassung | Stand |
 |---|---|---|
-| Waagen (HX711, Kalibrierung, Tara, Assistent) | Etappe 4 | ○ |
-| Fleischfühler (MCP3204, 19 Fühlertypen) | Etappe 4 | ○ |
-| Kompressor-Stromüberwachung (LEM-Stromsensor an Fühler 4) | Etappe 4, liefert dann zusätzlich ein Signal für die Abtauerkennung | ○ |
-| Nextion-Display und Firmware-Upload | Etappe 4 | ○ |
-| Messenger: E-Mail, Pushover, Telegram, Alarmmuster am Summer; Ereignisse und Ausnahmen einzeln schaltbar | Einstellungen → Benachrichtigungen: je Ereignis E-Mail/Pushover/Telegram und Summer (aus, kurz, lang wie im Original, neu „bis quittiert“), auch beim Ende eines Ereignisses; Testknopf je Kanal; Versand im Hintergrund; Übernahme aus der alten DB inkl. Mailpasswort (Fernet-Schlüssel des Originals). Kühler-Ausfall (`cooler_turned_*_failure`) und `GPIO_status_changed` fehlen, ersterer braucht den Stromsensor (Etappe 4) | ✔ |
-| MQTT | Etappe 4 | ○ |
-| NFS-Sicherung | Etappe 4. Für Einstellungen reicht die Sicherung von `/etc/pi-ager` | ○ |
-| Webcam | Etappe 3/4 | ○ |
+| Waagen (HX711, Kalibrierung, Tara, Assistent) | Waage 1 GPIO 5/6, Waage 2 GPIO 10/9, Bit-Bang und Filter wie im Original (Ausreißer weg, 1 σ), Tara und Kalibrier-Assistent unter System → Zubehör, Startgewicht → Gewichtsverlust %, Verlauf und Diagramm; Übernahme von Referenz, Nullpunkt, Startgewicht | ✔ (Hardware offen) |
+| Fleischfühler (MCP3204, 19 Fühlertypen) | SPI1 wie im Original, 17 Thermometertypen mit den Steinhart-Hart-Werten des Originals, Übersicht, Diagramm, CSV, MQTT | ✔ (Hardware offen) |
+| Kompressor-Stromüberwachung (LEM-Stromsensor an Fühler 4) | LEM HO 6-P AC/DC, Meldungen „Kühlung läuft nicht“ / „Kompressor läuft, obwohl aus“ nach drei gleichen Schaltzuständen, Schwelle und Wiederholung wie im Original | ✔ (Hardware offen) |
+| Nextion-Display und Firmware-Upload | eigener Dienst `piager-nextion`, Seiten und Tasten wie im Original (beide Themen), Licht 10 min, Start/Stopp, Sollwerte (nicht bei laufender Reifetabelle), Firmware (.tft) unter System → Zubehör | ✔ (Hardware offen) |
+| Messenger: E-Mail, Pushover, Telegram, Alarmmuster am Summer; Ereignisse und Ausnahmen einzeln schaltbar | Einstellungen → Benachrichtigungen: je Ereignis E-Mail/Pushover/Telegram und Summer (aus, kurz, lang wie im Original, neu „bis quittiert“), auch beim Ende eines Ereignisses; Testknopf je Kanal; Versand im Hintergrund; Übernahme aus der alten DB inkl. Mailpasswort (Fernet-Schlüssel des Originals). Kühler-Ausfall (`cooler_turned_*_failure`) und `GPIO_status_changed` („Schaltzustand geändert“, Standard aus) seit 4.1.3-mod 1.0 | ✔ |
+| MQTT | alle 5 s, Themen und Werte wie im Original, Broker/Port/Benutzer/Passwort übernommen | ✔ |
+| NFS-Sicherung | täglich zur Uhrzeit (Timer), Datensicherung und optional SD-Abbild wie das Original, Rotation, „Jetzt sichern“; nicht während einer Reifetabelle (Abbild) | ✔ |
+| Webcam | `fswebcam`, Bild beim Aufruf auf Übersicht und System | ✔ |
 | Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. Netzwerk/WLAN/AP-Einrichtung bleibt beim Betriebssystem bzw. Image | ✔ (Netzwerk –) |
 | Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |
-| Update, Datensicherung | neu: Update aus der Oberfläche oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg | ✔ |
+| Update, Datensicherung | neu: **Online-Update** aus den GitHub-Releases (Suchen, Installieren, SHA256-Prüfung, Token für private Projekte), Datei-Upload oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg | ✔ |
 | Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |
 | phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
 | Sprachen | Deutsch jetzt, Englisch folgt | ◐ |
@@ -81,3 +81,5 @@ Stand: Version 2026.12.6-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 - Neu **Schrank kalibrieren** (System → Schrank kalibrieren, Einstellungen → Kalibrierung): Der Pi-Ager fährt nacheinander die Temperaturstufen an (seit 2026.12.6 Standard wie die Kennlinie des Originals, 22, 18, 14, 10, 6, 2 °C; wahlweise eigene Liste), hält jede für einige Takte (Standard 3) und misst je Stufe Anfahrzeit, Nachlauf nach Aus und Ein, die tatsächliche Schwankung, Lauf- und Pausenzeiten, Kühl-/Heizrate, Feuchteänderung je Takt und den Befeuchter-Nachlauf; zum Schluss einen Heiztest. Gehalten wird mit dem Gerät, das die Außentemperatur verlangt (Heizung, wenn außen kälter als Stufe − 1 °C), ein Wechsel höchstens einmal je Stufe. Höchstdauer je Abschnitt (Standard 240 min). Das Ergebnis wird als Startwert der lernenden Schaltpunkte übernommen (auf ±0,8 × Hysterese begrenzt), der vorige Stand bleibt zum Rückgängigmachen erhalten. Beim ersten Start einer Neuinstallation läuft sie einmal automatisch, nicht bei Übernahme aus dem Original (dann hängt vermutlich schon Fleisch im Schrank). Dauer im Modell rund 18 h für 4 Stufen. Kühlen und Heizen bzw. Befeuchten laufen auch dabei nie gleichzeitig. Tür offen wird nicht gewertet.
 - Neu **Layout** (Einstellungen → System → Layout): Automatisch (hell/dunkel nach Gerät), Original (Farben und Reiter wie Pi-Ager 4.1.3), Weiß, Dunkel, Warm. Zusätzlich im Fuß jeder Seite eine Auswahl nur für dieses Gerät (Cookie).
 - Kalibrierung seit 2026.12.6: **unterbrechen und fortsetzen** (Knopf; Stopp der Regelung, Sensorausfall und Neustart unterbrechen ebenfalls, nach Sensorausfall und Neustart geht es von selbst weiter). Während der Pause regelt der Pi-Ager normal, fertige Temperaturen bleiben erhalten (`/var/lib/pi-ager/kalibrierung_lauf.json`), die angefangene wird wiederholt. **Protokoll** jedes Schritts live unter System, **Bericht** als Text (Tabelle + Protokoll) und Tabelle als CSV zum Herunterladen. Ist das Ziel beim Anfahren absehbar erreichbar, verlängert sich das Zeitlimit bis zum Doppelten. Dauer im Modell 26–34 h.
+- Neu **Über** (Fuß jeder Seite): Verweis auf das Original, das Thema im Grillsportverein und die Ersteller (GitHub und Forum), Lizenz.
+- Versionsnummer seit 4.1.3-mod 1.0: Stand des Originals + „-mod“ + eigene Zählung. Die Entwicklungsstände 2026.12.x-MOD gelten beim Online-Update als älter.
