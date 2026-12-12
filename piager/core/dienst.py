@@ -170,10 +170,15 @@ class Dienst:
             log.exception('Monitor64')
 
     def _skal_starten(self, jetzt, t, ausloeser):
-        e = self.einst or store.laden()
+        e = self._einstellungen()
+        if self.skal.aktiv:
+            self._skal_meldung(jetzt, 'Kalibrierung läuft bereits oder ist unterbrochen – fortsetzen oder abbrechen')
+            return
         try:
-            self.skal.starten(jetzt, dict(e['kalibrierung'], hysterese=e['temperatur']['hysterese_primaer']), t,
-                              ausloeser=ausloeser)
+            p = dict(e['kalibrierung'], hysterese=e['temperatur']['hysterese_primaer'])
+            if p.get('temperaturen', 'kennlinie') == 'kennlinie':
+                p['stufen'] = schrankkalibrierung.stufen_aus_kennlinie(e['temperatur']['kennlinie'])
+            self.skal.starten(jetzt, p, t, ausloeser=ausloeser)
         except ValueError as fehler:
             self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
                                    'text': f'Kalibrierung nicht gestartet: {fehler}'})
@@ -184,6 +189,19 @@ class Dienst:
         text = f"Kalibrierung gestartet ({ausloeser}): {', '.join(f'{z:g}' for z in self.skal.stufen)} °C"
         self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         log.info(text)
+
+    def _skal_meldung(self, jetzt, text):
+        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        log.info(text)
+
+    def _skal_pause(self, jetzt, grund):
+        if self.skal.pausieren(jetzt, grund):
+            self._skal_meldung(jetzt, f'Kalibrierung unterbrochen: {grund}')
+
+    def _skal_weiter(self, jetzt, t):
+        tr = self.temp
+        if self.skal.fortsetzen(jetzt, t, tr.kuehlen, tr._seit.get('kuehlen', -1e9), tr._aus_seit.get('kuehlen', -1e9)):
+            self._skal_meldung(jetzt, 'Kalibrierung fortgesetzt')
 
     def _skal_ende(self, jetzt, e, pt, pf):
         erg = self.skal.ergebnis or {}
@@ -224,7 +242,7 @@ class Dienst:
             elif n == 'stop':
                 self.laeuft = False
                 self.kalib.abbrechen(jetzt, 'Regelung gestoppt')
-                self.skal.abbrechen(jetzt, 'Regelung gestoppt')
+                self._skal_pause(jetzt, 'Regelung gestoppt')
                 self._betrieb_speichern()
             elif n == 'reifetabelle_start':
                 try:
@@ -248,7 +266,20 @@ class Dienst:
                 else:
                     self._skal_starten(jetzt, t, 'Knopf')
             elif n == 'schrankkalibrierung_abbruch':
-                self.skal.abbrechen(jetzt)
+                if self.skal.aktiv:
+                    self.skal.abbrechen(jetzt)
+                    self._skal_meldung(jetzt, 'Kalibrierung abgebrochen')
+            elif n == 'schrankkalibrierung_pause':
+                self._skal_pause(jetzt, 'von Hand unterbrochen')
+            elif n == 'schrankkalibrierung_weiter':
+                t = (self._letzter_stand or {}).get('t')
+                if t is None:
+                    self._skal_meldung(jetzt, 'Kalibrierung nicht fortgesetzt: keine Temperatur vom Schranksensor')
+                else:
+                    if not self.laeuft:
+                        self.laeuft = True
+                        self._betrieb_speichern()
+                    self._skal_weiter(jetzt, t)
             elif n == 'schrankkalibrierung_uebernehmen':
                 e = self.einst or store.laden()
                 pt, pf = kennlinie.anwenden(e['temperatur'], e['feuchte'], e['betrieb']['soll_temperatur'])
@@ -370,13 +401,16 @@ class Dienst:
             self._sensor_weg_seit = None
         elif self._sensor_weg_seit is None:
             self._sensor_weg_seit = jetzt
+        if (self.laeuft and sensor_ok and not self.relaistest and self.skal.pausiert
+                and self.skal.pause_grund in schrankkalibrierung.AUTO_WEITER):
+            self._skal_weiter(jetzt, t)          # nach Sensorausfall oder Neustart von selbst weiter
         if self.relaistest:
             geraet, bis = self.relaistest
             if jetzt < bis and not self.laeuft:
                 r[geraet] = True
             else:
                 self.relaistest = None
-        elif self.laeuft and sensor_ok and self.skal.aktiv:
+        elif self.laeuft and sensor_ok and self.skal.laeuft:
             # Schrank-Kalibrierung: eigene Zweipunktregelung je Stufe, Abtauen und Lernen ruhen
             k, h, bef = self.skal.schritt(jetzt, t, rh, ta, pt, pf['saettigung'], tuer_offen)
             for geraet, an in (('kuehlen', k), ('heizen', h)):
@@ -442,7 +476,9 @@ class Dienst:
             r['umluft'] = zeit_umluft or kuehl_umluft or heizen or bef or ent
             if abt_aktiv:
                 r['umluft'] = abt_umluft
-            else:
+            if lu.get('umluft_modus') == 'dauernd':
+                r['umluft'] = True               # dauerhaft an, auch beim Abtauen
+            if not abt_aktiv:
                 zeit_abluft = zeitsteuerung.zyklus(jetzt, self.start, lu['abluft_ein'], lu['abluft_aus'])
                 if zeit_abluft and lu.get('abluft_zeit_pruefen', True):
                     # Original: Abluft nach Zeit laeuft immer. Neu: nicht gegen den Befeuchter und nicht, wenn die
@@ -463,13 +499,13 @@ class Dienst:
             self.feuchte.befeuchten = self.feuchte.entfeuchten = False
             lu = wirksam['luft']
             r['kuehlen'] = an
-            r['umluft'] = an or zeitsteuerung.zyklus(jetzt, self.start, lu['umluft_ein'], lu['umluft_aus'])
+            r['umluft'] = (an or lu.get('umluft_modus') == 'dauernd'
+                           or zeitsteuerung.zyklus(jetzt, self.start, lu['umluft_ein'], lu['umluft_aus']))
             self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
             if self.kalib.aktiv:
                 self.kalib.abbrechen(jetzt, 'Sensor ausgefallen')
-            if self.skal.aktiv:
-                self.skal.abbrechen(jetzt, 'Sensor ausgefallen')
-                self._skal_ende(jetzt, e, pt, pf)
+            if self.skal.laeuft:
+                self._skal_pause(jetzt, 'Sensor ausgefallen')
             notbetrieb = True
         else:
             if self.temp.kuehlen:
@@ -479,9 +515,8 @@ class Dienst:
             self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
             if self.kalib.aktiv:
                 self.kalib.abbrechen(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
-            if self.skal.aktiv:
-                self.skal.abbrechen(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
-                self._skal_ende(jetzt, e, pt, pf)
+            if self.skal.laeuft:
+                self._skal_pause(jetzt, 'Sensor ausgefallen' if self.laeuft else 'Regelung aus')
         self.melden('abtauen', abt_aktiv, f'Abtauen ({self.abtau.grund})')
         self.melden('notbetrieb', notbetrieb, f'Notbetrieb: Schranksensor ausgefallen, Kühlung im Takt '
                     f'({self._notbetrieb_anteil:.0%} Laufzeit wie zuletzt beobachtet). Sensor prüfen!')
@@ -511,7 +546,7 @@ class Dienst:
 
         # Abtauerkennung: jeden Kuehlvorgang auswerten (Stoerungen: Tuer, Abluft, Heizung)
         if self.laeuft and sensor_ok:
-            self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'] or self.skal.aktiv)
+            self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'] or self.skal.laeuft)
 
         r = verriegeln(r)
         for x, an in r.items():

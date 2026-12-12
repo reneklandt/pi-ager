@@ -65,3 +65,20 @@ if (layoutWahl) layoutWahl.addEventListener('change', () => {
   document.cookie = 'layout=' + encodeURIComponent(w) + '; path=/; SameSite=Lax; max-age=' + (w ? 31536000 : 0);
   location.reload();
 });
+
+// Schaltzustand von Licht, UV und Umluft live (Einstellungen → Betrieb und Licht und UV)
+const liveFelder = document.querySelectorAll('[data-live]');
+if (liveFelder.length) {
+  const liveLaden = async () => {
+    try {
+      const z = await (await fetch('/api/zustand', {cache: 'no-store'})).json();
+      const r = z.relais || {}, hand = z.handbetrieb || {};
+      liveFelder.forEach(e => {
+        const n = e.dataset.live;
+        e.textContent = (r[n] ? 'an' : 'aus') + (n in hand ? ' (von Hand)' : '');
+      });
+    } catch (e) { /* Regeldienst antwortet nicht */ }
+    setTimeout(liveLaden, 5000);
+  };
+  liveLaden();
+}

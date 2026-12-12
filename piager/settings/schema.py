@@ -180,6 +180,12 @@ GRUPPEN = (
            'Zeitsteuerung der Lüfter. Die Umluft läuft außerdem immer mit, wenn gekühlt, geheizt oder befeuchtet '
            'wird; die Abluft zusätzlich beim Entfeuchten.',
            (
+               Feld('umluft_modus', 'choice', 'zeit', 'Umluft', auswahl=(('zeit', 'nach Zeit (Laufzeit und Pause)'),
+                                                                        ('dauernd', 'dauerhaft an')),
+                    hilfe='Dauerhaft an: Der Umluftlüfter läuft ununterbrochen, solange die Regelung läuft, auch beim '
+                          'Abtauen und ohne Verzögerung beim Kühlen; Laufzeit und Pause unten und in Reifetabellen '
+                          'werden dann nicht beachtet. Nach Zeit: wie im Original, die Umluft läuft zusätzlich immer '
+                          'mit, wenn gekühlt, geheizt oder befeuchtet wird.'),
                Feld('umluft_ein', 'int', 1440, 'Umluft ein', min=0, max=1440, einheit='min',
                     legacy='circulation_air_duration', legacy_faktor=1 / 60,
                     hilfe='Laufzeit des Umluftlüfters je Zyklus. 0 = Zeitsteuerung aus. Standard wie im Original: dauernd ein.'),
@@ -209,10 +215,13 @@ GRUPPEN = (
            'Zeitsteuerung von Licht und UV-Lampe, Licht per Hand für 10 min, und wie im Original die Kopplung an den '
            'Schalter an GPIO 22 (meist ein Türkontakt).',
            (
-               Feld('licht_modus', 'choice', 'aus', 'Licht', auswahl=(('aus', 'aus'), ('zyklus', 'im Zyklus'),
-                                                                      ('uhrzeit', 'ab Uhrzeit')),
-                    hilfe='Im Zyklus: Laufzeit und Pause wechseln sich ab. Ab Uhrzeit: täglich zur Startzeit '
-                          'für die Laufzeit.'),
+               Feld('licht_modus', 'choice', 'aus', 'Licht', auswahl=(('aus', 'aus'), ('an', 'dauerhaft an'),
+                                                                      ('zyklus', 'Automatik im Zyklus'),
+                                                                      ('uhrzeit', 'Automatik ab Uhrzeit')),
+                    hilfe='Aus und dauerhaft an gelten, bis hier etwas anderes eingestellt wird. Automatik im Zyklus: '
+                          'Laufzeit und Pause wechseln sich ab. Automatik ab Uhrzeit: täglich zur Startzeit für die '
+                          'Laufzeit. Oben auf dieser Seite und unter Betrieb lässt sich das Licht außerdem für eine Zeit '
+                          'von Hand schalten.'),
                Feld('licht_ein', 'int', 0, 'Licht Laufzeit', min=0, max=1440, einheit='min',
                     legacy='light_duration', legacy_faktor=1 / 60),
                Feld('licht_aus', 'int', 1440, 'Licht Pause', min=0, max=1440, einheit='min',
@@ -399,11 +408,17 @@ GRUPPEN = (
            'Einmal messen, wie sich der Schrank verhält, und daraus die Startwerte der Automatik setzen. '
            'Gestartet wird unter System → Schrank kalibrieren.',
            (
-               Feld('stufen', 'temperaturliste', '16, 12, 8, 4', 'Temperaturen',
-                    hilfe='Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). Bei diesen Temperaturen wird gemessen, von warm nach kalt. Je Temperatur: Abkühlzeit, '
+               Feld('temperaturen', 'choice', 'kennlinie', 'Temperaturen',
+                    auswahl=(('kennlinie', 'wie die Kennlinie (Tabelle des Originals)'), ('liste', 'eigene Liste')),
+                    hilfe='Wie die Kennlinie: gemessen wird bei den Solltemperaturen der Tabelle „Versatz nach '
+                          'Solltemperatur“ unter Temperaturregelung, im Original 22, 18, 14, 10, 6 und 2 °C. So passt das '
+                          'Ergebnis Zeile für Zeile zur Tabelle. Dauer dann meist 20–30 Stunden. Eigene Liste: nur die '
+                          'Temperaturen aus dem nächsten Feld, z. B. die, bei denen gereift wird.'),
+               Feld('stufen', 'temperaturliste', '16, 12, 8, 4', 'Eigene Temperaturen',
+                    hilfe='Nur bei „eigene Liste“. Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). '
+                          'Gemessen wird von warm nach kalt. Je Temperatur: Abkühlzeit, '
                           'Nachlauf von Kompressor und Heizung, tatsächliche Schwankung (max. Hysterese), Lauf- und '
-                          'Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Die Temperaturen, '
-                          'bei denen später gereift wird, sollten dabei sein. Je Temperatur 1–4 Stunden.'),
+                          'Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Je Temperatur 1–4 Stunden.'),
                Feld('zyklen', 'int', 3, 'Kühltakte je Temperatur', min=2, max=6,
                     hilfe='So viele vollständige Kühltakte werden je Temperatur gemessen und gemittelt.'),
                Feld('befeuchter', 'bool', True, 'Befeuchter messen',

@@ -26,6 +26,8 @@ def ab_uhrzeit(jetzt, startzeit, ein_min):
 
 
 def licht(jetzt, start, modus, ein, aus, startzeit):
+    if modus == 'an':
+        return True
     if modus == 'zyklus':
         return zyklus(jetzt, start, ein, aus)
     if modus == 'uhrzeit':

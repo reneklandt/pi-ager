@@ -25,7 +25,7 @@ from flask import (Flask, abort, flash, jsonify, redirect, render_template, requ
                    url_for)
 
 from . import auth
-from ..core import austausch, benachrichtigung, verlauf
+from ..core import austausch, benachrichtigung, schrankkalibrierung, verlauf
 from ..settings import schema, store
 
 GERAETE = (('kuehlen', 'Kühlung'), ('heizung', 'Heizung'), ('befeuchter', 'Befeuchter'),
@@ -474,9 +474,33 @@ def erzeugen():
     def system():
         from ..werkzeuge import update as upd
         return render_template('system.html', seite='system', zustand=austausch.zustand_lesen() or {},
+                               kal_datei=schrankkalibrierung.laden(),
                                version=VERSION, info=systeminfo(), update=upd.liste(), update_status=update_status(),
                                update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
                                update_seite=store.laden()['system'].get('update_seite', ''))
+
+    def kalibrierung_daten():
+        """laufende Kalibrierung aus dem Zustand, sonst das letzte Ergebnis (Datei mit vollem Protokoll)"""
+        sk = (austausch.zustand_lesen() or {}).get('schrankkalibrierung') or {}
+        if sk.get('aktiv'):
+            return {'status': 'unterbrochen' if sk.get('pausiert') else 'läuft', 'grund': sk.get('pause_grund', ''),
+                    'start': sk.get('start'), 'ausloeser': sk.get('ausloeser', ''), 'hysterese': sk.get('hysterese'),
+                    'stufen': sk.get('fertige', []), 'protokoll': sk.get('protokoll', [])}
+        return schrankkalibrierung.laden() or sk.get('ergebnis')
+
+    @app.route('/system/kalibrierung/bericht.<art>')
+    @login_noetig
+    def kalibrierung_bericht(art):
+        daten = kalibrierung_daten()
+        if not daten or art not in ('txt', 'csv'):
+            abort(404)
+        stempel = time.strftime('%Y-%m-%d', time.localtime(daten.get('start') or time.time()))
+        if art == 'csv':
+            inhalt, typ = '\ufeff' + schrankkalibrierung.bericht_csv(daten), 'text/csv'
+        else:
+            inhalt, typ = schrankkalibrierung.bericht_text(daten, VERSION), 'text/plain'
+        return send_file(io.BytesIO(inhalt.encode('utf-8')), mimetype=typ + '; charset=utf-8', as_attachment=True,
+                         download_name=f'pi-ager-kalibrierung-{stempel}.{art}')
 
     # ---- Update, Datensicherung, Neustart: ausgefuehrt von root ueber piager-update.path
     def _update_dir():

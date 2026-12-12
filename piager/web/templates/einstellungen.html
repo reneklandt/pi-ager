@@ -1,6 +1,21 @@
 {% extends 'basis.html' %}
 {% from 'makros.html' import hilfe, feld %}
 {% block titel %}{{ g.titel }} – Pi-Ager{% endblock %}
+{% macro lichtknoepfe() %}
+      <p class="abstand-oben">Licht: <b data-live="licht">–</b> · UV: <b data-live="uv">–</b> · Umluft: <b data-live="umluft">–</b></p>
+      <p class="leise klein">Von Hand wie im Original: an für die angegebene Zeit, aus, oder zurück zur Einstellung unter
+        Licht und UV (aus, dauerhaft an oder Automatik).</p>
+      <div class="knopfreihe">
+        <button data-aktion="licht" data-werte='{"an": true, "minuten": 60}'>Licht an (1 h)</button>
+        <button data-aktion="licht" data-werte='{"an": false, "minuten": 1440}'>Licht aus</button>
+        <button data-aktion="licht" data-werte='{"an": null}'>Licht wie eingestellt</button>
+      </div>
+      <div class="knopfreihe">
+        <button data-aktion="uv" data-werte='{"an": true, "minuten": 30}' data-bestaetigen="UV-Licht 30 Minuten einschalten?">UV an (30 min)</button>
+        <button data-aktion="uv" data-werte='{"an": false, "minuten": 1440}'>UV aus</button>
+        <button data-aktion="uv" data-werte='{"an": null}'>UV wie eingestellt</button>
+      </div>
+{% endmacro %}
 {% block inhalt %}
 <div class="zweispaltig">
   <nav class="seitennav">
@@ -17,17 +32,7 @@
         <button class="haupt" data-aktion="start" data-bestaetigen="Regelung starten?">Regelung starten</button>
         <button class="gefahr" data-aktion="stop" data-bestaetigen="Regelung wirklich stoppen? Kühlung, Heizung und Befeuchtung schalten dann ab.">Regelung stoppen</button>
       </div>
-      <p class="leise klein abstand-oben">Licht und UV von Hand (wie im Original): an für die angegebene Zeit, aus, oder zurück zur eingestellten Automatik.</p>
-      <div class="knopfreihe">
-        <button data-aktion="licht" data-werte='{"an": true, "minuten": 60}'>Licht an (1 h)</button>
-        <button data-aktion="licht" data-werte='{"an": false, "minuten": 1440}'>Licht aus</button>
-        <button data-aktion="licht" data-werte='{"an": null}'>Licht Automatik</button>
-      </div>
-      <div class="knopfreihe">
-        <button data-aktion="uv" data-werte='{"an": true, "minuten": 30}' data-bestaetigen="UV-Licht 30 Minuten einschalten?">UV an (30 min)</button>
-        <button data-aktion="uv" data-werte='{"an": false, "minuten": 1440}'>UV aus</button>
-        <button data-aktion="uv" data-werte='{"an": null}'>UV Automatik</button>
-      </div>
+      {{ lichtknoepfe() }}
       <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}" data-bestaetigen="Reifetabelle starten? Sie gibt ab sofort Betriebsart und Sollwerte vor.">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="name">{% for n in tabellen %}<option>{{ n }}</option>{% endfor %}</select>
@@ -41,7 +46,13 @@
       {% endif %}
     </div>
     {% endif %}
-    <div class="karte{{ ' abstand-oben' if g.name == 'betrieb' }}">
+    {% if g.name == 'licht' %}
+    <div class="karte steuern">
+      <h1>Licht und UV schalten</h1>
+      {{ lichtknoepfe() }}
+    </div>
+    {% endif %}
+    <div class="karte{{ ' abstand-oben' if g.name in ('betrieb', 'licht') }}">
       <h1>{{ g.titel }}</h1>
       {{ hilfe(g.hilfe, 'Worum geht es hier?') }}
       {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}

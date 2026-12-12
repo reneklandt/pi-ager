@@ -292,3 +292,13 @@ table.ereignisse th { white-space: nowrap; }
 /* Kalibrierung */
 table.kalib td, table.kalib th { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .85rem; padding-left: .4rem; padding-right: .4rem; }
 table.kalib th { font-size: .8rem; }
+
+/* Kalibrierung: Temperaturfolge und Protokoll */
+.kal-stufen { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0 .6rem; }
+.kal-stufen span { padding: .15rem .55rem; border-radius: 999px; border: 1px solid var(--linie, #ccc); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.kal-stufen span.fertig { opacity: .6; text-decoration: line-through; }
+.kal-stufen span.jetzt { border-color: currentColor; font-weight: 700; }
+.kal-protokoll { margin: .6rem 0; }
+.kal-protokoll summary { cursor: pointer; font-weight: 600; }
+.kal-protokoll ol { max-height: 18rem; overflow-y: auto; margin: .4rem 0 0; padding-left: 2.4rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.kal-protokoll li { padding: .05rem 0; }

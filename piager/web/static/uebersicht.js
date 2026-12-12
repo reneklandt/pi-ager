@@ -50,9 +50,9 @@ function regeltabelle(z, m, s, fs, fi) {
     f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
     f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' °C');
     const ri = (z.temperatur || {}).richtung;
-    f('zusatz').textContent = (z.schrankkalibrierung || {}).aktiv ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
+    f('zusatz').textContent = kalLaeuft(z) ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? 'Hauptrichtung' : '';
   });
-  const kal = (z.schrankkalibrierung || {}).aktiv ? z.schrankkalibrierung : null;
+  const kal = kalLaeuft(z) ? z.schrankkalibrierung : null;
   setze('modus-kurz', kal ? '· Kalibrierung' : (MODI[z.modus] ? '· ' + MODI[z.modus] : ''));
   const ri = (z.temperatur || {}).richtung;
   if (kal) {
@@ -62,6 +62,8 @@ function regeltabelle(z, m, s, fs, fi) {
   }
   setze('richtung-text', ri ? `Hauptrichtung ${ri === 'kuehlen' ? 'Kühlen' : 'Heizen'}: ${m.t_aussen != null ? 'aus der Außentemperatur' : 'aus dem Temperaturverlauf in den Pausen'}. Die Gegenrichtung greift erst an der sekundären Hysterese ein.` : '');
 }
+
+function kalLaeuft(z) { const k = z.schrankkalibrierung || {}; return k.aktiv && !k.pausiert; }
 
 function zeit(t) { return new Date(t * 1000).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}); }
 
@@ -86,7 +88,9 @@ async function laden() {
   setze('laeuft', alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus'));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));
   const sk = z.schrankkalibrierung || {};
-  if (sk.aktiv && !alt) {
+  if (sk.aktiv && sk.pausiert && !alt) {
+    setze('modus', (MODI[z.modus] || '') + ' · Kalibrierung unterbrochen');
+  } else if (sk.aktiv && !alt) {
     setze('laeuft', 'Kalibrierung läuft');
     setze('modus', `${sk.phase_name} ${zahl(sk.ziel, 0)} °C · Stufe ${Math.min(sk.stufe, sk.stufen)}/${sk.stufen}` +
       (sk.takte ? ` · Takte ${sk.takte}` : ''));

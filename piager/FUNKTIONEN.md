@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 2026.12.5-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
+Stand: Version 2026.12.6-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/Update). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt (Etappe 4).
 
 ## Regelung
 
@@ -18,7 +18,7 @@ Stand: Version 2026.12.5-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 | Entfeuchten mit Abluft / Abluft+Entfeuchter / Entfeuchter, Nachlauf | `dehumidifier_modus`, `dehumidifier_turn_off_delay` | `feuchte.entfeuchten_mit`, neu zusätzlich „nichts davon vorhanden“ | ✔ |
 | Taupunktprüfung (Abluft aus bei feuchterer Außenluft, Hysterese) | `dewpoint_check`, `humidity_check_hysteresis` | `feuchte.abs_feuchte_pruefen`, `feuchte.abs_feuchte_hysterese` | ✔ |
 | Maximal erreichbare Feuchte (Sättigung) | `saturation_point` | `feuchte.saettigung`, neu: automatische Messung | ✔ |
-| Umluft/Abluft nach Zeit, Umluft läuft mit Kühlen/Heizen/Befeuchten | `circulation_air_*`, `exhaust_air_*` | `luft.*` (Minuten statt Sekunden) | ✔ |
+| Umluft/Abluft nach Zeit, Umluft läuft mit Kühlen/Heizen/Befeuchten | `circulation_air_*`, `exhaust_air_*` | `luft.*` (Minuten statt Sekunden); neu `luft.umluft_modus = dauernd`: Umluft ununterbrochen, solange die Regelung läuft, auch beim Abtauen | ✔ |
 | Umluft während UV | `uv_check` | `luft.uv_umluft` | ✔ |
 | Licht und UV nach Zyklus oder Uhrzeit | `light_*`, `uv_*` | `licht.*` | ✔ |
 | Licht per Hand (10 min) | `status_light_manual` | Befehl `licht`/`uv` mit Minuten | ✔ |
@@ -48,7 +48,7 @@ Stand: Version 2026.12.5-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 | NFS-Sicherung | Etappe 4. Für Einstellungen reicht die Sicherung von `/etc/pi-ager` | ○ |
 | Webcam | Etappe 3/4 | ○ |
 | Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. Netzwerk/WLAN/AP-Einrichtung bleibt beim Betriebssystem bzw. Image | ✔ (Netzwerk –) |
-| Licht/UV von Hand ein/aus | Einstellungen → Betrieb: an für Zeit, aus, Automatik | ✔ |
+| Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |
 | Update, Datensicherung | neu: Update aus der Oberfläche oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg | ✔ |
 | Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |
 | phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
@@ -78,5 +78,6 @@ Stand: Version 2026.12.5-MOD (Etappe 3: Regeldienst, Oberfläche, Installation/U
 - Abtauen endet im Original sofort bei Soll + x. Im Schrankmodell bleibt dabei ein großer Teil des Eises am Verdampfer.
   Neu wird die Abtautemperatur gehalten, Standard 15 min. Mit `halten = 0` verhält es sich wie im Original.
 - Benachrichtigungskanäle ohne Zugangsdaten (z. B. vorbelegtes Gotify ohne Server) bleiben still, statt bei jedem Ereignis eine Warnung zu protokollieren.
-- Neu **Schrank kalibrieren** (System → Schrank kalibrieren, Einstellungen → Kalibrierung): Der Pi-Ager fährt nacheinander die Temperaturstufen an (Standard 16, 12, 8, 4 °C), hält jede für einige Takte (Standard 3) und misst je Stufe Anfahrzeit, Nachlauf nach Aus und Ein, die tatsächliche Schwankung, Lauf- und Pausenzeiten, Kühl-/Heizrate, Feuchteänderung je Takt und den Befeuchter-Nachlauf; zum Schluss einen Heiztest. Gehalten wird mit dem Gerät, das die Außentemperatur verlangt (Heizung, wenn außen kälter als Stufe − 1 °C), ein Wechsel höchstens einmal je Stufe. Höchstdauer je Abschnitt (Standard 240 min). Das Ergebnis wird als Startwert der lernenden Schaltpunkte übernommen (auf ±0,8 × Hysterese begrenzt), der vorige Stand bleibt zum Rückgängigmachen erhalten. Beim ersten Start einer Neuinstallation läuft sie einmal automatisch, nicht bei Übernahme aus dem Original (dann hängt vermutlich schon Fleisch im Schrank). Dauer im Modell rund 18 h für 4 Stufen. Kühlen und Heizen bzw. Befeuchten laufen auch dabei nie gleichzeitig. Tür offen wird nicht gewertet.
+- Neu **Schrank kalibrieren** (System → Schrank kalibrieren, Einstellungen → Kalibrierung): Der Pi-Ager fährt nacheinander die Temperaturstufen an (seit 2026.12.6 Standard wie die Kennlinie des Originals, 22, 18, 14, 10, 6, 2 °C; wahlweise eigene Liste), hält jede für einige Takte (Standard 3) und misst je Stufe Anfahrzeit, Nachlauf nach Aus und Ein, die tatsächliche Schwankung, Lauf- und Pausenzeiten, Kühl-/Heizrate, Feuchteänderung je Takt und den Befeuchter-Nachlauf; zum Schluss einen Heiztest. Gehalten wird mit dem Gerät, das die Außentemperatur verlangt (Heizung, wenn außen kälter als Stufe − 1 °C), ein Wechsel höchstens einmal je Stufe. Höchstdauer je Abschnitt (Standard 240 min). Das Ergebnis wird als Startwert der lernenden Schaltpunkte übernommen (auf ±0,8 × Hysterese begrenzt), der vorige Stand bleibt zum Rückgängigmachen erhalten. Beim ersten Start einer Neuinstallation läuft sie einmal automatisch, nicht bei Übernahme aus dem Original (dann hängt vermutlich schon Fleisch im Schrank). Dauer im Modell rund 18 h für 4 Stufen. Kühlen und Heizen bzw. Befeuchten laufen auch dabei nie gleichzeitig. Tür offen wird nicht gewertet.
 - Neu **Layout** (Einstellungen → System → Layout): Automatisch (hell/dunkel nach Gerät), Original (Farben und Reiter wie Pi-Ager 4.1.3), Weiß, Dunkel, Warm. Zusätzlich im Fuß jeder Seite eine Auswahl nur für dieses Gerät (Cookie).
+- Kalibrierung seit 2026.12.6: **unterbrechen und fortsetzen** (Knopf; Stopp der Regelung, Sensorausfall und Neustart unterbrechen ebenfalls, nach Sensorausfall und Neustart geht es von selbst weiter). Während der Pause regelt der Pi-Ager normal, fertige Temperaturen bleiben erhalten (`/var/lib/pi-ager/kalibrierung_lauf.json`), die angefangene wird wiederholt. **Protokoll** jedes Schritts live unter System, **Bericht** als Text (Tabelle + Protokoll) und Tabelle als CSV zum Herunterladen. Ist das Ziel beim Anfahren absehbar erreichbar, verlängert sich das Zeitlimit bis zum Doppelten. Dauer im Modell 26–30 h.

@@ -23,7 +23,7 @@ class KalibrierungTest(DienstBasis):
         super().setUp()
         from piager.settings import store
         store.aendern({'sensoren': {'aussen': 'sht3x_45'},
-                       'kalibrierung': {'stufen': '10', 'zyklen': 2, 'heiztest': True}})
+                       'kalibrierung': {'temperaturen': 'liste', 'stufen': '10', 'zyklen': 2, 'heiztest': True}})
         self.schritte(20)
 
     def laufen(self, h=12):
@@ -62,15 +62,99 @@ class KalibrierungTest(DienstBasis):
         self.assertEqual(self.d.temp.gelernt, {})
         self.assertTrue(any(m['art'] == 'kalibrierung' and 'abgeschlossen' in m['text'] for m in self.d.meldungen))
 
-    def test_stopp_bricht_ab(self):
+    def test_stopp_unterbricht_und_abbruch(self):
         from piager.core import austausch
         self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
         self.schritte(10)
         austausch.befehl_senden('stop')
         self.schritte(2)
+        self.assertTrue(self.d.skal.aktiv)
+        self.assertTrue(self.d.skal.pausiert)
+        self.assertEqual(self.d.skal.pause_grund, 'Regelung gestoppt')
+        self.assertFalse(any(self.d.relais[g] for g in ('kuehlen', 'heizung', 'befeuchter')))
+        austausch.befehl_senden('start')                 # nach Stopp geht es erst auf Knopfdruck weiter
+        self.schritte(2)
+        self.assertTrue(self.d.skal.pausiert)
+        austausch.befehl_senden('schrankkalibrierung_abbruch')
+        self.schritte(1)
         self.assertFalse(self.d.skal.aktiv)
         self.assertEqual(self.d.skal.ergebnis['status'], 'abgebrochen')
-        self.assertFalse(any(self.d.relais[g] for g in ('kuehlen', 'heizung', 'befeuchter')))
+        self.assertFalse(os.path.exists(os.path.join(os.environ['PIAGER_VAR'], 'kalibrierung_lauf.json')))
+
+    def bis_stufe_fertig(self, anzahl, h=12):
+        n = 0
+        while self.d.skal.aktiv and len(self.d.skal.info(self.d.uhr()).get('fertige', [])) < anzahl and n < h * 720:
+            self.schritte(1)
+            n += 1
+
+    def test_unterbrechen_und_fortsetzen(self):
+        from piager.core import austausch
+        from piager.settings import store
+        store.aendern({'kalibrierung': {'stufen': '14, 10', 'heiztest': False, 'befeuchter': False}})
+        self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
+        self.bis_stufe_fertig(1)
+        self.schritte(30)                                 # mitten in Stufe 2
+        austausch.befehl_senden('schrankkalibrierung_pause')
+        self.schritte(1)
+        info = self.d.skal.info(self.d.uhr())
+        self.assertTrue(info['pausiert'])
+        self.assertEqual(len(info['fertige']), 1)
+        self.assertEqual(info['phase_name'], 'Unterbrochen')
+        # waehrend der Pause regelt der Dienst normal (Soll 12 °C aus den Testeinstellungen o. ae.)
+        self.schritte(200)
+        self.assertTrue(self.d.skal.pausiert)
+        austausch.befehl_senden('schrankkalibrierung_weiter')
+        self.schritte(1)
+        self.assertFalse(self.d.skal.pausiert)
+        self.laufen()
+        erg = self.d.skal.ergebnis
+        self.assertEqual(erg['status'], 'fertig')
+        self.assertEqual([x['soll'] for x in erg['stufen']], [14.0, 10.0])
+        texte = ' | '.join(e['text'] for e in erg['protokoll'])
+        for wort in ('Start (Test)', 'Unterbrochen', 'Fortgesetzt', 'Nachlauf nach Aus', 'Fertig'):
+            self.assertIn(wort, texte)
+        self.assertGreater(erg['pause_min'], 0)
+
+    def test_neustart_setzt_von_selbst_fort(self):
+        from piager.core import schrankkalibrierung
+        from piager.settings import store
+        store.aendern({'kalibrierung': {'stufen': '14, 10', 'heiztest': False, 'befeuchter': False}})
+        self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
+        self.bis_stufe_fertig(1)
+        self.schritte(20)
+        neu = schrankkalibrierung.SchrankKalibrierung()       # wie nach einem Neustart des Dienstes
+        self.assertTrue(neu.aktiv and neu.pausiert)
+        self.assertEqual(neu.pause_grund, 'Neustart')
+        self.assertEqual(len(neu.stufen_erg), 1)
+        self.d.skal = neu
+        self.schritte(1)
+        self.assertFalse(neu.pausiert)
+        self.assertEqual(neu.info(self.d.uhr())['stufe'], 2)
+        self.laufen()
+        self.assertEqual(neu.ergebnis['status'], 'fertig')
+        self.assertEqual(len(neu.ergebnis['stufen']), 2)
+
+    def test_temperaturen_aus_der_kennlinie(self):
+        from piager.settings import store
+        store.aendern({'kalibrierung': {'temperaturen': 'kennlinie'}})
+        self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
+        self.assertEqual(self.d.skal.stufen, [22.0, 18.0, 14.0, 10.0, 6.0, 2.0])
+        self.d.skal.abbrechen(self.d.uhr())
+
+    def test_bericht(self):
+        from piager.core import schrankkalibrierung as sk
+        self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
+        self.laufen()
+        erg = self.d.skal.ergebnis
+        text = sk.bericht_text(erg, '2026.x')
+        self.assertIn('Schrank-Kalibrierung', text)
+        self.assertIn('Nachlauf nach Aus °C', text)
+        self.assertIn('Protokoll:', text)
+        csv = sk.bericht_csv(erg).splitlines()
+        self.assertTrue(csv[0].startswith('Temperatur °C;außen °C'))
+        self.assertTrue(csv[1].startswith('10;'))
+        self.assertEqual(len({z.count(';') for z in csv}), 1)    # gleich viele Spalten, auch Heiztest
+        self.assertNotIn('protokoll', self.d.skal.info(self.d.uhr())['ergebnis'])   # nicht in zustand.json
 
     def test_kein_autostart_in_tests_und_bei_uebernahme(self):
         self.assertFalse(self.d.skal.aktiv)                         # SimHardware(manuell=True)
@@ -81,6 +165,36 @@ class KalibrierungTest(DienstBasis):
         neu, meldungen = migrate_sqlite.einstellungen_aus(db)
         db.close()
         self.assertFalse(neu['kalibrierung']['beim_ersten_start'])
+
+
+class LichtUmluftTest(DienstBasis):
+    def test_licht_dauerhaft_an_und_von_hand(self):
+        from piager.core import austausch
+        from piager.settings import store
+        self.schritte(2)
+        self.assertFalse(self.d.relais['licht'])
+        store.aendern({'licht': {'licht_modus': 'an'}})
+        self.schritte(2)
+        self.assertTrue(self.d.relais['licht'])
+        austausch.befehl_senden('licht', an=False, minuten=10)
+        self.schritte(2)
+        self.assertFalse(self.d.relais['licht'])
+        austausch.befehl_senden('licht', an=None)
+        self.schritte(2)
+        self.assertTrue(self.d.relais['licht'])
+
+    def test_umluft_dauerhaft(self):
+        from piager.settings import store
+        store.aendern({'luft': {'umluft_ein': 0, 'umluft_aus': 0}})
+        aus = 0
+        for _ in range(300):
+            self.schritte(1)
+            aus += not self.d.relais['umluft']
+        self.assertGreater(aus, 0)                         # nach Zeit aus: Umluft nur mit den Geraeten
+        store.aendern({'luft': {'umluft_modus': 'dauernd'}})
+        for _ in range(300):
+            self.schritte(1)
+            self.assertTrue(self.d.relais['umluft'])
 
 
 class LayoutTest(unittest.TestCase):
@@ -131,3 +245,34 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('0,40 °C', seite)                               # Mittel Nachlauf nach Aus
         self.assertIn('−1,5 %', seite)
         self.assertIn('Übernahme rückgängig', seite)
+        self.assertIn('Tabelle (CSV)', seite)
+        csv = self.c.get('/system/kalibrierung/bericht.csv')
+        self.assertEqual(csv.status_code, 200)
+        self.assertIn('12;20;', csv.get_data(as_text=True))
+        txt = self.c.get('/system/kalibrierung/bericht.txt').get_data(as_text=True)
+        self.assertIn('Status: fertig', txt)
+
+    def test_systemseite_unterbrochen(self):
+        from piager.core import austausch
+        sk = {'aktiv': True, 'pausiert': True, 'pause_grund': 'von Hand unterbrochen', 'seit_min': 300,
+              'phase': 'anfahren', 'phase_name': 'Unterbrochen', 'stufe': 2, 'stufen': 3, 'ziel': 10.0,
+              'temperaturen': [14.0, 10.0, 6.0], 'fertige': [{'soll': 14.0, 'geraet': 'kuehlen', 'nach_aus': [0.2],
+              'nach_ein': [0.1], 'lauf_min': [9], 'pause_min': [20], 'rate_an': [], 'rate_aus': [], 'rh_aenderung': [],
+              'hysterese_ist': 1.8, 'bef_nachlauf': None, 'ta_mittel': 20.0, 'anfahren_min': 30.0,
+              'anfahren_rate': 0.1, 'status': 'fertig'}],
+              'protokoll': [{'zeit': 100, 'text': 'Unterbrochen: von Hand unterbrochen'}], 'protokoll_alle': 1,
+              'start': 0, 'ausloeser': 'Knopf', 'hysterese': 1.6, 'ergebnis': None}
+        austausch.zustand_schreiben({'zeit': 0, 'schrankkalibrierung': sk})
+        seite = self.c.get('/system').get_data(as_text=True)
+        self.assertIn('<b>unterbrochen</b>', seite)
+        self.assertIn('Fortsetzen', seite)
+        self.assertIn('1 von 3 Temperaturen fertig', seite)
+        self.assertIn('Unterbrochen: von Hand unterbrochen', seite)
+        txt = self.c.get('/system/kalibrierung/bericht.txt').get_data(as_text=True)
+        self.assertIn('Status: unterbrochen', txt)
+
+    def test_lichtseite_mit_knoepfen(self):
+        seite = self.c.get('/einstellungen/licht').get_data(as_text=True)
+        self.assertIn('Licht und UV schalten', seite)
+        self.assertIn('dauerhaft an', seite)
+        self.assertIn('data-live="licht"', seite)

@@ -2,7 +2,8 @@
 """
 Schrank-Kalibrierung: misst einmal das Verhalten des Schranks und legt daraus die Startwerte der Automatik fest.
 
-Ablauf je Temperaturstufe (Standard 16, 12, 8, 4 °C, von warm nach kalt):
+Temperaturstufen wie die Kennlinie (Tabelle des Originals, Standard 22, 18, 14, 10, 6, 2 °C) oder eine eigene Liste,
+von warm nach kalt. Ablauf je Temperaturstufe:
 1. Anfahren: Kuehlen bzw. Heizen, bis die Stufe erreicht ist. Gemessen werden Dauer und Rate (°C/min).
 2. Halten: einfache Zweipunktregelung im Band Stufe +/- primaere Hysterese/2, ohne Gelerntes und ohne Kennlinie,
    mit dem Geraet der Hauptrichtung: Kompressor, wenn es aussen waermer ist, sonst Heizung (wie die Regelung).
@@ -17,9 +18,15 @@ Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
 Die Ergebnisse werden Startwerte der lernenden Regelung (temperatur.gelernt je Aussentemperatur-Stufe,
 feuchte.gelernt je Solltemperatur-Stufe). Die Werte davor werden aufgehoben und lassen sich zuruecksetzen.
 Kuehlen, Heizen und Befeuchten laufen nie gleichzeitig; Kompressorpause und Mindestlaufzeit gelten weiter.
+
+Unterbrechen: Knopf, Regelung gestoppt, Sensorausfall oder Neustart. Waehrend der Pause regelt der Pi-Ager normal.
+Fertige Stufen bleiben erhalten (Datei kalibrierung_lauf.json), beim Fortsetzen wird die angefangene Stufe wiederholt.
+Nach Sensorausfall und Neustart geht es von selbst weiter, nach Knopf oder Stopp erst auf Knopfdruck.
+Jeder Schritt steht im Protokoll; System bietet es mit der Tabelle als Bericht zum Herunterladen an.
 """
 import json
 import os
+import re
 import time
 
 from ..control.feuchte import LERN_GRENZE, stufe_von
@@ -35,9 +42,19 @@ HEIZ_ANSTIEG = 3.0    # °C beim Heiztest
 WECHSEL = 0.5         # °C ausserhalb des Bands: Haltegeraet wechseln (Schrank laeuft von selbst in die Gegenrichtung)
 WECHSEL_RUHE = 1200   # s: so lange muss das Haltegeraet aus sein, bevor gewechselt wird
 WECHSEL_TREND = 600   # s: und die Temperatur muss in dieser Zeit weiter weggelaufen sein
+ANFAHR_TREND = 1800   # s: Rate fuers Verlaengern des Anfahrens (bis 2 x Hoechstdauer, wenn das Ziel absehbar ist)
 
 
-def stufen_lesen(text):
+PROTOKOLL_MAX = 400
+AUTO_WEITER = ('Sensor ausgefallen', 'Neustart')    # Pausen, nach denen es von selbst weitergeht
+
+
+def stufen_aus_kennlinie(kennlinie):
+    """Temperaturen der Kennlinie (Spalte Solltemperatur) als Stufenliste wie im Original"""
+    return ', '.join(f"{float(z['soll']):g}" for z in kennlinie or [])
+
+
+def stufen_lesen(text, hoechstens=8):
     """'16, 12, 8, 4' -> [16.0, 12.0, 8.0, 4.0] (absteigend, ohne Doppelte); ValueError bei Unsinn.
     Komma und Semikolon trennen, Nachkommastellen mit Punkt (12.5)."""
     werte = []
@@ -55,13 +72,99 @@ def stufen_lesen(text):
             werte.append(w)
     if not werte:
         raise ValueError('mindestens eine Temperatur angeben')
-    if len(werte) > 8:
-        raise ValueError('höchstens 8 Temperaturen')
+    if len(werte) > hoechstens:
+        raise ValueError(f'höchstens {hoechstens} Temperaturen')
     return sorted(werte, reverse=True)
 
 
 def _mittel(xs):
     return round(sum(xs) / len(xs), 3) if xs else None
+
+
+def ausgewertet(s):
+    """Kopie einer Stufe mit Mittel der Aussentemperatur und Schwankung (auch waehrend des Laufs)"""
+    s = dict(s)
+    if 'ta' in s:
+        s['ta_mittel'] = _mittel(s.pop('ta') or [])
+    if 'hysterese_ist' not in s:
+        s['hysterese_ist'] = round(s['t_max'] - s['t_min'], 2) if s.get('t_min') is not None else None
+    return s
+
+
+SPALTEN = (('Temperatur °C', lambda s: s['soll']), ('außen °C', lambda s: s.get('ta_mittel')),
+           ('Anfahren mit', lambda s: s.get('anfahren_mit')), ('Anfahren min', lambda s: s.get('anfahren_min')),
+           ('Anfahren °C/min', lambda s: s.get('anfahren_rate')), ('gehalten mit', lambda s: s.get('geraet')),
+           ('Nachlauf nach Aus °C', lambda s: _mittel(s.get('nach_aus'))),
+           ('Nachlauf nach Ein °C', lambda s: _mittel(s.get('nach_ein'))),
+           ('Schwankung °C', lambda s: s.get('hysterese_ist')), ('Lauf min', lambda s: _mittel(s.get('lauf_min'))),
+           ('Pause min', lambda s: _mittel(s.get('pause_min'))), ('Rate an °C/min', lambda s: _mittel(s.get('rate_an'))),
+           ('Rate aus °C/min', lambda s: _mittel(s.get('rate_aus'))),
+           ('Feuchte je Takt %', lambda s: _mittel(s.get('rh_aenderung'))),
+           ('Befeuchter-Nachlauf %', lambda s: s.get('bef_nachlauf')), ('Dauer min', lambda s: s.get('dauer_min')),
+           ('Status', lambda s: s.get('status')))
+
+
+def _wert(x):
+    if x is None:
+        return ''
+    if isinstance(x, float):
+        return f'{x:.3f}'.rstrip('0').rstrip('.').replace('.', ',')
+    return str(x)
+
+
+def bericht_csv(daten):
+    """Tabelle je Temperatur (Semikolon, Dezimalkomma - oeffnet direkt in Tabellenkalkulationen)"""
+    zeilen = [';'.join(n for n, _ in SPALTEN)]
+    for st in daten.get('stufen') or []:
+        st = ausgewertet(st)
+        zeilen.append(';'.join(_wert(f(st)) for _, f in SPALTEN))
+    hz = daten.get('heiztest')
+    if hz:
+        zeilen.append(';'.join(['Heiztest auf ' + _wert(hz['ziel']), '', 'heizen', _wert(hz.get('dauer_min')),
+                                _wert(hz.get('rate')), 'heizen', _wert(hz.get('nachlauf'))] + [''] * 9
+                               + [_wert(hz.get('status'))]))
+    return '\r\n'.join(zeilen) + '\r\n'
+
+
+def bericht_text(daten, version='', zeitfmt=None):
+    """lesbarer Bericht: Kopf, Tabelle, Startwerte, Protokoll"""
+    zf = zeitfmt or (lambda t: time.strftime('%d.%m.%Y %H:%M', time.localtime(t)))
+    z = [f'Pi-Ager {version} – Schrank-Kalibrierung'.replace('  ', ' '), '=' * 44, '']
+    z.append(f"Status: {daten.get('status', '')}" + (f" ({daten['grund']})" if daten.get('grund') else ''))
+    if daten.get('start'):
+        z.append(f"Start: {zf(daten['start'])} ({daten.get('ausloeser', '')})")
+    if daten.get('ende'):
+        z.append(f"Ende: {zf(daten['ende'])}, Dauer {(daten['ende'] - daten['start']) / 3600:.1f} h".replace('.', ',')
+                 + (f", davon {daten['pause_min']} min unterbrochen" if daten.get('pause_min') else ''))
+    if daten.get('hysterese') is not None:
+        z.append(f"Hysterese (Band beim Halten): {_wert(float(daten['hysterese']))} °C")
+    z.append('')
+    stufen = [ausgewertet(s) for s in daten.get('stufen') or []]
+    if stufen:
+        kopf = [n for n, _ in SPALTEN]
+        tab = [kopf] + [[_wert(f(s)) for _, f in SPALTEN] for s in stufen]
+        breite = [max(len(r[i]) for r in tab) for i in range(len(kopf))]
+        for r in tab:
+            z.append('  '.join(r[i].ljust(breite[i]) for i in range(len(kopf))).rstrip())
+        z.append('')
+    hz = daten.get('heiztest')
+    if hz:
+        z.append(f"Heiztest auf {_wert(hz['ziel'])} °C: {_wert(hz.get('dauer_min'))} min, Rate {_wert(hz.get('rate'))} "
+                 f"°C/min, Nachlauf {_wert(hz.get('nachlauf'))} °C, {hz.get('status', '')}")
+        z.append('')
+    sw = daten.get('startwerte')
+    if sw:
+        z.append('Übernommene Startwerte (Stufe = Abstand außen − innen in K):')
+        for st, w in sorted(sw.get('temperatur', {}).items()):
+            z.append(f"  {st:>4}: " + ', '.join(f'{k} {_wert(v)} °C' for k, v in sorted(w.items())))
+        for k, v in sorted(sw.get('feuchte', {}).items()):
+            z.append(f"  {k}: {_wert(v)} %")
+        z.append('')
+    prot = daten.get('protokoll') or []
+    if prot:
+        z.append('Protokoll:')
+        z += [f"  {zf(e['zeit'])}  {e['text']}" for e in prot]
+    return '\n'.join(z) + '\n'
 
 
 def datei():
@@ -76,8 +179,12 @@ def laden():
         return None
 
 
-def _speichern(daten):
-    pfad = datei()
+def lauf_datei():
+    return pfade.datei(pfade.var(), 'kalibrierung_lauf.json')
+
+
+def _speichern(daten, pfad=None):
+    pfad = pfad or datei()
     os.makedirs(os.path.dirname(pfad), exist_ok=True)
     tmp = pfad + '.neu'
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -87,34 +194,121 @@ def _speichern(daten):
 
 class SchrankKalibrierung:
     def __init__(self):
-        self.aktiv = False
+        self.aktiv = self.pausiert = False
+        self.pause_grund, self.pause_seit, self.pause_summe = '', None, 0
+        self.p, self.start, self.ausloeser, self.heiz = {}, 0, '', None
         self.ergebnis = laden()
         self.stufen, self.stufen_erg, self.idx, self.phase = [], [], 0, ''
+        self.protokoll = []
         self.k = self.h = self.b = False
         self._k_seit = self._k_aus_seit = -1e9
+        self._lauf_laden()
+
+    @property
+    def laeuft(self):
+        """misst gerade (aktiv und nicht unterbrochen)"""
+        return self.aktiv and not self.pausiert
+
+    # ------------------------------------------------------------ Protokoll und Zwischenstand
+    def _log(self, jetzt, text):
+        text = re.sub(r'(\d)\.(\d)', r'\1,\2', text)          # Dezimalkomma wie in der Oberflaeche
+        self.protokoll.append({'zeit': jetzt, 'text': text})
+        del self.protokoll[:-PROTOKOLL_MAX]
+
+    def _lauf_speichern(self):
+        """fertige Stufen und Stand sichern, damit ein Neustart nichts verliert"""
+        fertig = self.stufen_erg if self.phase == 'heiztest' else self.stufen_erg[:self.idx]
+        try:
+            _speichern({'p': self.p, 'stufen': self.stufen, 'stufen_erg': fertig, 'idx': self.idx,
+                        'heiztest': self.phase == 'heiztest', 'start': self.start, 'ausloeser': self.ausloeser,
+                        'pausiert': self.pausiert, 'pause_grund': self.pause_grund, 'pause_summe': self.pause_summe,
+                        'protokoll': self.protokoll}, lauf_datei())
+        except OSError:
+            pass
+
+    def _lauf_loeschen(self):
+        try:
+            os.remove(lauf_datei())
+        except OSError:
+            pass
+
+    def _lauf_laden(self):
+        try:
+            with open(lauf_datei(), encoding='utf-8') as f:
+                d = json.load(f)
+            self.p, self.stufen, self.idx = d['p'], [float(x) for x in d['stufen']], int(d['idx'])
+            self.stufen_erg, self.start, self.ausloeser = d['stufen_erg'], d['start'], d['ausloeser']
+            self.protokoll, self.pause_summe = d.get('protokoll', []), d.get('pause_summe', 0)
+        except (OSError, ValueError, KeyError, TypeError):
+            return
+        self.aktiv, self.pausiert, self.heiz = True, True, None
+        self.phase = 'heiztest' if d.get('heiztest') else 'anfahren'
+        self.pause_grund = d['pause_grund'] if d.get('pausiert') else 'Neustart'
+        self.pause_seit = None            # Uhrzeit des Dienstes ist hier noch unbekannt
 
     # ------------------------------------------------------------ Steuerung
     def starten(self, jetzt, p, t, ausloeser='Knopf'):
-        self.stufen = stufen_lesen(p['stufen'])
+        self.stufen = stufen_lesen(p['stufen'], 12)
         self.p = dict(p)
         self.aktiv, self.start, self.ausloeser = True, jetzt, ausloeser
+        self.pausiert, self.pause_grund, self.pause_seit, self.pause_summe = False, '', None, 0
         self.stufen_erg, self.idx, self.heiz = [], 0, None
+        self.protokoll = []
         self.k = self.h = self.b = False
+        self._log(jetzt, f"Start ({ausloeser}): {', '.join(f'{z:g}' for z in self.stufen)} °C, je {p['zyklen']} Takte, "
+                         f"Hysterese {p['hysterese']:g} °C, Schrank {t:.1f} °C")
         self._neue_stufe(jetzt, t)
+        self._lauf_speichern()
+
+    def pausieren(self, jetzt, grund='unterbrochen'):
+        """Messung ruhen lassen; die Regelung uebernimmt. Fertige Stufen bleiben."""
+        if not self.aktiv or self.pausiert:
+            return False
+        self.pausiert, self.pause_grund, self.pause_seit = True, grund, jetzt
+        self.k = self.h = self.b = False
+        self._beob = None
+        was = 'Heiztest' if self.phase == 'heiztest' else f'Stufe {self.idx + 1} ({self.stufen[self.idx]:g} °C)'
+        self._log(jetzt, f'Unterbrochen: {grund} – {was} wird beim Fortsetzen wiederholt')
+        self._lauf_speichern()
+        return True
+
+    def fortsetzen(self, jetzt, t, k_an=False, k_seit=-1e9, k_aus_seit=-1e9):
+        """weiter mit der angefangenen Stufe (bzw. dem Heiztest); Kompressorzustand von der Regelung"""
+        if not self.aktiv or not self.pausiert:
+            return False
+        if self.pause_seit is not None:
+            self.pause_summe += jetzt - self.pause_seit
+        self.pausiert, self.pause_grund, self.pause_seit = False, '', None
+        self.k, self.h, self.b = bool(k_an), False, False
+        self._k_seit, self._k_aus_seit = k_seit, k_aus_seit
+        self._log(jetzt, f'Fortgesetzt bei {t:.1f} °C')
+        if self.phase == 'heiztest':
+            self._heiztest_starten(jetzt, t)
+        else:
+            del self.stufen_erg[self.idx:]
+            self._neue_stufe(jetzt, t)
+        return True
 
     def abbrechen(self, jetzt, grund='abgebrochen'):
         if not self.aktiv:
             return
-        self.aktiv = False
+        if self.pausiert and self.phase != 'heiztest':
+            del self.stufen_erg[self.idx:]          # angefangene Stufe ist verworfen
+        self.aktiv = self.pausiert = False
         self.k = self.h = self.b = False
         self.phase = ''
+        self._log(jetzt, f'Abgebrochen: {grund}')
         self._abschliessen()
         self.ergebnis = {'status': 'abgebrochen', 'grund': grund, 'start': self.start, 'ende': jetzt,
                          'ausloeser': self.ausloeser, 'hysterese': self.p['hysterese'], 'stufen': self.stufen_erg,
-                         'heiztest': self.heiz, 'uebernommen': False}
+                         'heiztest': self.heiz, 'uebernommen': False, 'pause_min': round(self.pause_summe / 60),
+                         'protokoll': self.protokoll}
         _speichern(self.ergebnis)
+        self._lauf_loeschen()
 
     def _neue_stufe(self, jetzt, t):
+        self._log(jetzt, f'Stufe {self.idx + 1} von {len(self.stufen)}: {self.stufen[self.idx]:g} °C anfahren '
+                         f'(Schrank {t:.1f} °C)')
         self.stufen_erg.append({'soll': self.stufen[self.idx], 'start_t': round(t, 2), 'anfahren_mit': None,
                                 'anfahren_min': None, 'anfahren_rate': None, 'geraet': None,
                                 'nach_aus': [], 'nach_ein': [], 'lauf_min': [], 'pause_min': [],
@@ -128,6 +322,8 @@ class SchrankKalibrierung:
         self._stoerung = False
         self._bef = None
         self._verlauf = []                # (zeit, t) der letzten WECHSEL_TREND Sekunden
+        self._anf_verlauf = []            # (zeit, t) der letzten ANFAHR_TREND Sekunden beim Anfahren
+        self._verlaengert = False
 
     @property
     def _s(self):
@@ -181,7 +377,7 @@ class SchrankKalibrierung:
     # ------------------------------------------------------------ Zyklus
     def schritt(self, jetzt, t, rh, ta, pt, saettigung, tuer=False):
         """liefert (kuehlen, heizen, befeuchten); beendet sich selbst"""
-        if not self.aktiv:
+        if not self.aktiv or self.pausiert:
             return False, False, False
         self._pt = pt
         if tuer:
@@ -198,7 +394,10 @@ class SchrankKalibrierung:
         elif self.phase == 'heiztest':
             self._heiztest(jetzt, t)
         grenze = self.p['hoechstdauer'] * 60
-        if self.aktiv and ((self.phase == 'anfahren' and jetzt - self._stufe_start > grenze)
+        if self.phase == 'anfahren':
+            self._anf_verlauf = [v for v in self._anf_verlauf if v[0] >= jetzt - ANFAHR_TREND] + [(jetzt, t)]
+        if self.aktiv and ((self.phase == 'anfahren' and jetzt - self._stufe_start > grenze
+                            and not self._anfahren_verlaengern(jetzt, t, grenze))
                            or (self.phase == 'halten' and jetzt - self._halten_start > grenze)):
             self._s['status'] = 'Zeitlimit'
             self._stufe_fertig(jetzt, t)
@@ -239,12 +438,34 @@ class SchrankKalibrierung:
             self._angekommen(jetzt, t)
             self._zu_halten(jetzt)
 
+    def _anfahren_verlaengern(self, jetzt, t, grenze):
+        """Zeitlimit beim Anfahren bis 2 x verlaengern, wenn das Ziel bei der Rate der letzten 30 min erreichbar ist"""
+        s = self._s
+        z, ein, aus = self._band()
+        ziel = (aus if s['geraet'] == 'kuehlen' else z) if s['anfahren_mit'] == 'kuehlen' else \
+            (ein if s['geraet'] == 'heizen' else z)
+        dt = jetzt - self._anf_verlauf[0][0]
+        if s['anfahren_mit'] not in ('kuehlen', 'heizen') or dt < ANFAHR_TREND * 0.8:
+            return False
+        schritt = t - self._anf_verlauf[0][1]
+        rate = -schritt / dt if s['anfahren_mit'] == 'kuehlen' else schritt / dt   # °C/s zum Ziel hin
+        rest = abs(t - ziel)
+        moeglich = rate > 0 and jetzt - self._stufe_start + rest / rate <= 2 * grenze
+        if moeglich and not self._verlaengert:
+            self._verlaengert = True
+            self._log(jetzt, f'Zeitlimit beim Anfahren verlängert: noch {rest:.1f} °C, etwa {rest / rate / 60:.0f} min')
+        return moeglich
+
     def _angekommen(self, jetzt, t):
         s = self._s
         dauer = (jetzt - self._stufe_start) / 60
         s['anfahren_min'] = round(dauer, 1)
         if dauer > 0.5:
             s['anfahren_rate'] = round(abs(t - s['start_t']) / dauer, 3)
+        mit = {'kuehlen': 'Kompressor', 'heizen': 'Heizung'}
+        self._log(jetzt, f"erreicht nach {dauer:.1f} min ({mit.get(s['anfahren_mit'], 'ohne Gerät')}"
+                         + (f", {s['anfahren_rate']:.3f} °C/min" if s['anfahren_rate'] else '')
+                         + f"), halten mit {mit.get(s['geraet'], s['geraet'])}")
 
     def _zu_halten(self, jetzt):
         self.phase = 'halten'
@@ -270,12 +491,17 @@ class SchrankKalibrierung:
             self._beob, self._an_zeit, self._aus_zeit = None, None, None
             self._extrem_an = self._extrem_aus = None
             self._halten_start = jetzt
+            self._log(jetzt, f'Schrank läuft von selbst weg ({t:.1f} °C): halten jetzt mit '
+                             f"{'Heizung' if neu == 'heizen' else 'Kompressor'}")
             g = neu
         ende = self._beobachten(jetzt, t)
         if ende:
             art, wert, extrem = ende
             if not self._stoerung:
                 (s['nach_aus'] if art.endswith('_aus') else s['nach_ein']).append(wert)
+                self._log(jetzt, f"Nachlauf nach {'Aus' if art.endswith('_aus') else 'Ein'}: {wert:.2f} °C")
+            else:
+                self._log(jetzt, 'Nachlauf nicht gewertet (Tür offen)')
             if art.endswith('_aus'):
                 self._extrem_aus = (jetzt, extrem)
             else:
@@ -293,6 +519,8 @@ class SchrankKalibrierung:
         if jetzt_an and not war:                      # eingeschaltet
             if self._aus_zeit is not None:
                 s['pause_min'].append(round((jetzt - self._aus_zeit) / 60, 1))
+                self._log(jetzt, f"{'Kompressor' if g == 'kuehlen' else 'Heizung'} ein bei {t:.1f} °C "
+                                 f"nach {s['pause_min'][-1]:.1f} min Pause")
                 if self._extrem_aus and jetzt - self._extrem_aus[0] > 60:
                     s['rate_aus'].append(round(abs(t - self._extrem_aus[1]) / ((jetzt - self._extrem_aus[0]) / 60), 4))
             self._an_zeit, self._rh_an = jetzt, rh
@@ -301,6 +529,8 @@ class SchrankKalibrierung:
         elif war and not jetzt_an:                    # ausgeschaltet
             if self._an_zeit is not None:
                 s['lauf_min'].append(round((jetzt - self._an_zeit) / 60, 1))
+                self._log(jetzt, f"{'Kompressor' if g == 'kuehlen' else 'Heizung'} aus bei {t:.1f} °C "
+                                 f"nach {s['lauf_min'][-1]:.1f} min")
                 if self._extrem_an and jetzt - self._extrem_an[0] > 60:
                     s['rate_an'].append(round(abs(t - self._extrem_an[1]) / ((jetzt - self._extrem_an[0]) / 60), 4))
                 if rh is not None and self._rh_an is not None:
@@ -313,6 +543,7 @@ class SchrankKalibrierung:
             if self.p['befeuchter'] and rh is not None:
                 self.phase = 'befeuchten'
                 self._bef = {'start': jetzt, 'rh0': rh, 'aus': None, 'rh_aus': None, 'spitze': rh}
+                self._log(jetzt, f'Befeuchtertest ab {rh:.0f} %')
             else:
                 self._stufe_fertig(jetzt, t)
 
@@ -340,6 +571,7 @@ class SchrankKalibrierung:
             b['spitze'] = max(b['spitze'], rh)
             if rh < b['spitze'] - UMKEHR_RH or jetzt - b['aus'] > NACHLAUF_HOECHST:
                 s['bef_nachlauf'] = round(max(0.0, b['spitze'] - b['rh_aus']), 1)
+                self._log(jetzt, f"Befeuchter-Nachlauf {s['bef_nachlauf']:.1f} %")
                 self._stufe_fertig(jetzt, t)
 
     def _stufe_fertig(self, jetzt, t):
@@ -349,18 +581,28 @@ class SchrankKalibrierung:
         if s['status'] == 'läuft':
             s['status'] = 'fertig'
         s['dauer_min'] = round((jetzt - self._stufe_start) / 60, 1)
+        schw = f", Schwankung {s['t_max'] - s['t_min']:.2f} °C" if s['t_min'] is not None else ''
+        self._log(jetzt, f"Stufe {s['soll']:g} °C {s['status']} nach {s['dauer_min']:.0f} min{schw}")
         self.idx += 1
         if self.idx < len(self.stufen):
+            self._lauf_speichern()
             self._neue_stufe(jetzt, t)
         elif self.p['heiztest']:
-            self._heiz_ziel = self.stufen[-1] + HEIZ_ANSTIEG
-            self.heiz = {'ziel': self._heiz_ziel, 'start_t': round(t, 2), 'dauer_min': None, 'rate': None,
-                         'nachlauf': None, 'status': 'läuft'}
             self.phase = 'heiztest'
-            self._stufe_start = jetzt
-            self.h = False
+            self._lauf_speichern()
+            self._heiztest_starten(jetzt, t)
         else:
             self._fertig(jetzt)
+
+    def _heiztest_starten(self, jetzt, t):
+        self._heiz_ziel = self.stufen[-1] + HEIZ_ANSTIEG
+        self.heiz = {'ziel': self._heiz_ziel, 'start_t': round(t, 2), 'dauer_min': None, 'rate': None,
+                     'nachlauf': None, 'status': 'läuft'}
+        self.phase = 'heiztest'
+        self._stufe_start = jetzt
+        self._beob = None
+        self.h = False
+        self._log(jetzt, f'Heiztest: von {t:.1f} auf {self._heiz_ziel:g} °C')
 
     def _heiztest(self, jetzt, t):
         hz = self.heiz
@@ -379,6 +621,7 @@ class SchrankKalibrierung:
             if ende:
                 hz['nachlauf'] = ende[1]
                 hz['status'] = 'fertig'
+                self._log(jetzt, f"Heiztest: {hz['dauer_min']:.1f} min, Nachlauf {hz['nachlauf']:.2f} °C")
                 self._fertig(jetzt)
 
     def _abschliessen(self):
@@ -391,11 +634,14 @@ class SchrankKalibrierung:
         self.aktiv = False
         self.k = self.h = self.b = False
         self.phase = ''
+        self._log(jetzt, f'Fertig nach {(jetzt - self.start) / 3600:.1f} h'
+                         + (f' (davon {self.pause_summe / 3600:.1f} h unterbrochen)' if self.pause_summe else ''))
         self._abschliessen()
         self.ergebnis = {'status': 'fertig', 'start': self.start, 'ende': jetzt, 'ausloeser': self.ausloeser,
                          'hysterese': self.p['hysterese'], 'stufen': self.stufen_erg, 'heiztest': self.heiz,
-                         'uebernommen': False}
+                         'uebernommen': False, 'pause_min': round(self.pause_summe / 60), 'protokoll': self.protokoll}
         _speichern(self.ergebnis)
+        self._lauf_loeschen()
 
     # ------------------------------------------------------------ Uebernahme
     def startwerte(self, h1, h_bef):
@@ -450,14 +696,27 @@ class SchrankKalibrierung:
         return True
 
     # ------------------------------------------------------------ Anzeige
+    def _ergebnis_kurz(self):
+        """Ergebnis fuer zustand.json ohne Protokoll und Vorher-Stand (die stehen in kalibrierung.json)"""
+        if not self.ergebnis:
+            return self.ergebnis
+        return {k: v for k, v in self.ergebnis.items() if k not in ('protokoll', 'vorher')}
+
     def info(self, jetzt):
         if not self.aktiv:
-            return {'aktiv': False, 'ergebnis': self.ergebnis}
+            return {'aktiv': False, 'ergebnis': self._ergebnis_kurz()}
         namen = {'anfahren': 'Anfahren', 'halten': 'Halten', 'befeuchten': 'Befeuchtertest', 'heiztest': 'Heiztest'}
-        z = self._heiz_ziel if self.phase == 'heiztest' else self.stufen[self.idx]
+        z = self.stufen[-1] + HEIZ_ANSTIEG if self.phase == 'heiztest' else self.stufen[self.idx]
         d = {'aktiv': True, 'seit_min': round((jetzt - self.start) / 60), 'phase': self.phase,
              'phase_name': namen.get(self.phase, self.phase), 'stufe': self.idx + 1, 'stufen': len(self.stufen),
-             'ziel': z, 'ergebnis': self.ergebnis}
+             'ziel': z, 'ergebnis': self._ergebnis_kurz(), 'pausiert': self.pausiert, 'pause_grund': self.pause_grund,
+             'temperaturen': self.stufen, 'protokoll': self.protokoll[-80:], 'protokoll_alle': len(self.protokoll),
+             'fertige': [ausgewertet(x) for x in
+                         (self.stufen_erg if self.phase == 'heiztest' else self.stufen_erg[:self.idx])],
+             'start': self.start, 'ausloeser': self.ausloeser, 'hysterese': self.p.get('hysterese')}
+        if self.pausiert:
+            d['phase_name'] = 'Unterbrochen'
+            return d
         if self.phase == 'halten':
             s = self._s
             d['takte'] = f"{min(len(s['nach_aus']), len(s['nach_ein']))}/{self.p['zyklen']}"
