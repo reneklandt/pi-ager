@@ -412,7 +412,7 @@ GRUPPEN = (
                     auswahl=(('kennlinie', 'wie die Kennlinie (Tabelle des Originals)'), ('liste', 'eigene Liste')),
                     hilfe='Wie die Kennlinie: gemessen wird bei den Solltemperaturen der Tabelle „Versatz nach '
                           'Solltemperatur“ unter Temperaturregelung, im Original 22, 18, 14, 10, 6 und 2 °C. So passt das '
-                          'Ergebnis Zeile für Zeile zur Tabelle. Dauer dann meist 20–30 Stunden. Eigene Liste: nur die '
+                          'Ergebnis Zeile für Zeile zur Tabelle. Dauer dann meist 20–35 Stunden. Eigene Liste: nur die '
                           'Temperaturen aus dem nächsten Feld, z. B. die, bei denen gereift wird.'),
                Feld('stufen', 'temperaturliste', '16, 12, 8, 4', 'Eigene Temperaturen',
                     hilfe='Nur bei „eigene Liste“. Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). '

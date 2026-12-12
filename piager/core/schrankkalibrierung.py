@@ -323,6 +323,7 @@ class SchrankKalibrierung:
         self._bef = None
         self._verlauf = []                # (zeit, t) der letzten WECHSEL_TREND Sekunden
         self._anf_verlauf = []            # (zeit, t) der letzten ANFAHR_TREND Sekunden beim Anfahren
+        self._nach_wechsel = False
         self._verlaengert = False
 
     @property
@@ -491,17 +492,23 @@ class SchrankKalibrierung:
             self._beob, self._an_zeit, self._aus_zeit = None, None, None
             self._extrem_an = self._extrem_aus = None
             self._halten_start = jetzt
+            self._nach_wechsel = True                # erster Nachlauf danach ist Drift, nicht das Geraet
             self._log(jetzt, f'Schrank läuft von selbst weg ({t:.1f} °C): halten jetzt mit '
                              f"{'Heizung' if neu == 'heizen' else 'Kompressor'}")
             g = neu
         ende = self._beobachten(jetzt, t)
         if ende:
             art, wert, extrem = ende
-            if not self._stoerung:
+            if self._nach_wechsel:
+                self._nach_wechsel = False
+                self._log(jetzt, f"Nachlauf nach {'Aus' if art.endswith('_aus') else 'Ein'} {wert:.2f} °C "
+                                 f"nicht gewertet (erster Takt nach Gerätewechsel)")
+            elif not self._stoerung:
                 (s['nach_aus'] if art.endswith('_aus') else s['nach_ein']).append(wert)
                 self._log(jetzt, f"Nachlauf nach {'Aus' if art.endswith('_aus') else 'Ein'}: {wert:.2f} °C")
             else:
-                self._log(jetzt, 'Nachlauf nicht gewertet (Tür offen)')
+                self._log(jetzt, f"Nachlauf nach {'Aus' if art.endswith('_aus') else 'Ein'} {wert:.2f} °C "
+                                 f"nicht gewertet (Tür offen)")
             if art.endswith('_aus'):
                 self._extrem_aus = (jetzt, extrem)
             else:
