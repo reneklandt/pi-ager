@@ -181,7 +181,7 @@ fi
 chgrp -R www-data /etc/pi-ager /var/lib/pi-ager
 chmod 2775 /etc/pi-ager /var/lib/pi-ager
 find /etc/pi-ager /var/lib/pi-ager -type d -exec chmod g+rwxs {} + 2>/dev/null || true
-find /etc/pi-ager -type f -name '*.json' ! -name web.json -exec chmod g+rw {} + 2>/dev/null || true
+find /etc/pi-ager -type f -name '*.json' ! -name web.json -exec chmod g+rw,o-rwx {} + 2>/dev/null || true
 [ -f /etc/pi-ager/web.json ] && chown www-data:www-data /etc/pi-ager/web.json && chmod 660 /etc/pi-ager/web.json
 # Passwort der Weboberflaeche (nur wenn noch keins gesetzt und interaktiv)
 if [ $JA = 0 ] && ! (cd "$ZIEL" && "$BASIS/venv/bin/python" -c 'import sys; from piager.web import auth; sys.exit(0 if auth.eingerichtet() else 1)'); then

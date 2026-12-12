@@ -53,7 +53,7 @@ def _sperre():
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def _schreibe_json(pfad, daten, modus=0o664):
+def _schreibe_json(pfad, daten, modus=0o660):
     os.makedirs(os.path.dirname(pfad), exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix='.tmp-', dir=os.path.dirname(pfad))
     try:
