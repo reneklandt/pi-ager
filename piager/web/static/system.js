@@ -1,5 +1,25 @@
 // System: Fortschritt eines Updates/Auftrags anzeigen
 'use strict';
+
+// Bereiche (Gerät, Kalibrierung, Zubehör, Update) als Reiter; Anker wie #display oder #bluetooth öffnen ihren Bereich.
+// Ohne JavaScript stehen alle Bereiche untereinander.
+(function () {
+  const nav = document.getElementById('system-nav'); if (!nav) return;
+  const bereiche = [...document.querySelectorAll('.systembereich')];
+  const links = [...nav.querySelectorAll('a[data-bereich]')];
+  function zeigen() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    const ziel = h ? document.getElementById(h) : null;
+    const b = (ziel && ziel.closest('.systembereich')) || bereiche[0];
+    bereiche.forEach(x => { x.hidden = x !== b; });
+    links.forEach(a => a.classList.toggle('aktiv', a.dataset.bereich === b.id));
+    if (ziel) { const d = ziel.closest('details'); if (d) d.open = true; }
+    if (ziel && !links.some(a => a.getAttribute('href') === '#' + h)) ziel.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }
+  addEventListener('hashchange', zeigen);
+  zeigen();
+})();
 (function () {
   const box = document.getElementById('update-status'); if (!box) return;
   const PHASEN = {pruefen: T('Prüfen'), sichern: T('Sichern'), auspacken: T('Auspacken'), umschalten: T('Umschalten'), laden: T('Laden'), display: T('Display'), fertig: T('Fertig'), fehler: T('Fehler')};

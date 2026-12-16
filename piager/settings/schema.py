@@ -33,6 +33,7 @@ class Feld:
     legacy_faktor: float = 1.0    # alter Wert * Faktor = neuer Wert (z. B. Sekunden -> Minuten)
     experte: bool = False         # nur in der erweiterten Ansicht
     spalten: tuple = ()           # typ 'kennlinie': ((name, beschriftung, einheit, min, max), ...)
+    wenn: str = ''                # nur sichtbar, wenn erfuellt (siehe bedingung_erfuellt), Wert bleibt erhalten
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class Gruppe:
     titel: str
     hilfe: str
     felder: tuple = field(default_factory=tuple)
+    abschnitte: tuple = ()        # ((titel, (feldnamen ...), einklappen, hinweis), ...) - Darstellung der Seite
 
 
 from ..core.sensoren import TYPEN as SENSOREN   # noqa: E402  (nur Datentabelle, keine Hardware)
@@ -596,3 +598,189 @@ def feld(gruppe, name):
                 if f.name == name:
                     return f
     raise KeyError(f'{gruppe}.{name}')
+
+
+# ------------------------------------------------------------------ Darstellung der Einstellungsseiten
+# Abschnitte je Gruppe (Reihenfolge der Seite) und Bedingungen, wann ein Feld sichtbar ist.
+# Bedingung: "feld" (an/gesetzt), "feld=a,b" (einer der Werte), "feld!=a"; "|" = oder, "&" = und ("&" bindet staerker
+# als nichts - es gibt keine Klammern: "a | b & c" heisst a oder (b und c)). Verweise nur innerhalb der Gruppe.
+# Ausgeblendete Felder behalten ihren Wert und werden beim Speichern mitgeschickt.
+NAVIGATION = (
+    ('Regelung', ('betrieb', 'temperatur', 'feuchte', 'luft', 'licht', 'abtauen', 'grenzen')),
+    ('Ausstattung', ('sensoren', 'fuehler', 'waagen', 'anbindung')),
+    ('Meldungen und Daten', ('benachrichtigung', 'sicherung')),
+    ('System', ('kalibrierung', 'system')),
+)
+
+_LAYOUT = {
+    'temperatur': (
+        ('Schaltpunkte', ('hysterese_primaer', 'hysterese_sekundaer', 'richtung', 'kennlinie')),
+        ('Lernende Regelung', ('lernen', 'lern_intervall')),
+        ('Kompressorschutz', ('kompressor_pause', 'kompressor_mindestlauf', 'wechselsperre')),
+    ),
+    'feuchte': (
+        ('Befeuchten', ('hysterese_befeuchten', 'saettigung', 'kennlinie_befeuchter')),
+        ('Entfeuchten', ('entfeuchten_mit', 'hysterese_entfeuchten', 'kennlinie_entfeuchter', 'entfeuchter_nachlauf')),
+        ('Absolute Feuchte (Taupunkt)', ('abs_feuchte_pruefen', 'abs_feuchte_hysterese')),
+        ('Weitere', ('auf_solltemperatur', 'lernen')),
+    ),
+    'luft': (
+        ('Umluft', ('umluft_modus', 'umluft_ein', 'umluft_aus', 'umluft_verzoegerung_kuehlen', 'uv_umluft')),
+        ('Abluft', ('abluft_ein', 'abluft_aus', 'abluft_zeit_pruefen')),
+    ),
+    'licht': (
+        ('Licht', ('licht_modus', 'licht_ein', 'licht_aus', 'licht_start')),
+        ('UV-Licht', ('uv_modus', 'uv_ein', 'uv_aus', 'uv_start')),
+        ('Türschalter', ('schalter_uv', 'schalter_licht')),
+    ),
+    'abtauen': (
+        ('Nach Zeit', ('zyklus', 'zyklus_stunden')),
+        ('Bei nachlassender Kühlleistung', ('automatisch', 'leistungsabfall', 'mindestabstand')),
+        ('Ablauf', ('temperatur', 'halten', 'grenze', 'umluft', 'hoechstdauer', 'abtropfen')),
+    ),
+    'grenzen': (
+        ('Temperaturgrenzen', ('temp_min', 'temp_max', 'grenzen_hysterese')),
+        ('Abweichung von der Reifetabelle', ('tabelle_abweichung_t', 'tabelle_abweichung_rh')),
+        ('Befeuchter überwachen', ('befeuchter_ueberwachung', 'befeuchter_toleranz', 'befeuchter_wartezeit')),
+        ('Sensorausfall und Strom', ('notbetrieb', 'akku_abschalten')),
+        ('Wartung und Verlauf', ('uv_wartung_stunden', 'verlauf_tage')),
+    ),
+    'sensoren': (
+        ('Sensor im Schrank', ('innen', 'feuchte_versatz_innen')),
+        ('Sensor außen', ('aussen', 'feuchte_versatz_aussen')),
+        ('MiThermometer', ('mithermometer',)),
+        ('Messung', ('mittelung',)),
+    ),
+    'benachrichtigung': (
+        ('Ereignisse', ('ereignisse', 'behoben_senden')),
+        ('E-Mail', ('email_server', 'email_port', 'email_benutzer', 'email_passwort', 'email_absender',
+                    'email_empfaenger'), True),
+        ('Telegram', ('telegram_token', 'telegram_chat'), True),
+        ('Pushover', ('pushover_benutzer', 'pushover_token'), True),
+        ('Gotify', ('gotify_url', 'gotify_token', 'gotify_prioritaet'), True),
+        ('Monitor64', ('monitor64_url', 'monitor64_herzschlag'), True),
+    ),
+    'fuehler': (
+        ('Fleischfühler', ('fleisch1', 'fleisch2', 'fleisch3', 'fleisch4')),
+        ('Kompressor über Strom prüfen', ('strom_pruefen', 'strom_schwelle', 'strom_wiederholen'), False,
+         'Nur mit Stromsensor (LEM HO 6-P) an Fühler 4. Dafür oben bei Fühler 4 den Stromsensor wählen.'),
+    ),
+    'waagen': (
+        ('Waage 1', ('waage1_aktiv', 'waage1_startgewicht', 'waage1_referenz', 'waage1_nullpunkt', 'waage1_messungen',
+                     'waage1_gain')),
+        ('Waage 2', ('waage2_aktiv', 'waage2_startgewicht', 'waage2_referenz', 'waage2_nullpunkt', 'waage2_messungen',
+                     'waage2_gain')),
+    ),
+    'anbindung': (
+        ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_praefix')),
+        ('Nextion-Display', ('display_aktiv', 'display_typ')),
+        ('Webcam', ('webcam_aktiv', 'webcam_geraet', 'webcam_aufloesung')),
+        ('Meldungen', ('schaltzustand_melden',)),
+    ),
+    'sicherung': (
+        ('Sicherung auf NAS', ('nfs_aktiv', 'nfs_freigabe', 'nfs_optionen', 'nfs_anzahl', 'nfs_name', 'nfs_uhrzeit',
+                               'nfs_abbild')),
+    ),
+    'kalibrierung': (
+        ('Temperaturen', ('temperaturen', 'stufen', 'zyklen', 'hoechstdauer')),
+        ('Zusätzliche Messungen', ('befeuchter', 'heiztest')),
+        ('Ergebnis', ('uebernehmen', 'beim_ersten_start')),
+    ),
+    'system': (
+        ('Zugriff', ('oeffentlich_lesen',)),
+        ('Darstellung', ('sprache', 'layout')),
+        ('Messen und Speichern', ('messintervall', 'speichern_alle')),
+        ('Updates', ('update_quelle', 'update_token', 'update_seite')),
+    ),
+}
+
+_WENN = {
+    'temperatur': {'lern_intervall': 'lernen'},
+    'feuchte': {'hysterese_entfeuchten': 'entfeuchten_mit!=keins', 'kennlinie_entfeuchter': 'entfeuchten_mit!=keins',
+                'entfeuchter_nachlauf': 'entfeuchten_mit=abluft_entfeuchter,entfeuchter',
+                'abs_feuchte_hysterese': 'abs_feuchte_pruefen'},
+    'luft': {'umluft_ein': 'umluft_modus=zeit', 'umluft_aus': 'umluft_modus=zeit',
+             'umluft_verzoegerung_kuehlen': 'umluft_modus=zeit'},
+    'licht': {'licht_ein': 'licht_modus=zyklus,uhrzeit', 'licht_aus': 'licht_modus=zyklus',
+              'licht_start': 'licht_modus=uhrzeit', 'uv_ein': 'uv_modus=zyklus,uhrzeit', 'uv_aus': 'uv_modus=zyklus',
+              'uv_start': 'uv_modus=uhrzeit'},
+    'abtauen': {'zyklus_stunden': 'zyklus', 'leistungsabfall': 'automatisch', 'mindestabstand': 'automatisch',
+                **{n: 'zyklus | automatisch' for n in ('temperatur', 'halten', 'grenze', 'umluft', 'hoechstdauer',
+                                                        'abtropfen')}},
+    'grenzen': {'befeuchter_toleranz': 'befeuchter_ueberwachung', 'befeuchter_wartezeit': 'befeuchter_ueberwachung'},
+    'sensoren': {'feuchte_versatz_aussen': 'aussen!=aus',
+                 'mithermometer': 'innen=mithermometer | aussen=mithermometer'},
+    'fuehler': {'strom_pruefen': 'fleisch4=18,19', 'strom_schwelle': 'strom_pruefen & fleisch4=18,19',
+                'strom_wiederholen': 'strom_pruefen & fleisch4=18,19'},
+    'waagen': {f'waage{n}_{k}': f'waage{n}_aktiv' for n in (1, 2)
+               for k in ('startgewicht', 'referenz', 'nullpunkt', 'messungen', 'gain')},
+    'anbindung': {**{k: 'mqtt_aktiv' for k in ('mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort',
+                                               'mqtt_praefix')},
+                  'display_typ': 'display_aktiv', 'webcam_geraet': 'webcam_aktiv', 'webcam_aufloesung': 'webcam_aktiv'},
+    'sicherung': {k: 'nfs_aktiv' for k in ('nfs_freigabe', 'nfs_optionen', 'nfs_anzahl', 'nfs_name', 'nfs_uhrzeit',
+                                           'nfs_abbild')},
+    'kalibrierung': {'stufen': 'temperaturen=liste'},
+}
+
+
+def _darstellung_anwenden():
+    from dataclasses import replace
+    neu = []
+    for g in GRUPPEN:
+        felder = {f.name: replace(f, wenn=_WENN.get(g.name, {}).get(f.name, '')) for f in g.felder}
+        layout = _LAYOUT.get(g.name)
+        if layout:
+            namen = [n for a in layout for n in a[1]]
+            assert sorted(namen) == sorted(felder), f'Layout {g.name} passt nicht zu den Feldern'
+            abschnitte = tuple((a[0], a[1], a[2] if len(a) > 2 else False, a[3] if len(a) > 3 else '')
+                               for a in layout)
+            g = replace(g, felder=tuple(felder[n] for n in namen), abschnitte=abschnitte)
+        else:
+            g = replace(g, felder=tuple(felder.values()), abschnitte=(('', tuple(felder), False, ''),))
+        for f in g.felder:
+            for name in _bedingung_namen(f.wenn):
+                assert name in felder, f'{g.name}.{f.name}: Bedingung auf unbekanntes Feld {name}'
+        neu.append(g)
+    return tuple(neu)
+
+
+def _bedingung_teile(wenn):
+    """'a | b=x,y & c!=z' -> [[('a', None, None)], [('b', '=', ['x','y']), ('c', '!=', ['z'])]]"""
+    oder = []
+    for teil in wenn.split('|'):
+        und = []
+        for atom in teil.split('&'):
+            atom = atom.strip()
+            if not atom:
+                continue
+            for op in ('!=', '='):
+                if op in atom:
+                    n, w = atom.split(op, 1)
+                    und.append((n.strip(), op, [x.strip() for x in w.split(',')]))
+                    break
+            else:
+                und.append((atom, None, None))
+        if und:
+            oder.append(und)
+    return oder
+
+
+def _bedingung_namen(wenn):
+    return {n for und in _bedingung_teile(wenn) for n, _, _ in und}
+
+
+def bedingung_erfuellt(wenn, werte):
+    """werte: Werte der Gruppe. Leere Bedingung = immer sichtbar."""
+    if not wenn:
+        return True
+    def atom(n, op, w):
+        v = werte.get(n)
+        if op is None:
+            return bool(v) and v not in ('0', 'aus', 'false')
+        treffer = str(v) in w
+        return treffer if op == '=' else not treffer
+    return any(all(atom(*a) for a in und) for und in _bedingung_teile(wenn))
+
+
+GRUPPEN = _darstellung_anwenden()
+

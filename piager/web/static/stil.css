@@ -153,7 +153,6 @@ canvas.diagramm { width: 100%; height: 320px; display: block; }
 select { max-width: 100%; }
 
 /* ---------- Hilfsklassen ---------- */
-              display: flex; justify-content: space-between; align-items: center; box-shadow: var(--schatten); }
 .einheit-gross { font-size: 1.4rem; font-weight: 500; color: var(--leise); }
 .wert-mittel { font-size: 1.6rem; }
 .abstand-oben { margin-top: .8rem; }
@@ -327,3 +326,90 @@ input.kurz { width: 9rem; }
 /* Bluetooth-Liste */
 .bt-art { font-size: .85em; padding: .1rem .4rem; border-radius: 4px; border: 1px solid var(--linie); white-space: nowrap; }
 .bt-art.mi { border-color: var(--akzent); }
+
+/* ---------- Einstellungen: Abschnitte, Schalter, abhängige Felder ---------- */
+[hidden] { display: none !important; }
+.nav-gruppe { display: flex; flex-direction: column; gap: .15rem; }
+.nav-gruppe + .nav-gruppe { margin-top: .7rem; }
+.nav-titel { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--leise);
+             padding: .1rem .9rem; }
+.abschnitt { margin: 0 0 1.1rem; padding: .2rem 1rem .1rem; border: 1px solid var(--linie); border-radius: calc(var(--rund) - 4px);
+             background: color-mix(in srgb, var(--grund) 35%, var(--karte)); }
+.abschnitt:last-of-type { margin-bottom: .6rem; }
+.abschnitt-titel { display: block; font-size: 1rem; font-weight: 700; margin: .7rem 0 .1rem; color: var(--text); }
+.abschnitt .feld { padding: .75rem 0; }
+.abschnitt .feld:last-of-type { border-bottom: 0; }
+.abschnitt-hinweis { margin: .4rem 0 .8rem; font-size: .92rem; }
+details.einklappbar { padding: 0 1rem; }
+details.einklappbar > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .7rem;
+                                padding: .75rem 0; user-select: none; }
+details.einklappbar > summary::-webkit-details-marker { display: none; }
+details.einklappbar > summary::before { content: "›"; display: inline-block; width: 1rem; font-weight: 700; color: var(--akzent);
+                                        transition: transform .15s; font-size: 1.2rem; line-height: 1; }
+details.einklappbar[open] > summary::before { transform: rotate(90deg); }
+details.einklappbar > summary .abschnitt-titel { margin: 0; flex: 1; }
+details.einklappbar[open] > summary { border-bottom: 1px solid var(--linie); }
+.marke-zustand { font-size: .78rem; padding: .12rem .6rem; border-radius: 999px; border: 1px solid var(--linie); color: var(--leise);
+                 white-space: nowrap; }
+.marke-zustand.an { background: var(--gruen-hell); border-color: var(--gruen); color: var(--text); }
+/* Ein/Aus als Schiebeschalter */
+.schalter { position: relative; display: inline-block; width: 3.1rem; height: 1.75rem; flex: none; cursor: pointer; }
+.schalter input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+.schalter .schieber { position: absolute; inset: 0; border-radius: 999px; background: var(--linie); transition: background .15s; }
+.schalter .schieber::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.35rem; height: 1.35rem;
+                             border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s; }
+.schalter input:checked + .schieber { background: var(--gruen); }
+.schalter input:checked + .schieber::after { transform: translateX(1.35rem); }
+.schalter input:focus-visible + .schieber { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.feld.schalterfeld { align-items: center; }
+.feld.schalterfeld label.name { padding-top: 0; }
+/* Speichern bleibt beim Scrollen erreichbar */
+.speicherleiste { position: sticky; bottom: 0; z-index: 5; background: var(--karte); margin: 0 -1.2rem -1.1rem; padding: .8rem 1.2rem;
+                  border-top: 1px solid var(--linie); border-radius: 0 0 var(--rund) var(--rund); }
+.anleitungen:not(:empty) { margin-top: 1rem; }
+.anleitungen > * + * { margin-top: .4rem; }
+[data-layout=original] .abschnitt { border-radius: 0; background: #fafafa; }
+[data-layout=original] .nav-titel { color: #d19600; }
+@media (max-width: 760px) {
+  .seitennav { gap: .3rem; }
+  .nav-gruppe { flex-direction: row; gap: .3rem; }
+  .nav-gruppe + .nav-gruppe { margin-top: 0; padding-left: .5rem; border-left: 1px solid var(--linie); }
+  .nav-titel { display: none; }
+  .abschnitt, details.einklappbar { padding-left: .7rem; padding-right: .7rem; }
+  .speicherleiste { margin: 0 -1rem -1rem; padding: .7rem 1rem; }
+  .feld.schalterfeld { grid-template-columns: 1fr auto; }
+}
+
+/* ---------- Systemseite: Bereiche, Kalibrierung, Zubehör ---------- */
+.systembereich > h1 { margin-top: 0; }
+.karte-kopf { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.karte-kopf h2 { margin: 0; flex: 1; }
+.marke-zustand.warn { background: var(--gelb-hell); border-color: var(--gelb); color: var(--text); }
+.kal-karte .fortschritt { height: 12px; }
+.kal-schritte { margin: .3rem 0 .8rem; padding-left: 1.4rem; }
+.kal-schritte li { padding: .15rem 0; }
+.kal-plan { background: var(--grund); border-radius: 10px; padding: .6rem .9rem; font-size: .92rem; }
+.kal-tabellenkopf { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
+.kal-tabellenkopf h3 { margin: 0; }
+.kal-tabellenkopf label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+table.kalib .kal-extra { display: none; }
+.kal-karte:has(.kal-alle:checked) table.kalib .kal-extra { display: table-cell; }
+.zubehoer-liste { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .1rem; }
+.zubehoer-liste li { display: grid; grid-template-columns: auto 11rem 1fr auto; align-items: center; gap: .3rem .6rem;
+                     padding: .5rem 0; border-bottom: 1px solid var(--linie); }
+.zubehoer-liste li:last-child { border-bottom: 0; }
+.zubehoer-liste li > span:not(.status-punkt) { color: var(--leise); }
+.zubehoer-liste .status-punkt:not(.an) { background: transparent; border: 2px solid var(--leise); }
+.zubehoer-liste a { font-size: .9rem; }
+details.einklappbar-karte > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .8rem; }
+details.einklappbar-karte > summary::-webkit-details-marker { display: none; }
+details.einklappbar-karte > summary::before { content: "›"; font-weight: 700; font-size: 1.4rem; line-height: 1; color: var(--akzent);
+                                              transition: transform .15s; }
+details.einklappbar-karte[open] > summary::before { transform: rotate(90deg); }
+details.einklappbar-karte > summary h2 { margin: 0; flex: 1; }
+details.einklappbar-karte[open] > summary { margin-bottom: .8rem; }
+@media (max-width: 640px) {
+  .zubehoer-liste li { grid-template-columns: auto 1fr auto; }
+  .zubehoer-liste li > span:not(.status-punkt) { grid-column: 2 / 4; grid-row: 2; font-size: .9rem; }
+}
+form.einstellungen { margin-top: .9rem; }

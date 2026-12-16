@@ -106,7 +106,9 @@ def erzeugen():
     # auch fuer importierte Makros (die den Template-Kontext nicht sehen)
     app.jinja_env.globals.update(EREIGNISSE=benachrichtigung.EREIGNISSE, SUMMER=benachrichtigung.SUMMER,
                                  KANAL_NAMEN=benachrichtigung.KANAL_NAMEN, KANAL_NAME=benachrichtigung.KANAL_NAME,
-                                 OHNE_ZUSTAND=benachrichtigung.OHNE_ZUSTAND)
+                                 OHNE_ZUSTAND=benachrichtigung.OHNE_ZUSTAND,
+                                 wenn_ok=schema.bedingung_erfuellt, NAVIGATION=schema.NAVIGATION,
+                                 GRUPPE={g.name: g for g in schema.GRUPPEN})
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
@@ -465,7 +467,7 @@ def erzeugen():
             werte = dict(werte, **{k: v for k, v in eingabe.items() if schema.feld(g.name, k).typ != 'secret'})
         alle = request.args.get('alle') == '1' or request.cookies.get('experte') == '1'
         return render_template('einstellungen.html', seite='einstellungen', g=g, werte=werte, fehler=fehler,
-                               alle=alle, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen())
+                               alle=alle, felder={f.name: f for f in g.felder}, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen())
 
     @app.route('/benachrichtigung/test/<kanal>', methods=['POST'])
     @login_noetig
@@ -535,7 +537,16 @@ def erzeugen():
     @login_noetig
     def system():
         from ..werkzeuge import update as upd
+        e = store.laden()
+        kp = e['kalibrierung']
+        try:      # Temperaturen, die eine neue Kalibrierung anfahren würde (Zusammenfassung über dem Startknopf)
+            kal_temps = schrankkalibrierung.stufen_lesen(
+                schrankkalibrierung.stufen_aus_kennlinie(e['temperatur']['kennlinie'])
+                if kp.get('temperaturen', 'kennlinie') == 'kennlinie' else kp.get('stufen', ''))
+        except ValueError:
+            kal_temps = []
         return render_template('system.html', seite='system', zustand=austausch.zustand_lesen() or {},
+                               kal_temps=kal_temps,
                                kal_datei=schrankkalibrierung.laden(),
                                version=VERSION, info=systeminfo(), update=upd.liste(), update_status=update_status(),
                                update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),

@@ -264,7 +264,8 @@ class LayoutTest(unittest.TestCase):
               'start': 0, 'ausloeser': 'Knopf', 'hysterese': 1.6, 'ergebnis': None}
         austausch.zustand_schreiben({'zeit': 0, 'schrankkalibrierung': sk})
         seite = self.c.get('/system').get_data(as_text=True)
-        self.assertIn('<b>unterbrochen</b>', seite)
+        self.assertIn('<span class="marke-zustand warn">unterbrochen</span>', seite)
+        self.assertIn('style="width: 33%"', seite)                     # Fortschrittsbalken 1 von 3
         self.assertIn('Fortsetzen', seite)
         self.assertIn('1 von 3 Temperaturen fertig', seite)
         self.assertIn('Unterbrochen: von Hand unterbrochen', seite)
@@ -276,3 +277,25 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('Licht und UV schalten', seite)
         self.assertIn('dauerhaft an', seite)
         self.assertIn('data-live="licht"', seite)
+
+
+class BedingungTest(unittest.TestCase):
+    """abhaengige Felder: gleiche Regeln wie im JavaScript (app.js)"""
+    def test_regeln(self):
+        from piager.settings.schema import bedingung_erfuellt as ok
+        self.assertTrue(ok('', {}))
+        self.assertTrue(ok('mqtt_aktiv', {'mqtt_aktiv': True}))
+        self.assertFalse(ok('mqtt_aktiv', {'mqtt_aktiv': False}))
+        self.assertTrue(ok('licht_modus=zyklus,uhrzeit', {'licht_modus': 'uhrzeit'}))
+        self.assertFalse(ok('entfeuchten_mit!=keins', {'entfeuchten_mit': 'keins'}))
+        self.assertTrue(ok('innen=mithermometer | aussen=mithermometer', {'innen': 'sht3x', 'aussen': 'mithermometer'}))
+        self.assertFalse(ok('strom_pruefen & fleisch4=18,19', {'strom_pruefen': True, 'fleisch4': 1}))
+
+    def test_jedes_feld_genau_einmal_und_bedingungen_bekannt(self):
+        from piager.settings import schema
+        for g in schema.GRUPPEN:
+            namen = [n for _, ns, _, _ in g.abschnitte for n in ns]
+            self.assertEqual(sorted(namen), sorted(f.name for f in g.felder), g.name)
+            bekannt = {f.name for f in g.felder}
+            for f in g.felder:
+                self.assertLessEqual(schema._bedingung_namen(f.wenn), bekannt, f'{g.name}.{f.name}')

@@ -1,5 +1,5 @@
 {% extends 'basis.html' %}
-{% from 'makros.html' import hilfe, feld, anleitung %}
+{% from 'makros.html' import hilfe, feld, anleitung, versteckt %}
 {% block titel %}{{ g.titel }} – Pi-Ager{% endblock %}
 {% macro lichtknoepfe() %}
       <p class="abstand-oben">Licht: <b data-live="licht">–</b> · UV: <b data-live="uv">–</b> · Umluft: <b data-live="umluft">–</b></p>
@@ -19,7 +19,9 @@
 {% block inhalt %}
 <div class="zweispaltig">
   <nav class="seitennav">
-    {% for x in GRUPPEN %}<a href="{{ url_for('einstellungen', gruppe=x.name) }}{{ '?alle=1' if alle }}" class="{{ 'aktiv' if x.name == g.name }}">{{ x.titel }}</a>{% endfor %}
+    {% for titel, namen in NAVIGATION %}<div class="nav-gruppe"><span class="nav-titel">{{ titel }}</span>
+      {% for n in namen if n in GRUPPE %}{% set x = GRUPPE[n] %}<a href="{{ url_for('einstellungen', gruppe=x.name) }}{{ '?alle=1' if alle }}" class="{{ 'aktiv' if x.name == g.name }}">{{ x.titel }}</a>{% endfor %}
+    </div>{% endfor %}
   </nav>
   <div>
     {% if g.name == 'betrieb' %}
@@ -55,6 +57,37 @@
     <div class="karte{{ ' abstand-oben' if g.name in ('betrieb', 'licht') }}">
       <h1>{{ g.titel }}</h1>
       {{ hilfe(g.hilfe, 'Worum geht es hier?') }}
+      {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}
+      <div class="hinweis">Reifetabelle „{{ zustand.reifetabelle.name }}“ läuft und gibt diese Werte vor. Gespeicherte Werte gelten nach ihrem Ende.</div>
+      {% endif %}
+      <form method="post" class="einstellungen" data-bedingt>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for titel, namen, einklappen, hinweis in g.abschnitte %}
+          {% set ns = namespace(zeigen=[], sichtbar=0) %}
+          {% for n in namen %}{% set f = felder[n] %}
+            {% if alle or not f.experte or fehler.get(n) %}{% set ns.zeigen = ns.zeigen + [f] %}{% if wenn_ok(f.wenn, werte) %}{% set ns.sichtbar = ns.sichtbar + 1 %}{% endif %}
+            {% else %}{{ versteckt(f, werte.get(n)) }}{% endif %}
+          {% endfor %}
+          {% if ns.zeigen %}
+          {% if einklappen %}
+          {% set eingerichtet = werte.get(namen[0]) %}
+          <details class="abschnitt einklappbar" data-abschnitt{{ ' open' if eingerichtet or fehler }}>
+            <summary><span class="abschnitt-titel">{{ titel }}</span><span class="marke-zustand {{ 'an' if eingerichtet }}">{{ 'eingerichtet' if eingerichtet else 'nicht eingerichtet' }}</span></summary>
+          {% else %}
+          <section class="abschnitt" data-abschnitt{% if not ns.sichtbar and not hinweis %} hidden{% endif %}>
+            {% if titel and titel != felder[namen[0]].label %}<h2 class="abschnitt-titel">{{ titel }}</h2>{% endif %}
+          {% endif %}
+            {% for f in ns.zeigen %}{{ feld(f, werte.get(f.name), fehler.get(f.name), werte) }}{% endfor %}
+            {% if hinweis %}<p class="abschnitt-hinweis leise"{% if ns.sichtbar %} hidden{% endif %}>{{ hinweis }}</p>{% endif %}
+          {% if einklappen %}</details>{% else %}</section>{% endif %}
+          {% endif %}
+        {% endfor %}
+        <div class="knopfreihe speicherleiste">
+          <button class="haupt">Speichern</button>
+          <a class="knopf" href="?alle={{ '0' if alle else '1' }}" id="experte-umschalten" data-alle="{{ '0' if alle else '1' }}">{{ 'Nur wichtige Einstellungen' if alle else 'Alle Einstellungen (Experte)' }}</a>
+        </div>
+      </form>
+      <div class="anleitungen">
       {% if g.name == 'benachrichtigung' %}
       {% call anleitung('Anleitung: Telegram-Bot einrichten') %}
       <p>Wie im Original. Telegram auf dem Handy installieren und anmelden.</p>
@@ -125,26 +158,7 @@
       </ul>
       {% endcall %}
       {% endif %}
-      {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}
-      <div class="hinweis">Reifetabelle „{{ zustand.reifetabelle.name }}“ läuft und gibt diese Werte vor. Gespeicherte Werte gelten nach ihrem Ende.</div>
-      {% endif %}
-      <form method="post" class="einstellungen">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        {% for f in g.felder %}
-          {% if alle or not f.experte or fehler.get(f.name) %}
-            {{ feld(f, werte.get(f.name), fehler.get(f.name)) }}
-          {% else %}
-            {# Expertenwerte bleiben beim Speichern erhalten #}
-            {% if f.typ == 'bool' %}{% if werte.get(f.name) %}<input type="hidden" name="{{ f.name }}" value="1">{% endif %}
-            {% elif f.typ == 'kennlinie' %}{% for z in werte.get(f.name, []) %}{% set i = loop.index0 %}{% for sp in f.spalten %}<input type="hidden" name="{{ f.name }}__{{ i }}__{{ sp[0] }}" value="{{ z[sp[0]] }}">{% endfor %}{% endfor %}
-            {% else %}<input type="hidden" name="{{ f.name }}" value="{{ werte.get(f.name) }}">{% endif %}
-          {% endif %}
-        {% endfor %}
-        <div class="knopfreihe">
-          <button class="haupt">Speichern</button>
-          <a class="knopf" href="?alle={{ '0' if alle else '1' }}" id="experte-umschalten" data-alle="{{ '0' if alle else '1' }}">{{ 'Nur wichtige Einstellungen' if alle else 'Alle Einstellungen (Experte)' }}</a>
-        </div>
-      </form>
+      </div>
     </div>
     {% if g.name == 'benachrichtigung' %}
     <div class="karte abstand-oben">

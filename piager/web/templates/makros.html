@@ -11,13 +11,20 @@
 {% if f.min is not none and f.max is not none %}<span class="bereich">{{ '%g'|format(f.min) }} bis {{ '%g'|format(f.max) }} {{ f.einheit }}</span>{% endif %}
 {%- endmacro %}
 
-{% macro feld(f, wert, fehler) -%}
-<div class="feld {{ 'experte' if f.experte }}">
+{% macro versteckt(f, wert) -%}
+{# Felder, die nicht angezeigt werden (Expertenansicht aus), behalten ihren Wert beim Speichern #}
+{% if f.typ == 'bool' %}{% if wert %}<input type="hidden" name="{{ f.name }}" value="1">{% endif %}
+{% elif f.typ == 'kennlinie' %}{% for z in wert or [] %}{% set i = loop.index0 %}{% for sp in f.spalten %}<input type="hidden" name="{{ f.name }}__{{ i }}__{{ sp[0] }}" value="{{ z[sp[0]] }}">{% endfor %}{% endfor %}
+{% elif f.typ in ('secret', 'ereignisse') %}
+{% else %}<input type="hidden" name="{{ f.name }}" value="{{ wert }}">{% endif %}
+{%- endmacro %}
+
+{% macro feld(f, wert, fehler, werte=none) -%}
+<div class="feld {{ 'experte' if f.experte }}{{ ' schalterfeld' if f.typ == 'bool' }}"{% if f.wenn %} data-wenn="{{ f.wenn }}"{% if werte is not none and not wenn_ok(f.wenn, werte) and not fehler %} hidden{% endif %}{% endif %}>
   <label class="name" for="f-{{ f.name }}">{{ f.label }}</label>
   <div class="eingabe">
     {% if f.typ == 'bool' %}
-      <input type="checkbox" id="f-{{ f.name }}" name="{{ f.name }}" {{ 'checked' if wert }}>
-      <span class="leise">{{ 'an' if wert else 'aus' }}</span>
+      <label class="schalter"><input type="checkbox" id="f-{{ f.name }}" name="{{ f.name }}" {{ 'checked' if wert }}><span class="schieber" aria-hidden="true"></span></label>
     {% elif f.typ == 'choice' %}
       <select id="f-{{ f.name }}" name="{{ f.name }}">
         {% for w, t in f.auswahl %}<option value="{{ w }}" {{ 'selected' if w|string == wert|string }}>{{ t }}</option>{% endfor %}

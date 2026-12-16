@@ -1,9 +1,322 @@
 {% extends 'basis.html' %}
 {% from 'makros.html' import hilfe, anleitung %}
+{% block titel %}System – Pi-Ager{% endblock %}
 {% block inhalt %}
-<div class="raster">
+<div class="zweispaltig systemseite">
+  <nav class="seitennav" id="system-nav">
+    <div class="nav-gruppe"><span class="nav-titel">System</span>
+      <a href="#geraet" data-bereich="bereich-geraet">Gerät</a>
+      <a href="#kalibrierung" data-bereich="bereich-kalibrierung">Kalibrierung</a>
+      <a href="#zubehoer" data-bereich="bereich-zubehoer">Zubehör</a>
+      <a href="#update" data-bereich="bereich-update">Update und Sicherung</a>
+    </div>
+    <div class="nav-gruppe"><span class="nav-titel">Mehr</span>
+      <a href="{{ url_for('protokoll') }}">Protokoll</a>
+      <a href="{{ url_for('einstellungen', gruppe='system') }}">Einstellungen → System</a>
+    </div>
+  </nav>
+  <div>
+  <section class="systembereich" id="bereich-geraet">
+  <h1 id="geraet">Gerät</h1>
+  <div class="raster">
+  <div class="karte" id="pi">
+    <h2>Raspberry Pi</h2>
+    <table>
+      <tr><td>Modell</td><td>{{ info.modell or '–' }}</td></tr>
+      <tr><td>CPU-Temperatur</td><td>{{ '%.1f °C'|format(info.cpu_temp) if info.cpu_temp is not none else '–' }}</td></tr>
+      <tr><td>Laufzeit</td><td>{{ info.laufzeit or '–' }}</td></tr>
+      <tr><td>Speicher</td><td>{{ info.speicher or '–' }}</td></tr>
+      <tr><td>Software</td><td>{{ version }}</td></tr>
+    </table>
+    {{ hilfe('Wie im Original unter Admin. Vor Neustart und Herunterfahren werden die Daten gesichert. Nach dem Herunterfahren erst den Strom trennen, wenn die grüne LED des Pi nicht mehr blinkt.') }}
+    {% if update_bereit %}
+    <div class="knopfreihe">
+      <form method="post" action="{{ url_for('system_auftrag', aktion='neustart') }}" data-bestaetigen="Raspberry Pi jetzt neu starten?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>
+      <form method="post" action="{{ url_for('system_auftrag', aktion='herunterfahren') }}" data-bestaetigen="Raspberry Pi herunterfahren? Er startet erst wieder, wenn der Strom kurz getrennt wird."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Herunterfahren</button></form>
+    </div>
+    {% endif %}
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
+  </div>
+  <div class="karte">
+    <h2>Betriebsstunden</h2>
+    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td class="zahl">{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td><td><button type="button" class="klein symbolknopf" title="Betriebsstunden zurücksetzen" aria-label="{{ text }}: Betriebsstunden zurücksetzen" data-aktion="stunden_zuruecksetzen" data-werte='{"geraet": "{{ g }}"}' data-bestaetigen="Betriebsstunden {{ text }} auf 0 setzen{{ ' (z. B. nach Tausch der UV-Lampe)' if g == 'uv' }}?">↺</button></td></tr>{% endfor %}
+      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td><td></td></tr></table>
+  </div>
+  <div class="karte">
+    <h2>Relaistest</h2>
+    <p class="leise">Nur bei gestoppter Regelung. Schaltet ein Relais für 10 Sekunden ein.</p>
+    <div class="chips">{% for g, text in GERAETE %}<button class="klein" data-aktion="relaistest" data-werte='{"geraet": "{{ g }}", "sekunden": 10}'>{{ text }}</button>{% endfor %}</div>
+  </div>
+  <div class="karte">
+    <h2>Passwort ändern</h2>
+    <form method="post" action="{{ url_for('passwort') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p><input type="password" name="alt" placeholder="bisheriges Passwort" autocomplete="current-password" class="breit100"></p>
+      <p><input type="password" name="neu" placeholder="neues Passwort (mind. 8 Zeichen)" autocomplete="new-password" class="breit100"></p>
+      <p><input type="password" name="neu2" placeholder="wiederholen" autocomplete="new-password" class="breit100"></p>
+      <button>Ändern</button>
+    </form>
+  </div>
+  <div class="karte" id="ueber">
+    <h2>Über</h2>
+    <p><b>Pi-Ager {{ anzeige(version) }}</b> – Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3 vom Pi-Ager-Team aus dem Grillsportverein. GPL v3, keine kommerzielle Nutzung.</p>
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('ueber') }}">Original, Ersteller und Lizenz</a></div>
+  </div>
+  </div>
+  </section>
+  <section class="systembereich" id="bereich-kalibrierung">
+  <h1>Kalibrierung</h1>
+  <div class="raster">
+  {% set sk = zustand.schrankkalibrierung or {} %}{% set erg = kal_datei or sk.ergebnis or {} %}{% set kp = e.kalibrierung %}
+  {% set fertig_n = (sk.fertige or [])|length %}
+  <div class="karte breit kal-karte" id="kalibrierung" data-aktiv="{{ '1' if sk.aktiv and not sk.pausiert else '0' }}"
+       data-stand="{{ sk.aktiv }}|{{ sk.pausiert }}|{{ (sk.fertige or [])|length }}|{{ sk.phase }}">
+    <div class="karte-kopf"><h2>Schrank kalibrieren</h2>
+      {% if sk.aktiv and sk.pausiert %}<span class="marke-zustand warn">unterbrochen</span>
+      {% elif sk.aktiv %}<span class="marke-zustand an">läuft</span>
+      {% elif erg.status == 'fertig' %}<span class="marke-zustand an">kalibriert</span>
+      {% elif erg %}<span class="marke-zustand">{{ erg.status }}</span>
+      {% else %}<span class="marke-zustand">noch nie kalibriert</span>{% endif %}
+    </div>
+    {% if sk.aktiv %}
+    <div class="fortschritt" title="{{ fertig_n }} / {{ sk.stufen }}"><div style="width: {{ (100 * fertig_n / (sk.stufen or 1))|round|int }}%"></div></div>
+    <p><b>{{ fertig_n }} von {{ sk.stufen }} Temperaturen fertig</b>
+      {% if sk.pausiert %}· unterbrochen ({{ sk.pause_grund }}){% else %}· läuft seit <span data-kal="seit">{{ sk.seit_min }}</span> min
+      · <span data-kal="phase">{{ sk.phase_name }} {{ '%g'|format(sk.ziel) }} °C{% if sk.takte %} · Takte {{ sk.takte }}{% endif %}</span>{% endif %}</p>
+    <p class="kal-stufen">{% for z in sk.temperaturen %}<span class="{{ 'fertig' if loop.index0 < (sk.fertige or [])|length else ('jetzt' if loop.index0 == sk.stufe - 1 and sk.phase != 'heiztest' else '') }}">{{ '%g'|format(z) }} °C</span>{% endfor %}</p>
+    {% if sk.pausiert %}<p class="hinweis">Während der Unterbrechung regelt der Pi-Ager normal mit den Sollwerten. Fertige Temperaturen bleiben erhalten, beim Fortsetzen wird die angefangene wiederholt.{% if sk.pause_grund in ('Sensor ausgefallen', 'Neustart') %} Es geht von selbst weiter, sobald Regelung und Sensor wieder laufen.{% endif %}</p>{% endif %}
+    {% else %}
+    {% if erg %}
+    <p>Letzte Kalibrierung: <b>{{ erg.status }}</b>{% if erg.ende %} am {{ erg.ende|zeit }}{% endif %}{% if erg.grund %} ({{ erg.grund }}){% endif %}{% if erg.ende and erg.start %}, Dauer {{ ((erg.ende - erg.start) / 3600)|zahl1 }} h{% endif %}{% if erg.pause_min %} (davon {{ erg.pause_min }} min unterbrochen){% endif %}{% if erg.uebernommen %} · <b>als Startwerte übernommen</b>{% endif %}</p>
+    {% else %}
+    <ol class="kal-schritte">
+      <li><b>Vorbereiten:</b> Schrank am besten leer, Tür geschlossen, Wasser im Befeuchter.</li>
+      <li><b>Starten:</b> Der Pi-Ager fährt die Temperaturen nacheinander an, meist 20–35 Stunden. Unterbrechen geht jederzeit.</li>
+      <li><b>Fertig:</b> Die Messwerte werden Startwerte der lernenden Regelung.</li>
+    </ol>
+    {% endif %}
+    <p class="kal-plan"><span class="leise">Nächster Lauf:</span>
+      {% if kal_temps %}<span>{% for z in kal_temps %}{{ '%g'|format(z) }}{{ ', ' if not loop.last }}{% endfor %} °C</span>{% else %}<span class="fehlertext">keine gültigen Temperaturen</span>{% endif %}
+      <span>{{ '(aus der Kennlinie)' if kp.temperaturen == 'kennlinie' else '(eigene Liste)' }}</span>
+      · <span>{{ kp.zyklen }} Kühltakte je Temperatur</span>
+      {% if kp.befeuchter and kp.heiztest %}· <span>mit Befeuchter- und Heiztest</span>{% elif kp.befeuchter %}· <span>mit Befeuchtertest</span>{% elif kp.heiztest %}· <span>mit Heiztest</span>{% endif %}
+      · <span>{{ 'Ergebnis wird automatisch übernommen' if kp.uebernehmen else 'Ergebnis erst auf Knopfdruck übernehmen' }}</span>
+      · <a href="{{ url_for('einstellungen', gruppe='kalibrierung') }}">ändern</a></p>
+    {% endif %}
+    {{ hilfe('Der Pi-Ager fährt nacheinander die Temperaturen an, wie im Original nach der Tabelle „Versatz nach Solltemperatur“ (Kennlinie: 22, 18, 14, 10, 6 und 2 °C) oder nach einer eigenen Liste unter Einstellungen → Kalibrierung, und hält jede für einige Kühltakte. Gehalten wird wie in der Regelung mit dem Kompressor, wenn es draußen wärmer ist, sonst mit der Heizung. Dabei misst er, wie lange das Abkühlen dauert, wie weit die Temperatur nach dem Ab- und Einschalten noch weiterläuft, wie groß die Schwankung tatsächlich ist, die Lauf- und Pausenzeiten und wie sich die Feuchte während eines Kühltakts ändert. Je Temperatur wird kurz befeuchtet und der Nachlauf des Befeuchters gemessen, zum Schluss der Nachlauf der Heizung. Die Nachläufe werden Startwerte der lernenden Regelung, die danach wie gewohnt weiterlernt. Dauer je Temperatur 1–4 Stunden, mit der Kennlinie meist 20–35 Stunden. Unterbrechen ist jederzeit möglich: Die Regelung übernimmt, fertige Temperaturen bleiben erhalten. Das Protokoll zeigt jeden Schritt, der Bericht enthält Tabelle und Protokoll zum Aufheben. Am besten mit leerem Schrank, Tür geschlossen. Sollwerte und Reifetabelle ruhen solange, die Regelung läuft danach normal weiter.') }}
+    {% set zeilen = sk.fertige if sk.aktiv else erg.stufen %}
+    {% if zeilen %}
+    <div class="kal-tabellenkopf"><h3>{{ 'Bisher gemessen' if sk.aktiv else 'Ergebnis' }}</h3>
+      <label class="klein"><input type="checkbox" class="kal-alle"> alle Messwerte zeigen</label></div>
+    <div class="tabelle-scroll"><table class="kalib">
+      <thead><tr><th>Temperatur</th><th class="kal-extra">Anfahren</th><th>Gehalten mit</th><th>Nachlauf<br>nach Aus</th><th>Nachlauf<br>nach Ein</th><th>Schwankung<br>(max. Hysterese)</th><th class="kal-extra">Lauf / Pause</th><th class="kal-extra">Rate an / aus</th><th class="kal-extra">Feuchte<br>je Takt</th><th class="kal-extra">Befeuchter<br>Nachlauf</th><th>Status</th></tr></thead>
+      <tbody>{% for s in zeilen %}
+        <tr><td><b>{{ '%g'|format(s.soll) }} °C</b>{% if s.ta_mittel is not none %}<br><span class="leise klein">außen {{ '%.0f'|format(s.ta_mittel) }} °C</span>{% endif %}</td>
+          <td class="kal-extra">{% if s.anfahren_min is not none %}{{ s.anfahren_min|zahl1 }} min{% if s.anfahren_rate %}<br><span class="leise klein">{{ s.anfahren_rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
+          <td>{{ {'kuehlen': 'Kompressor', 'heizen': 'Heizung'}.get(s.geraet, '–') }}{% if s.wechsel %}<br><span class="leise klein">gewechselt</span>{% endif %}</td>
+          <td>{{ s.nach_aus|mittel(2, ' °C') }}</td><td>{{ s.nach_ein|mittel(2, ' °C') }}</td>
+          <td>{{ (s.hysterese_ist|zahl2 ~ ' °C') if s.hysterese_ist is not none else '–' }}</td>
+          <td class="kal-extra">{{ s.lauf_min|mittel(1, '') }} / {{ s.pause_min|mittel(1, ' min') }}</td>
+          <td class="kal-extra">{{ s.rate_an|mittel(3, '') }} / {{ s.rate_aus|mittel(3, ' °C/min') }}</td>
+          <td class="kal-extra">{{ s.rh_aenderung|mittel(1, ' %', 'auto') }}</td>
+          <td class="kal-extra">{{ (s.bef_nachlauf|zahl1 ~ ' %') if s.bef_nachlauf is not none else '–' }}</td>
+          <td class="klein">{{ s.status }}</td></tr>
+      {% endfor %}
+      {% if not sk.aktiv and erg.heiztest %}{% set hz = erg.heiztest %}
+        <tr><td><b>Heizung</b><br><span class="leise klein">auf {{ '%g'|format(hz.ziel) }} °C</span></td>
+          <td class="kal-extra">{% if hz.dauer_min is not none %}{{ hz.dauer_min|zahl1 }} min{% if hz.rate %}<br><span class="leise klein">{{ hz.rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
+          <td>Heizung</td><td>{{ (hz.nachlauf|zahl2 ~ ' °C') if hz.nachlauf is not none else '–' }}</td><td></td><td></td><td class="kal-extra" colspan="4"></td><td class="klein">{{ hz.status }}</td></tr>
+      {% endif %}</tbody>
+    </table></div>
+    {% if not sk.aktiv and erg.startwerte %}<p class="leise klein">Übernommene Startwerte (Nachlauf, wie weit Temperatur bzw. Feuchte nach dem Schalten noch weiterläuft) – {{ erg.startwerte|startwerte }}</p>{% endif %}
+    {% endif %}
+    {% set prot = sk.protokoll if sk.aktiv else erg.protokoll %}
+    {% if prot %}
+    <details class="kal-protokoll">
+      <summary>Protokoll ({{ sk.protokoll_alle if sk.aktiv else prot|length }} Einträge, neueste oben)</summary>
+      <ol id="kal-protokoll" reversed>{% for e in prot|reverse %}<li><span class="leise">{{ e.zeit|zeit }}</span> {{ e.text }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+    <div class="knopfreihe">
+      {% if sk.aktiv and not sk.pausiert %}<button data-aktion="schrankkalibrierung_pause" data-bestaetigen="Kalibrierung unterbrechen? Die Regelung übernimmt mit den Sollwerten, fertige Temperaturen bleiben erhalten.">Unterbrechen</button>{% endif %}
+      {% if sk.aktiv and sk.pausiert %}<button class="haupt" data-aktion="schrankkalibrierung_weiter" data-bestaetigen="Kalibrierung fortsetzen? Die angefangene Temperatur wird wiederholt.">Fortsetzen</button>{% endif %}
+      {% if sk.aktiv %}<button class="gefahr" data-aktion="schrankkalibrierung_abbruch" data-bestaetigen="Kalibrierung ganz abbrechen? Fertige Temperaturen bleiben als Ergebnis sichtbar, werden aber nicht übernommen.">Abbrechen</button>
+      {% else %}<button class="haupt" data-aktion="schrankkalibrierung_start" data-bestaetigen="Kalibrierung starten? Der Schrank fährt viele Stunden lang verschiedene Temperaturen an. Am besten ohne Ware und mit geschlossener Tür.">Kalibrierung starten</button>{% endif %}
+      {% if not sk.aktiv and erg.status == 'fertig' and not erg.uebernommen %}<button data-aktion="schrankkalibrierung_uebernehmen">Als Startwerte übernehmen</button>{% endif %}
+      {% if not sk.aktiv and erg.uebernommen %}<button data-aktion="schrankkalibrierung_rueckgaengig" data-bestaetigen="Startwerte der Kalibrierung zurücknehmen und das vorher Gelernte wiederherstellen?">Übernahme rückgängig</button>{% endif %}
+      {% if sk.aktiv or erg %}<a class="knopf" href="{{ url_for('kalibrierung_bericht', art='txt') }}">Bericht (Text)</a><a class="knopf" href="{{ url_for('kalibrierung_bericht', art='csv') }}">Tabelle (CSV)</a>{% endif %}
+      
+    </div>
+  </div>
+  <div class="karte">
+    <h2>Maximale Feuchte messen</h2>
+    <p>Status: <b>{{ 'läuft seit %s min'|format(zustand.kalibrierung.seit_min) if zustand.kalibrierung and zustand.kalibrierung.aktiv else 'bereit' }}</b></p>
+    {% if zustand.kalibrierung and zustand.kalibrierung.ergebnis %}<p class="leise">Letztes Ergebnis: {{ zustand.kalibrierung.ergebnis.status }}{% if zustand.kalibrierung.ergebnis.neu %}, {{ zustand.kalibrierung.ergebnis.feuchte }} % bei {{ zustand.kalibrierung.ergebnis.temperatur }} °C → übernommen {{ zustand.kalibrierung.ergebnis.neu }} %{% endif %}</p>{% endif %}
+    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen; Entfeuchtung ist währenddessen aus.') }}
+    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt">Messung starten</button><button data-aktion="kalibrierung_abbruch">Abbrechen</button></div>
+  </div>
+  <div class="karte" id="gelerntes">
+    <h2>Gelerntes zurücksetzen</h2>
+    {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
+    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
+  </div>
+  </div>
+  </section>
+  <section class="systembereich" id="bereich-zubehoer">
+  <h1>Zubehör</h1>
+  <div class="raster">
+  {% set wa = e.waagen %}{% set zb = zustand.zubehoer or {} %}{% set an = e.anbindung %}{% set se = e.sensoren %}
+  {% set mi_an = 'mithermometer' in (se.innen, se.aussen) %}
+  <div class="karte breit" id="zubehoer">
+    <h2>Zubehör</h2>
+    <p class="leise">Eigene Karten bekommt nur eingeschaltetes Zubehör. Ein- und ausschalten unter Einstellungen.</p>
+    <ul class="zubehoer-liste">
+      <li><span class="status-punkt {{ 'an' if wa.waage1_aktiv or wa.waage2_aktiv }}"></span><b>Waagen</b>
+        <span>{% if wa.waage1_aktiv and wa.waage2_aktiv %}Waage 1 und 2{% elif wa.waage1_aktiv %}Waage 1{% elif wa.waage2_aktiv %}Waage 2{% else %}aus{% endif %}</span>
+        <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen</a></li>
+      <li><span class="status-punkt {{ 'an' if mi_an }}"></span><b>MiThermometer</b>
+        <span>{% if mi_an %}{{ se.mithermometer or 'kein Name' }} ({{ 'innen' if se.innen == 'mithermometer' else 'außen' }}){% else %}nicht verwendet{% endif %}</span>
+        <a href="{{ url_for('einstellungen', gruppe='sensoren') }}">Einstellungen</a></li>
+      <li><span class="status-punkt {{ 'an' if an.display_aktiv }}"></span><b>Nextion-Display</b>
+        <span>{{ 'an' if an.display_aktiv else 'aus' }}</span>
+        <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen</a></li>
+      <li><span class="status-punkt {{ 'an' if an.mqtt_aktiv }}"></span><b>MQTT</b>
+        <span>{% if an.mqtt_aktiv %}{% set mq = zb.mqtt or {} %}{{ 'verbunden' if mq.verbunden else ('Fehler' if mq.verbunden == false else 'startet') }} ({{ an.mqtt_broker }}){% if mq.fehler %} <span class="leise klein">{{ mq.fehler }}</span>{% endif %}{% else %}aus{% endif %}</span>
+        <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen</a></li>
+      <li><span class="status-punkt {{ 'an' if an.webcam_aktiv }}"></span><b>Webcam</b>
+        <span>{{ 'an' if an.webcam_aktiv else 'aus' }}</span>
+        <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen</a></li>
+      <li><span class="status-punkt {{ 'an' if e.sicherung.nfs_aktiv }}"></span><b>Sicherung auf NAS</b>
+        <span>{% if e.sicherung.nfs_aktiv %}täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr{% else %}aus{% endif %}</span>
+        <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen</a></li>
+    </ul>
+  </div>
+  {% if wa.waage1_aktiv or wa.waage2_aktiv %}
+  <div class="karte breit" id="waagen">
+    <h2>Waagen</h2>
+    <div class="tabelle-scroll"><table>
+      <thead><tr><th>Waage</th><th>Gewicht</th><th>Verlust</th><th>Tara</th><th>Kalibrieren</th></tr></thead>
+      <tbody>{% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}{% set w = (zb.waagen or {}).get(nr|string, {}) %}
+        <tr><td><b>Waage {{ nr }}</b>{% if w.fehler %}<br><span class="leise klein">{{ w.fehler }}</span>{% endif %}</td>
+          <td>{{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }}</td>
+          <td>{{ (w.verlust|zahl1 ~ ' %') if w.get('verlust') is not none else '–' }}</td>
+          <td><button class="klein" data-aktion="waage_tara" data-werte='{"waage": {{ nr }}}' data-bestaetigen="Waage {{ nr }} auf 0 setzen? Vorher alles abnehmen, was nicht mitgewogen werden soll (Haken bleiben dran).">Tara</button>{% if w.tara %} <span class="leise" data-waage-laeuft>läuft …</span>{% endif %}</td>
+          <td>{% set k = w.kalibrierung or 0 %}
+            {% if k in (0, 4, 5) %}<button class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Waage {{ nr }} kalibrieren: Zuerst wird ohne Gewicht gemessen. Alles abnehmen und OK drücken.">Kalibrieren</button>{% if k == 4 %} <span class="leise">fertig</span>{% elif k == 5 %} <span class="fehlertext">Fehler – kein Unterschied gemessen</span>{% endif %}
+            {% elif k == 2 %}<form class="knopfreihe" data-waage-kalib="{{ nr }}"><input type="number" name="gewicht" min="1" max="100000" step="1" placeholder="Gewicht in g" required class="kurz"><button class="klein haupt">Gewicht liegt auf</button><button type="button" class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button></form>
+            {% else %}<span class="leise" data-waage-laeuft>{{ w.kalibrierung_text }}</span>{% endif %}</td></tr>
+      {% endif %}{% endfor %}</tbody>
+    </table></div>
+    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard starten</a></div>
+    {% call anleitung('Anleitung: Waage kalibrieren') %}
+    <p>Wie der Waagen-Wizard des Originals, nur in anderer Reihenfolge: erst leer, dann mit Gewicht. Nullpunkt und Referenzwert werden dabei beide neu bestimmt, ein Tara danach ist nicht nötig.</p>
+    <ol>
+      <li>Waage unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a> einschalten. Anschluss HX711: Waage 1 Daten GPIO 5, Takt GPIO 6; Waage 2 Daten GPIO 10, Takt GPIO 9.</li>
+      <li>Alles abnehmen, was nicht mitgewogen werden soll. Haken, Stangen oder Netze, die immer dranbleiben, hängen lassen.</li>
+      <li>„Waagen-Wizard starten“ (oder in der Tabelle „Kalibrieren“) drücken und „Waage ist leer – weiter“ wählen. Die Waage misst einige Sekunden ohne Gewicht.</li>
+      <li>Wenn das Eingabefeld erscheint, ein bekanntes Gewicht anhängen, zum Beispiel 1 kg Zucker oder eine vorher auf der Küchenwaage gewogene Wasserflasche. Je näher am späteren Gewicht der Ware, desto genauer. Ruhig hängen lassen, nicht pendeln.</li>
+      <li>Das Gewicht in Gramm eingeben und „Gewicht liegt auf“ drücken. Nach einigen Sekunden steht „fertig“, und die Anzeige zeigt das aufgelegte Gewicht.</li>
+      <li>Gewicht abnehmen. Die Anzeige sollte nahe 0 g stehen, sonst „Tara“ drücken.</li>
+    </ol>
+    <p><b>Tara</b> setzt nur den Nullpunkt neu, zum Beispiel nach dem Wechsel der Haken. Der Referenzwert bleibt.</p>
+    <p><b>Fehler „kein Unterschied gemessen“:</b> Wägezelle oder HX711 falsch angeschlossen (Daten und Takt vertauscht?) oder das Gewicht hing nicht frei. Ein <b>negatives Gewicht</b> ist kein Fehler beim Kalibrieren: Der Referenzwert wird dann negativ, die Anzeige stimmt trotzdem.</p>
+    <p>Typische Referenzwerte aus dem Original, nur als Anhalt: 10-kg-Zelle (China) 205, 20-kg-Zelle (China) 102, 20-kg-Edelstahlzelle 186, 50-kg-Edelstahlzelle 74. Referenzwert und Nullpunkt stehen in der Expertenansicht unter Einstellungen → Waagen. Das Startgewicht für den Gewichtsverlust trägt man dort ebenfalls ein.</p>
+    <p><b>Gleich nach dem Aufhängen schon Gewichtsverlust?</b> Dann passt das Startgewicht nicht zur Anzeige, zum Beispiel weil es auf einer anderen Waage gewogen wurde oder die Haken nicht tariert waren. Am besten das hier angezeigte Gewicht als Startgewicht eintragen.</p>
+    {% endcall %}
+  </div>
+  {% endif %}
+  {% if an.webcam_aktiv %}
+  <div class="karte">
+    <h2>Webcam</h2>
+    <p><img class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+  </div>
+  {% endif %}
+  {% if e.sicherung.nfs_aktiv or nfs %}
+  <div class="karte">
+    <h2>Sicherung auf NAS (NFS)</h2>
+    {% if e.sicherung.nfs_aktiv %}
+    <p>Täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr nach <code>{{ e.sicherung.nfs_freigabe }}</code>, {{ e.sicherung.nfs_anzahl }} Stände{% if e.sicherung.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>
+    {% else %}<p class="leise">Aus – einrichten unter <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a></p>{% endif %}
+    {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }}">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
+    {% if update_bereit and e.sicherung.nfs_freigabe %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt auf NAS sichern</button></form></div>{% endif %}
+  </div>
+  {% endif %}
+  <details class="karte breit einklappbar-karte" id="display"{{ ' open' if update_status and update_status.fortschritt is defined }}>
+    <summary><h2>Nextion-Display: Firmware übertragen</h2><span class="marke-zustand {{ 'an' if an.display_aktiv }}">{{ 'Display an' if an.display_aktiv else 'Display aus' }}</span></summary>
+    {% set dtyp = e.anbindung.display_typ|int %}
+    {% set dlauf = update_status and update_status.phase == 'display' and update_status.ok is none %}
+    <div class="fw-fortschritt" id="display-fortschritt"{% if not (update_status and update_status.fortschritt is defined) %} hidden{% endif %}>
+      <progress max="100" value="{{ update_status.fortschritt if update_status and update_status.fortschritt is defined else 0 }}"></progress>
+      <span>{{ update_status.text if update_status and update_status.fortschritt is defined else '' }}</span>
+    </div>
+    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (Einstellungen → MQTT, Webcam, Display). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
+    {% if update_bereit %}
+    <form method="post" action="{{ url_for('display_firmware') }}" class="knopfreihe" data-bestaetigen="Mitgelieferte Firmware übertragen? Das dauert 3 bis 10 Minuten, das Display ist solange dunkel. Die Regelung läuft weiter. Währenddessen nicht den Strom trennen.">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="quelle" value="eingebaut">
+      <label>Display-Typ <select name="typ">{% for n, t in display_typen|dictsort %}<option value="{{ n }}"{{ ' selected' if n == dtyp }}>{{ t }}</option>{% endfor %}</select></label>
+      <button class="haupt"{{ ' disabled' if dlauf }}>Firmware übertragen</button>
+    </form>
+    {% if not display_fw %}<p class="leise klein">Für den eingestellten Typ ist keine Firmware mitgeliefert, nur eine eigene Datei.</p>{% endif %}
+    <details><summary>Eigene Firmware-Datei übertragen</summary>
+      <form method="post" action="{{ url_for('display_firmware') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Eigene Firmware übertragen? Das dauert einige Minuten, das Display ist solange dunkel.">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="firmware" accept=".tft,.zip" required><button>Übertragen</button>
+      </form>
+      <p class="leise klein">.tft-Datei oder, wie im Original, eine .zip mit pi-ager.tft.</p>
+    </details>
+    {% else %}<p class="leise">Übertragen geht erst, wenn der Update-Dienst eingerichtet ist (siehe INSTALLATION.md).</p>{% endif %}
+    {% call anleitung('Anleitung: Nextion-Display anschließen und Firmware übertragen') %}
+    <p>Wie im Original unter Admin → „Nextion Display Firmware“. Die Firmware des Originals für alle sechs Display-Typen ist im Pi-Ager enthalten, es muss nichts heruntergeladen werden.</p>
+    <ol>
+      <li><b>Typ bestimmen:</b> Er steht auf der Rückseite des Displays, zum Beispiel NX3224T028. K = Enhanced, F = Discovery, T = Basic; 024 = 2,4 Zoll, 028 = 2,8 Zoll.</li>
+      <li><b>Anschließen</b> bei ausgeschaltetem Pi am Display-Anschluss der Platine (serielle Schnittstelle, GPIO 14/15 und 5 V). Die serielle Konsole hat das Installationsskript bereits abgeschaltet.</li>
+      <li>Unter <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen → MQTT, Webcam, Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
+      <li>Hier den Typ prüfen und „Firmware übertragen“ drücken. Die Übertragung läuft mit 115200 Baud und dauert je nach Typ etwa 3 bis 10 Minuten. Der Balken zeigt den Fortschritt in Prozent wie im Original, das Display startet danach neu. Meldet das Display ein anderes Modell als eingestellt, bricht der Pi-Ager vor dem Übertragen ab. Einzelheiten stehen unter Protokoll → Update.</li>
+      <li>Während der Übertragung nicht den Strom trennen. Bricht sie ab, einfach erneut starten. Das Display wartet bis dahin im Update-Modus.</li>
+    </ol>
+    <p>Anders als im Original läuft die Regelung während der Übertragung weiter. Angehalten wird nur der Display-Dienst. Die Seite darf man verlassen.</p>
+    <p><b>Ohne Pi:</b> Die .tft-Datei auf eine leere microSD-Karte (FAT32) kopieren, die Karte bei ausgeschaltetem Display einstecken und einschalten. Nach „Update successed“ ausschalten, die Karte ziehen, wieder einschalten.</p>
+    <p><b>Eigene Firmware</b> (wie im Original): Die Vorlage pi-ager.HMI liegt im Original-Projekt unter var/www/nextion. Im Nextion Editor ändern und über „File → TFT file output“ als .tft speichern. Hochladen als .tft oder, wie im Original, als .zip mit pi-ager.tft. <b>Achtung:</b> Die Seiten und Bedienelemente dürfen ihre Namen und Nummern nicht ändern, sonst passt die Firmware nicht mehr zum Programm.</p>
+    {% endcall %}
+  </details>
+  <details class="karte breit einklappbar-karte" id="bluetooth"{{ ' open' if (bluetooth or {}).geraete }}>
+    <summary><h2>Bluetooth-Thermometer suchen</h2><span class="marke-zustand {{ 'an' if mi_an }}">{{ 'MiThermometer in Gebrauch' if mi_an else 'nicht verwendet' }}</span></summary>
+    <p>{% set mi = e.sensoren.mithermometer %}{% if 'mithermometer' in (e.sensoren.innen, e.sensoren.aussen) %}Eingestellt: <b>{{ mi or 'kein Name' }}</b> als Sensor {{ 'innen' if e.sensoren.innen == 'mithermometer' else 'außen' }}{% else %}<span class="leise">Nicht verwendet</span>{% endif %}</p>
+    {% set bt = bluetooth or {} %}
+    <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>
+    <div class="hinweis fehler" id="bt-fehler"{% if not bt.fehler %} hidden{% endif %}>{{ bt.fehler or '' }}</div>
+    <div class="tabelle-scroll"><table id="bt-liste">
+      <thead><tr><th>Name</th><th>Adresse</th><th>Werte</th><th>Signal</th><th></th></tr></thead>
+      <tbody>{% for g in bt.geraete or [] %}
+        <tr><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span></td>
+          <td><code>{{ g.mac }}</code></td>
+          <td>{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
+          <td>{{ g.rssi }} dBm</td>
+          <td>{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein">Übernehmen</button></form>{% endif %}</td></tr>
+      {% else %}<tr class="leer-zeile"><td colspan="5" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="leise klein">Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Übernehmen“ trägt den Sensor unter Einstellungen → Sensoren ein und macht ihn zum Außensensor, falls noch keiner gewählt ist.</p>
+    {% call anleitung('Anleitung: Xiaomi MiThermometer einrichten') %}
+    <p>Wie im Original: Der „Mi Temperature and Humidity Monitor 2“ (LYWSD03MMC) braucht eine eigene Firmware, dann sendet er seine Werte per Bluetooth. Er kann innen oder außen eingesetzt werden, auch zusätzlich zu jedem Kabelsensor.</p>
+    <ol>
+      <li>Auf einem Android-Handy oder -Tablet in Chrome die Seite <a href="https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html" target="_blank" rel="noopener">TelinkMiFlasher</a> öffnen. Mit PC-Browsern zeigt das Flashtool oft falsche Masken, im Forum hat es zuverlässig nur mit Android geklappt. iPhone und Firefox können kein Web-Bluetooth.</li>
+      <li>Batterie in den Sensor einlegen und ihn nahe ans Gerät legen. „Connect“ drücken und im Fenster das Gerät (zum Beispiel LYWSD03MMC) wählen.</li>
+      <li>Nach dem Verbinden erscheint „Do Activation“. Drücken, damit der Schlüssel des Sensors ausgelesen wird.</li>
+      <li>Die Schaltfläche „Custom Firmware ver x.x“ drücken, dann „Start Flashing“. Das dauert etwa eine Minute, dabei nicht unterbrechen.</li>
+      <li>Danach neu verbinden. Der Sensor heißt jetzt <b>ATC_xxxxxx</b>, wobei xxxxxx die letzten drei Bytes der MAC-Adresse sind (die ersten drei sind immer A4:C1:38). Den Namen notieren. Er steht auch in Apps wie nRF Connect oder BLE Scanner.</li>
+      <li>In den Einstellungen des Flashers als Werbeformat „Custom“ (wie im Original) oder „BTHome“ ohne Verschlüsselung wählen und „Send Config“ drücken. Danach unbedingt „Disconnect“ drücken: Solange das Flashtool verbunden ist, sendet der Sensor keine Werte.</li>
+      <li>Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Übernehmen“ drücken, fertig. Von Hand geht es auch: unter <a href="{{ url_for('einstellungen', gruppe='sensoren') }}">Einstellungen → Sensoren</a> den Namen bei „MiThermometer“ eintragen (oder die MAC) und bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen. Nach spätestens einer Minute erscheinen die Werte.</li>
+    </ol>
+    <p><b>Flashen klappt nicht?</b> Neuere Sensoren mit der Werksfirmware 2.1.1_0159 brauchen laut Forum einen anderen Weg. Dann auf der Projektseite des Flashers oder im Pi-Ager-Thema des Grillsportvereins nachsehen. Zeigt der Pi-Ager unsinnige Feuchtewerte (etwa 100 % oder 21 %), ist meist das Werbeformat falsch eingestellt.</p>
+    <p><b>Prüfen:</b> „Geräte suchen“ oben oder auf der Kommandozeile <code>sudo piager-mi-suchen</code> zeigt 30 Sekunden lang alle Sensoren in Reichweite mit Name, Werten und Akku. Werte, die älter als 2 Minuten sind, gelten als Sensorausfall. Ein Kühlschrank aus Metall dämpft Bluetooth stark, deshalb den Pi möglichst nahe am Schrank aufstellen.</p>
+    {% endcall %}
+  </details>
+  </div>
+  </section>
+  <section class="systembereich" id="bereich-update">
+  <h1>Update und Sicherung</h1>
+  <div class="raster">
   <div class="karte breit" id="update">
-    <h2>Update und Datensicherung</h2>
+    <h2>Update</h2>
     <p>Installiert: <b>Version {{ anzeige(version) }}</b>{% if info.modell %} · {{ info.modell }}{% endif %}</p>
     {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
       <b>{{ {'pruefen':'Prüfen','laden':'Laden','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
@@ -51,236 +364,8 @@
       <input type="file" name="datei" accept=".zip" required><button>Einspielen</button>
     </form>
   </div>
-  {% set sk = zustand.schrankkalibrierung or {} %}{% set erg = kal_datei or sk.ergebnis or {} %}
-  <div class="karte breit" id="kalibrierung" data-aktiv="{{ '1' if sk.aktiv and not sk.pausiert else '0' }}"
-       data-stand="{{ sk.aktiv }}|{{ sk.pausiert }}|{{ (sk.fertige or [])|length }}|{{ sk.phase }}">
-    <h2>Schrank kalibrieren</h2>
-    {% if sk.aktiv %}
-    <p>Status: {% if sk.pausiert %}<b>unterbrochen</b> ({{ sk.pause_grund }}){% else %}<b>läuft seit <span data-kal="seit">{{ sk.seit_min }}</span> min</b>{% endif %}
-      · {{ (sk.fertige or [])|length }} von {{ sk.stufen }} Temperaturen fertig
-      {% if not sk.pausiert %}· <span data-kal="phase">{{ sk.phase_name }} {{ '%g'|format(sk.ziel) }} °C{% if sk.takte %} · Takte {{ sk.takte }}{% endif %}</span>{% endif %}</p>
-    <p class="kal-stufen">{% for z in sk.temperaturen %}<span class="{{ 'fertig' if loop.index0 < (sk.fertige or [])|length else ('jetzt' if loop.index0 == sk.stufe - 1 and sk.phase != 'heiztest' else '') }}">{{ '%g'|format(z) }} °C</span>{% endfor %}</p>
-    {% if sk.pausiert %}<p class="hinweis">Während der Unterbrechung regelt der Pi-Ager normal mit den Sollwerten. Fertige Temperaturen bleiben erhalten, beim Fortsetzen wird die angefangene wiederholt.{% if sk.pause_grund in ('Sensor ausgefallen', 'Neustart') %} Es geht von selbst weiter, sobald Regelung und Sensor wieder laufen.{% endif %}</p>{% endif %}
-    {% elif erg %}
-    <p>Letzte Kalibrierung: <b>{{ erg.status }}</b>{% if erg.ende %} am {{ erg.ende|zeit }}{% endif %}{% if erg.grund %} ({{ erg.grund }}){% endif %}{% if erg.ende and erg.start %}, Dauer {{ ((erg.ende - erg.start) / 3600)|zahl1 }} h{% endif %}{% if erg.pause_min %} (davon {{ erg.pause_min }} min unterbrochen){% endif %}{% if erg.uebernommen %} · <b>als Startwerte übernommen</b>{% endif %}</p>
-    {% else %}
-    <p>Status: <b>noch nie kalibriert</b></p>
-    {% endif %}
-    {{ hilfe('Der Pi-Ager fährt nacheinander die Temperaturen an, wie im Original nach der Tabelle „Versatz nach Solltemperatur“ (Kennlinie: 22, 18, 14, 10, 6 und 2 °C) oder nach einer eigenen Liste unter Einstellungen → Kalibrierung, und hält jede für einige Kühltakte. Gehalten wird wie in der Regelung mit dem Kompressor, wenn es draußen wärmer ist, sonst mit der Heizung. Dabei misst er, wie lange das Abkühlen dauert, wie weit die Temperatur nach dem Ab- und Einschalten noch weiterläuft, wie groß die Schwankung tatsächlich ist, die Lauf- und Pausenzeiten und wie sich die Feuchte während eines Kühltakts ändert. Je Temperatur wird kurz befeuchtet und der Nachlauf des Befeuchters gemessen, zum Schluss der Nachlauf der Heizung. Die Nachläufe werden Startwerte der lernenden Regelung, die danach wie gewohnt weiterlernt. Dauer je Temperatur 1–4 Stunden, mit der Kennlinie meist 20–35 Stunden. Unterbrechen ist jederzeit möglich: Die Regelung übernimmt, fertige Temperaturen bleiben erhalten. Das Protokoll zeigt jeden Schritt, der Bericht enthält Tabelle und Protokoll zum Aufheben. Am besten mit leerem Schrank, Tür geschlossen. Sollwerte und Reifetabelle ruhen solange, die Regelung läuft danach normal weiter.') }}
-    {% set zeilen = sk.fertige if sk.aktiv else erg.stufen %}
-    {% if sk.aktiv and zeilen %}<p class="leise klein">Bisher gemessen:</p>{% endif %}
-    {% if zeilen %}
-    <div class="tabelle-scroll"><table class="kalib">
-      <thead><tr><th>Temperatur</th><th>Anfahren</th><th>Gehalten mit</th><th>Nachlauf<br>nach Aus</th><th>Nachlauf<br>nach Ein</th><th>Schwankung<br>(max. Hysterese)</th><th>Lauf / Pause</th><th>Rate an / aus</th><th>Feuchte<br>je Takt</th><th>Befeuchter<br>Nachlauf</th><th>Status</th></tr></thead>
-      <tbody>{% for s in zeilen %}
-        <tr><td><b>{{ '%g'|format(s.soll) }} °C</b>{% if s.ta_mittel is not none %}<br><span class="leise klein">außen {{ '%.0f'|format(s.ta_mittel) }} °C</span>{% endif %}</td>
-          <td>{% if s.anfahren_min is not none %}{{ s.anfahren_min|zahl1 }} min{% if s.anfahren_rate %}<br><span class="leise klein">{{ s.anfahren_rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
-          <td>{{ {'kuehlen': 'Kompressor', 'heizen': 'Heizung'}.get(s.geraet, '–') }}{% if s.wechsel %}<br><span class="leise klein">gewechselt</span>{% endif %}</td>
-          <td>{{ s.nach_aus|mittel(2, ' °C') }}</td><td>{{ s.nach_ein|mittel(2, ' °C') }}</td>
-          <td>{{ (s.hysterese_ist|zahl2 ~ ' °C') if s.hysterese_ist is not none else '–' }}</td>
-          <td>{{ s.lauf_min|mittel(1, '') }} / {{ s.pause_min|mittel(1, ' min') }}</td>
-          <td>{{ s.rate_an|mittel(3, '') }} / {{ s.rate_aus|mittel(3, ' °C/min') }}</td>
-          <td>{{ s.rh_aenderung|mittel(1, ' %', 'auto') }}</td>
-          <td>{{ (s.bef_nachlauf|zahl1 ~ ' %') if s.bef_nachlauf is not none else '–' }}</td>
-          <td class="klein">{{ s.status }}</td></tr>
-      {% endfor %}
-      {% if not sk.aktiv and erg.heiztest %}{% set hz = erg.heiztest %}
-        <tr><td><b>Heizung</b><br><span class="leise klein">auf {{ '%g'|format(hz.ziel) }} °C</span></td>
-          <td>{% if hz.dauer_min is not none %}{{ hz.dauer_min|zahl1 }} min{% if hz.rate %}<br><span class="leise klein">{{ hz.rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
-          <td>Heizung</td><td>{{ (hz.nachlauf|zahl2 ~ ' °C') if hz.nachlauf is not none else '–' }}</td><td colspan="6"></td><td class="klein">{{ hz.status }}</td></tr>
-      {% endif %}</tbody>
-    </table></div>
-    {% if not sk.aktiv and erg.startwerte %}<p class="leise klein">Übernommene Startwerte (Nachlauf, wie weit Temperatur bzw. Feuchte nach dem Schalten noch weiterläuft) – {{ erg.startwerte|startwerte }}</p>{% endif %}
-    {% endif %}
-    {% set prot = sk.protokoll if sk.aktiv else erg.protokoll %}
-    {% if prot %}
-    <details class="kal-protokoll"{{ ' open' if sk.aktiv }}>
-      <summary>Protokoll ({{ sk.protokoll_alle if sk.aktiv else prot|length }} Einträge, neueste oben)</summary>
-      <ol id="kal-protokoll" reversed>{% for e in prot|reverse %}<li><span class="leise">{{ e.zeit|zeit }}</span> {{ e.text }}</li>{% endfor %}</ol>
-    </details>
-    {% endif %}
-    <div class="knopfreihe">
-      {% if sk.aktiv and not sk.pausiert %}<button data-aktion="schrankkalibrierung_pause" data-bestaetigen="Kalibrierung unterbrechen? Die Regelung übernimmt mit den Sollwerten, fertige Temperaturen bleiben erhalten.">Unterbrechen</button>{% endif %}
-      {% if sk.aktiv and sk.pausiert %}<button class="haupt" data-aktion="schrankkalibrierung_weiter" data-bestaetigen="Kalibrierung fortsetzen? Die angefangene Temperatur wird wiederholt.">Fortsetzen</button>{% endif %}
-      {% if sk.aktiv %}<button class="gefahr" data-aktion="schrankkalibrierung_abbruch" data-bestaetigen="Kalibrierung ganz abbrechen? Fertige Temperaturen bleiben als Ergebnis sichtbar, werden aber nicht übernommen.">Abbrechen</button>
-      {% else %}<button class="haupt" data-aktion="schrankkalibrierung_start" data-bestaetigen="Kalibrierung starten? Der Schrank fährt viele Stunden lang verschiedene Temperaturen an. Am besten ohne Ware und mit geschlossener Tür.">Kalibrierung starten</button>{% endif %}
-      {% if not sk.aktiv and erg.status == 'fertig' and not erg.uebernommen %}<button data-aktion="schrankkalibrierung_uebernehmen">Als Startwerte übernehmen</button>{% endif %}
-      {% if not sk.aktiv and erg.uebernommen %}<button data-aktion="schrankkalibrierung_rueckgaengig" data-bestaetigen="Startwerte der Kalibrierung zurücknehmen und das vorher Gelernte wiederherstellen?">Übernahme rückgängig</button>{% endif %}
-      {% if sk.aktiv or erg %}<a class="knopf" href="{{ url_for('kalibrierung_bericht', art='txt') }}">Bericht (Text)</a><a class="knopf" href="{{ url_for('kalibrierung_bericht', art='csv') }}">Tabelle (CSV)</a>{% endif %}
-      <a class="knopf" href="{{ url_for('einstellungen', gruppe='kalibrierung') }}">Einstellungen</a>
-    </div>
   </div>
-  <div class="karte">
-    <h2>Maximale Feuchte messen</h2>
-    <p>Status: <b>{{ 'läuft seit %s min'|format(zustand.kalibrierung.seit_min) if zustand.kalibrierung and zustand.kalibrierung.aktiv else 'bereit' }}</b></p>
-    {% if zustand.kalibrierung and zustand.kalibrierung.ergebnis %}<p class="leise">Letztes Ergebnis: {{ zustand.kalibrierung.ergebnis.status }}{% if zustand.kalibrierung.ergebnis.neu %}, {{ zustand.kalibrierung.ergebnis.feuchte }} % bei {{ zustand.kalibrierung.ergebnis.temperatur }} °C → übernommen {{ zustand.kalibrierung.ergebnis.neu }} %{% endif %}</p>{% endif %}
-    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen; Entfeuchtung ist währenddessen aus.') }}
-    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt">Messung starten</button><button data-aktion="kalibrierung_abbruch">Abbrechen</button></div>
-  </div>
-  <div class="karte">
-    <h2>Relaistest</h2>
-    <p class="leise">Nur bei gestoppter Regelung. Schaltet ein Relais für 10 Sekunden ein.</p>
-    <div class="chips">{% for g, text in GERAETE %}<button class="klein" data-aktion="relaistest" data-werte='{"geraet": "{{ g }}", "sekunden": 10}'>{{ text }}</button>{% endfor %}</div>
-  </div>
-  <div class="karte">
-    <h2>Betriebsstunden</h2>
-    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td class="zahl">{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td><td><button type="button" class="klein symbolknopf" title="Betriebsstunden zurücksetzen" aria-label="{{ text }}: Betriebsstunden zurücksetzen" data-aktion="stunden_zuruecksetzen" data-werte='{"geraet": "{{ g }}"}' data-bestaetigen="Betriebsstunden {{ text }} auf 0 setzen{{ ' (z. B. nach Tausch der UV-Lampe)' if g == 'uv' }}?">↺</button></td></tr>{% endfor %}
-      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td><td></td></tr></table>
-  </div>
-  <div class="karte">
-    <h2>Gelerntes zurücksetzen</h2>
-    {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
-    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
-  </div>
-  {% set wa = e.waagen %}{% set zb = zustand.zubehoer or {} %}
-  <div class="karte breit" id="zubehoer">
-    <h2>Zubehör</h2>
-    <h3>Waagen</h3>
-    {% if not (wa.waage1_aktiv or wa.waage2_aktiv) %}
-    <p class="leise">Keine Waage eingeschaltet – einschalten unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a>, dann mit dem Waagen-Wizard kalibrieren.</p>
-    {% else %}
-    <div class="tabelle-scroll"><table>
-      <thead><tr><th>Waage</th><th>Gewicht</th><th>Verlust</th><th>Tara</th><th>Kalibrieren</th></tr></thead>
-      <tbody>{% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}{% set w = (zb.waagen or {}).get(nr|string, {}) %}
-        <tr><td><b>Waage {{ nr }}</b>{% if w.fehler %}<br><span class="leise klein">{{ w.fehler }}</span>{% endif %}</td>
-          <td>{{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }}</td>
-          <td>{{ (w.verlust|zahl1 ~ ' %') if w.get('verlust') is not none else '–' }}</td>
-          <td><button class="klein" data-aktion="waage_tara" data-werte='{"waage": {{ nr }}}' data-bestaetigen="Waage {{ nr }} auf 0 setzen? Vorher alles abnehmen, was nicht mitgewogen werden soll (Haken bleiben dran).">Tara</button>{% if w.tara %} <span class="leise" data-waage-laeuft>läuft …</span>{% endif %}</td>
-          <td>{% set k = w.kalibrierung or 0 %}
-            {% if k in (0, 4, 5) %}<button class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Waage {{ nr }} kalibrieren: Zuerst wird ohne Gewicht gemessen. Alles abnehmen und OK drücken.">Kalibrieren</button>{% if k == 4 %} <span class="leise">fertig</span>{% elif k == 5 %} <span class="fehlertext">Fehler – kein Unterschied gemessen</span>{% endif %}
-            {% elif k == 2 %}<form class="knopfreihe" data-waage-kalib="{{ nr }}"><input type="number" name="gewicht" min="1" max="100000" step="1" placeholder="Gewicht in g" required class="kurz"><button class="klein haupt">Gewicht liegt auf</button><button type="button" class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button></form>
-            {% else %}<span class="leise" data-waage-laeuft>{{ w.kalibrierung_text }}</span>{% endif %}</td></tr>
-      {% endif %}{% endfor %}</tbody>
-    </table></div>
-    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard starten</a></div>
-    {% endif %}
-    {% call anleitung('Anleitung: Waage kalibrieren') %}
-    <p>Wie der Waagen-Wizard des Originals, nur in anderer Reihenfolge: erst leer, dann mit Gewicht. Nullpunkt und Referenzwert werden dabei beide neu bestimmt, ein Tara danach ist nicht nötig.</p>
-    <ol>
-      <li>Waage unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a> einschalten. Anschluss HX711: Waage 1 Daten GPIO 5, Takt GPIO 6; Waage 2 Daten GPIO 10, Takt GPIO 9.</li>
-      <li>Alles abnehmen, was nicht mitgewogen werden soll. Haken, Stangen oder Netze, die immer dranbleiben, hängen lassen.</li>
-      <li>„Waagen-Wizard starten“ (oder in der Tabelle „Kalibrieren“) drücken und „Waage ist leer – weiter“ wählen. Die Waage misst einige Sekunden ohne Gewicht.</li>
-      <li>Wenn das Eingabefeld erscheint, ein bekanntes Gewicht anhängen, zum Beispiel 1 kg Zucker oder eine vorher auf der Küchenwaage gewogene Wasserflasche. Je näher am späteren Gewicht der Ware, desto genauer. Ruhig hängen lassen, nicht pendeln.</li>
-      <li>Das Gewicht in Gramm eingeben und „Gewicht liegt auf“ drücken. Nach einigen Sekunden steht „fertig“, und die Anzeige zeigt das aufgelegte Gewicht.</li>
-      <li>Gewicht abnehmen. Die Anzeige sollte nahe 0 g stehen, sonst „Tara“ drücken.</li>
-    </ol>
-    <p><b>Tara</b> setzt nur den Nullpunkt neu, zum Beispiel nach dem Wechsel der Haken. Der Referenzwert bleibt.</p>
-    <p><b>Fehler „kein Unterschied gemessen“:</b> Wägezelle oder HX711 falsch angeschlossen (Daten und Takt vertauscht?) oder das Gewicht hing nicht frei. Ein <b>negatives Gewicht</b> ist kein Fehler beim Kalibrieren: Der Referenzwert wird dann negativ, die Anzeige stimmt trotzdem.</p>
-    <p>Typische Referenzwerte aus dem Original, nur als Anhalt: 10-kg-Zelle (China) 205, 20-kg-Zelle (China) 102, 20-kg-Edelstahlzelle 186, 50-kg-Edelstahlzelle 74. Referenzwert und Nullpunkt stehen in der Expertenansicht unter Einstellungen → Waagen. Das Startgewicht für den Gewichtsverlust trägt man dort ebenfalls ein.</p>
-    <p><b>Gleich nach dem Aufhängen schon Gewichtsverlust?</b> Dann passt das Startgewicht nicht zur Anzeige, zum Beispiel weil es auf einer anderen Waage gewogen wurde oder die Haken nicht tariert waren. Am besten das hier angezeigte Gewicht als Startgewicht eintragen.</p>
-    {% endcall %}
-    <h3>Sicherung auf NAS (NFS)</h3>
-    {% if e.sicherung.nfs_aktiv %}
-    <p>Täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr nach <code>{{ e.sicherung.nfs_freigabe }}</code>, {{ e.sicherung.nfs_anzahl }} Stände{% if e.sicherung.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>
-    {% else %}<p class="leise">Aus – einrichten unter <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a></p>{% endif %}
-    {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }}">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
-    {% if update_bereit and e.sicherung.nfs_freigabe %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt auf NAS sichern</button></form></div>{% endif %}
-    {% if e.anbindung.webcam_aktiv %}
-    <h3>Webcam</h3>
-    <p><img class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
-    {% endif %}
-    <h3>MQTT und Display</h3>
-    <p>MQTT: {% if e.anbindung.mqtt_aktiv %}{% set mq = zb.mqtt or {} %}<b>{{ 'verbunden' if mq.verbunden else ('Fehler' if mq.verbunden == false else 'startet') }}</b> ({{ e.anbindung.mqtt_broker }}){% if mq.fehler %} <span class="leise klein">{{ mq.fehler }}</span>{% endif %}{% else %}aus{% endif %}
-      · Nextion-Display: {{ 'an' if e.anbindung.display_aktiv else 'aus' }}</p>
-    <h3 id="display">Nextion-Display: Firmware übertragen</h3>
-    {% set dtyp = e.anbindung.display_typ|int %}
-    {% set dlauf = update_status and update_status.phase == 'display' and update_status.ok is none %}
-    <div class="fw-fortschritt" id="display-fortschritt"{% if not (update_status and update_status.fortschritt is defined) %} hidden{% endif %}>
-      <progress max="100" value="{{ update_status.fortschritt if update_status and update_status.fortschritt is defined else 0 }}"></progress>
-      <span>{{ update_status.text if update_status and update_status.fortschritt is defined else '' }}</span>
-    </div>
-    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (Einstellungen → MQTT, Webcam, Display). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
-    {% if update_bereit %}
-    <form method="post" action="{{ url_for('display_firmware') }}" class="knopfreihe" data-bestaetigen="Mitgelieferte Firmware übertragen? Das dauert 3 bis 10 Minuten, das Display ist solange dunkel. Die Regelung läuft weiter. Währenddessen nicht den Strom trennen.">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="quelle" value="eingebaut">
-      <label>Display-Typ <select name="typ">{% for n, t in display_typen|dictsort %}<option value="{{ n }}"{{ ' selected' if n == dtyp }}>{{ t }}</option>{% endfor %}</select></label>
-      <button class="haupt"{{ ' disabled' if dlauf }}>Firmware übertragen</button>
-    </form>
-    {% if not display_fw %}<p class="leise klein">Für den eingestellten Typ ist keine Firmware mitgeliefert, nur eine eigene Datei.</p>{% endif %}
-    <details><summary>Eigene Firmware-Datei übertragen</summary>
-      <form method="post" action="{{ url_for('display_firmware') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Eigene Firmware übertragen? Das dauert einige Minuten, das Display ist solange dunkel.">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="firmware" accept=".tft,.zip" required><button>Übertragen</button>
-      </form>
-      <p class="leise klein">.tft-Datei oder, wie im Original, eine .zip mit pi-ager.tft.</p>
-    </details>
-    {% else %}<p class="leise">Übertragen geht erst, wenn der Update-Dienst eingerichtet ist (siehe INSTALLATION.md).</p>{% endif %}
-    {% call anleitung('Anleitung: Nextion-Display anschließen und Firmware übertragen') %}
-    <p>Wie im Original unter Admin → „Nextion Display Firmware“. Die Firmware des Originals für alle sechs Display-Typen ist im Pi-Ager enthalten, es muss nichts heruntergeladen werden.</p>
-    <ol>
-      <li><b>Typ bestimmen:</b> Er steht auf der Rückseite des Displays, zum Beispiel NX3224T028. K = Enhanced, F = Discovery, T = Basic; 024 = 2,4 Zoll, 028 = 2,8 Zoll.</li>
-      <li><b>Anschließen</b> bei ausgeschaltetem Pi am Display-Anschluss der Platine (serielle Schnittstelle, GPIO 14/15 und 5 V). Die serielle Konsole hat das Installationsskript bereits abgeschaltet.</li>
-      <li>Unter <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen → MQTT, Webcam, Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
-      <li>Hier den Typ prüfen und „Firmware übertragen“ drücken. Die Übertragung läuft mit 115200 Baud und dauert je nach Typ etwa 3 bis 10 Minuten. Der Balken zeigt den Fortschritt in Prozent wie im Original, das Display startet danach neu. Meldet das Display ein anderes Modell als eingestellt, bricht der Pi-Ager vor dem Übertragen ab. Einzelheiten stehen unter Protokoll → Update.</li>
-      <li>Während der Übertragung nicht den Strom trennen. Bricht sie ab, einfach erneut starten. Das Display wartet bis dahin im Update-Modus.</li>
-    </ol>
-    <p>Anders als im Original läuft die Regelung während der Übertragung weiter. Angehalten wird nur der Display-Dienst. Die Seite darf man verlassen.</p>
-    <p><b>Ohne Pi:</b> Die .tft-Datei auf eine leere microSD-Karte (FAT32) kopieren, die Karte bei ausgeschaltetem Display einstecken und einschalten. Nach „Update successed“ ausschalten, die Karte ziehen, wieder einschalten.</p>
-    <p><b>Eigene Firmware</b> (wie im Original): Die Vorlage pi-ager.HMI liegt im Original-Projekt unter var/www/nextion. Im Nextion Editor ändern und über „File → TFT file output“ als .tft speichern. Hochladen als .tft oder, wie im Original, als .zip mit pi-ager.tft. <b>Achtung:</b> Die Seiten und Bedienelemente dürfen ihre Namen und Nummern nicht ändern, sonst passt die Firmware nicht mehr zum Programm.</p>
-    {% endcall %}
-    <h3 id="bluetooth">Bluetooth-Thermometer (MiThermometer)</h3>
-    <p>{% set mi = e.sensoren.mithermometer %}{% if 'mithermometer' in (e.sensoren.innen, e.sensoren.aussen) %}Eingestellt: <b>{{ mi or 'kein Name' }}</b> als Sensor {{ 'innen' if e.sensoren.innen == 'mithermometer' else 'außen' }}{% else %}<span class="leise">Nicht verwendet</span>{% endif %}</p>
-    {% set bt = bluetooth or {} %}
-    <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>
-    <div class="hinweis fehler" id="bt-fehler"{% if not bt.fehler %} hidden{% endif %}>{{ bt.fehler or '' }}</div>
-    <div class="tabelle-scroll"><table id="bt-liste">
-      <thead><tr><th>Name</th><th>Adresse</th><th>Werte</th><th>Signal</th><th></th></tr></thead>
-      <tbody>{% for g in bt.geraete or [] %}
-        <tr><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span></td>
-          <td><code>{{ g.mac }}</code></td>
-          <td>{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
-          <td>{{ g.rssi }} dBm</td>
-          <td>{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein">Übernehmen</button></form>{% endif %}</td></tr>
-      {% else %}<tr class="leer-zeile"><td colspan="5" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
-    </table></div>
-    <p class="leise klein">Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Übernehmen“ trägt den Sensor unter Einstellungen → Sensoren ein und macht ihn zum Außensensor, falls noch keiner gewählt ist.</p>
-    {% call anleitung('Anleitung: Xiaomi MiThermometer einrichten') %}
-    <p>Wie im Original: Der „Mi Temperature and Humidity Monitor 2“ (LYWSD03MMC) braucht eine eigene Firmware, dann sendet er seine Werte per Bluetooth. Er kann innen oder außen eingesetzt werden, auch zusätzlich zu jedem Kabelsensor.</p>
-    <ol>
-      <li>Auf einem Android-Handy oder -Tablet in Chrome die Seite <a href="https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html" target="_blank" rel="noopener">TelinkMiFlasher</a> öffnen. Mit PC-Browsern zeigt das Flashtool oft falsche Masken, im Forum hat es zuverlässig nur mit Android geklappt. iPhone und Firefox können kein Web-Bluetooth.</li>
-      <li>Batterie in den Sensor einlegen und ihn nahe ans Gerät legen. „Connect“ drücken und im Fenster das Gerät (zum Beispiel LYWSD03MMC) wählen.</li>
-      <li>Nach dem Verbinden erscheint „Do Activation“. Drücken, damit der Schlüssel des Sensors ausgelesen wird.</li>
-      <li>Die Schaltfläche „Custom Firmware ver x.x“ drücken, dann „Start Flashing“. Das dauert etwa eine Minute, dabei nicht unterbrechen.</li>
-      <li>Danach neu verbinden. Der Sensor heißt jetzt <b>ATC_xxxxxx</b>, wobei xxxxxx die letzten drei Bytes der MAC-Adresse sind (die ersten drei sind immer A4:C1:38). Den Namen notieren. Er steht auch in Apps wie nRF Connect oder BLE Scanner.</li>
-      <li>In den Einstellungen des Flashers als Werbeformat „Custom“ (wie im Original) oder „BTHome“ ohne Verschlüsselung wählen und „Send Config“ drücken. Danach unbedingt „Disconnect“ drücken: Solange das Flashtool verbunden ist, sendet der Sensor keine Werte.</li>
-      <li>Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Übernehmen“ drücken, fertig. Von Hand geht es auch: unter <a href="{{ url_for('einstellungen', gruppe='sensoren') }}">Einstellungen → Sensoren</a> den Namen bei „MiThermometer“ eintragen (oder die MAC) und bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen. Nach spätestens einer Minute erscheinen die Werte.</li>
-    </ol>
-    <p><b>Flashen klappt nicht?</b> Neuere Sensoren mit der Werksfirmware 2.1.1_0159 brauchen laut Forum einen anderen Weg. Dann auf der Projektseite des Flashers oder im Pi-Ager-Thema des Grillsportvereins nachsehen. Zeigt der Pi-Ager unsinnige Feuchtewerte (etwa 100 % oder 21 %), ist meist das Werbeformat falsch eingestellt.</p>
-    <p><b>Prüfen:</b> „Geräte suchen“ oben oder auf der Kommandozeile <code>sudo piager-mi-suchen</code> zeigt 30 Sekunden lang alle Sensoren in Reichweite mit Name, Werten und Akku. Werte, die älter als 10 Minuten sind, gelten als Sensorausfall. Ein Kühlschrank aus Metall dämpft Bluetooth stark, deshalb den Pi möglichst nahe am Schrank aufstellen.</p>
-    {% endcall %}
-    <div class="knopfreihe"><a class="knopf" href="{{ url_for('einstellungen', gruppe='fuehler') }}">Fühler</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='waagen') }}">Waagen</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='anbindung') }}">MQTT, Webcam, Display</a><a class="knopf" href="{{ url_for('einstellungen', gruppe='sicherung') }}">Sicherung</a></div>
-  </div>
-  <div class="karte">
-    <h2>Raspberry Pi</h2>
-    <table>
-      <tr><td>Modell</td><td>{{ info.modell or '–' }}</td></tr>
-      <tr><td>CPU-Temperatur</td><td>{{ '%.1f °C'|format(info.cpu_temp) if info.cpu_temp is not none else '–' }}</td></tr>
-      <tr><td>Laufzeit</td><td>{{ info.laufzeit or '–' }}</td></tr>
-      <tr><td>Speicher</td><td>{{ info.speicher or '–' }}</td></tr>
-      <tr><td>Software</td><td>{{ version }}</td></tr>
-    </table>
-    {{ hilfe('Wie im Original unter Admin. Vor Neustart und Herunterfahren werden die Daten gesichert. Nach dem Herunterfahren erst den Strom trennen, wenn die grüne LED des Pi nicht mehr blinkt.') }}
-    {% if update_bereit %}
-    <div class="knopfreihe">
-      <form method="post" action="{{ url_for('system_auftrag', aktion='neustart') }}" data-bestaetigen="Raspberry Pi jetzt neu starten?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>
-      <form method="post" action="{{ url_for('system_auftrag', aktion='herunterfahren') }}" data-bestaetigen="Raspberry Pi herunterfahren? Er startet erst wieder, wenn der Strom kurz getrennt wird."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Herunterfahren</button></form>
-    </div>
-    {% endif %}
-    <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
-  </div>
-  <div class="karte" id="ueber">
-    <h2>Über</h2>
-    <p><b>Pi-Ager {{ anzeige(version) }}</b> – Neufassung („MOD“) auf Basis von Pi-Ager 4.1.3 vom Pi-Ager-Team aus dem Grillsportverein. GPL v3, keine kommerzielle Nutzung.</p>
-    <div class="knopfreihe"><a class="knopf" href="{{ url_for('ueber') }}">Original, Ersteller und Lizenz</a></div>
-  </div>
-  <div class="karte">
-    <h2>Passwort ändern</h2>
-    <form method="post" action="{{ url_for('passwort') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <p><input type="password" name="alt" placeholder="bisheriges Passwort" autocomplete="current-password" class="breit100"></p>
-      <p><input type="password" name="neu" placeholder="neues Passwort (mind. 8 Zeichen)" autocomplete="new-password" class="breit100"></p>
-      <p><input type="password" name="neu2" placeholder="wiederholen" autocomplete="new-password" class="breit100"></p>
-      <button>Ändern</button>
-    </form>
+  </section>
   </div>
 </div>
 {% endblock %}

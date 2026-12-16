@@ -110,3 +110,45 @@ if (liveFelder.length) {
   };
   liveLaden();
 }
+
+// Einstellungen: abhängige Felder nur zeigen, wenn ihre Bedingung erfüllt ist (gleiche Regeln wie schema.bedingung_erfuellt)
+//   'a'  = a ist an bzw. gesetzt · 'a=x,y' / 'a!=x' · '&' = und · '|' = oder
+const bedingtForm = document.querySelector('form[data-bedingt]');
+if (bedingtForm) {
+  const wert = name => {
+    const els = bedingtForm.querySelectorAll('[name="' + name + '"]');
+    for (const e of els) {
+      if (e.type === 'checkbox') { if (e.checked) return '1'; continue; }
+      if (e.type === 'radio') { if (e.checked) return e.value; continue; }
+      return e.value;
+    }
+    return '';
+  };
+  const teile = wenn => wenn.split('|').map(t => t.split('&').map(a => a.trim()).filter(Boolean).map(a => {
+    for (const op of ['!=', '=']) {
+      const i = a.indexOf(op);
+      if (i >= 0) return [a.slice(0, i).trim(), op, a.slice(i + op.length).split(',').map(x => x.trim())];
+    }
+    return [a, null, null];
+  })).filter(u => u.length);
+  const erfuellt = wenn => !wenn || teile(wenn).some(und => und.every(([n, op, w]) => {
+    const v = wert(n);
+    if (op === null) return !!v && !['0', 'aus', 'false', 'False'].includes(v);
+    return op === '=' ? w.includes(v) : !w.includes(v);
+  }));
+  const aktualisieren = () => {
+    bedingtForm.querySelectorAll('.feld[data-wenn]').forEach(f => {
+      // Felder mit Fehlermeldung bleiben sichtbar, damit man den Fehler sieht
+      f.hidden = !erfuellt(f.dataset.wenn) && !f.querySelector('.fehler');
+    });
+    bedingtForm.querySelectorAll('[data-abschnitt]').forEach(a => {
+      const sichtbar = [...a.querySelectorAll('.feld')].some(f => !f.hidden);
+      const hinweis = a.querySelector('.abschnitt-hinweis');
+      if (hinweis) hinweis.hidden = sichtbar;
+      else a.hidden = !sichtbar;
+    });
+  };
+  bedingtForm.addEventListener('change', aktualisieren);
+  bedingtForm.addEventListener('input', ev => { if (ev.target.matches('select, input[type=checkbox]')) aktualisieren(); });
+  aktualisieren();
+}
