@@ -1,0 +1,31 @@
+{% from 'makros.html' import hilfe, anleitung %}
+{# WLAN-Einrichtung: Zustand, Netze suchen, verbinden, vergessen – Einstellungen → WLAN #}
+    <div id="wlan" data-wlan>
+      <h3>Verbindungen</h3>
+      <div class="tabelle-scroll"><table id="wlan-geraete"><thead><tr><th>Schnittstelle</th><th>Netz</th><th>Adresse</th><th>Signal</th></tr></thead><tbody><tr><td colspan="4" class="leise">Wird gelesen …</td></tr></tbody></table></div>
+      <div class="hinweis" id="wlan-text" hidden></div>
+      <h3>Netze in der Nähe</h3>
+      <div class="knopfreihe"><button type="button" id="wlan-suchen">Netze suchen</button></div>
+      <div class="tabelle-scroll"><table id="wlan-netze" hidden><thead><tr><th>Netz</th><th>Signal</th><th>Sicherheit</th><th>Kanal</th><th></th></tr></thead><tbody></tbody></table></div>
+      <form id="wlan-verbinden" class="wlan-verbinden" hidden autocomplete="off">
+        <h3>Verbinden mit <span id="wlan-ziel"></span></h3>
+        <label class="wlan-ssid-feld">Netzname (SSID) <input name="ssid" maxlength="32" required></label>
+        <label>WLAN-Kennwort <input type="password" name="kennwort" maxlength="64" autocomplete="new-password"></label>
+        <label class="haken"><input type="checkbox" name="versteckt"> verstecktes Netz</label>
+        <p class="leise klein">Ist der Browser selbst über dieses WLAN-Gerät verbunden, bricht die Seite kurz ab und der Pi-Ager ist danach unter einer neuen Adresse im neuen Netz erreichbar. Klappt die Verbindung nicht (z. B. Kennwort falsch), kehrt er nach etwa 45 Sekunden zum bisherigen Netz zurück.</p>
+        <div class="knopfreihe"><button class="haupt">Verbinden</button><button type="button" id="wlan-abbrechen">Abbrechen</button></div>
+      </form>
+      <h3>Gespeicherte Netze</h3>
+      <div class="tabelle-scroll"><table id="wlan-profile"><thead><tr><th>Netz</th><th>Profil</th><th>Automatisch</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="leise" id="wlan-fehlt" hidden>NetworkManager (nmcli) ist auf diesem Gerät nicht vorhanden. Unter Raspberry Pi OS Bookworm ist er Standard; bei älteren Versionen das WLAN mit <code>sudo raspi-config</code> einrichten.</p>
+      <button type="button" class="knopf" hidden id="wlan-netz-hand">Verstecktes Netz von Hand eintragen</button>
+    </div>
+    {% call anleitung('Hinweise zum WLAN') %}
+    <ul>
+      <li><b>wlan0</b> ist das eingebaute WLAN des Pi, darüber verbindet sich der Pi-Ager mit dem Heimnetz. Ein zweiter USB-WLAN-Stick (<b>wlan1</b>) kann wie im Original einen eigenen Zugangspunkt aufspannen (z. B. „PI_AGER_AP“); der wird hier nur angezeigt und nicht verändert.</li>
+      <li>Mehrere Netze lassen sich speichern; der Pi verbindet sich automatisch mit dem stärksten bekannten. Neu eingerichtete Netze haben Vorrang vor älteren Profilen desselben Namens, die alten bleiben erhalten.</li>
+      <li>Der Pi-Ager unterstützt WPA2 und WPA3 (Personal) sowie offene Netze, kein WPA-Enterprise (Firmennetz mit Benutzername).</li>
+      <li>Das 5-GHz-Band können Pi 3B+, 4 und 5, der Pi Zero 2 W nur 2,4 GHz. Bei schlechtem Signal (unter 30 %) besser einen Repeater oder ein LAN-Kabel verwenden; im Metallschrank schirmt das Gehäuse stark ab.</li>
+      <li>Wird kein Netz gefunden, den Ländercode oben prüfen und speichern.</li>
+    </ul>
+    {% endcall %}

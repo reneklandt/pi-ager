@@ -3,16 +3,47 @@
 {% block inhalt %}
 <div class="karte">
   <h1>Diagramme</h1>
-  <div class="knopfreihe" id="zeitraum">
-    {% for h, t in ((6,'6 h'),(24,'1 Tag'),(72,'3 Tage'),(168,'1 Woche'),(720,'1 Monat')) %}<button data-stunden="{{ h }}" class="{{ 'haupt' if h == 24 }}">{{ t }}</button>{% endfor %}
-    <a class="knopf" id="csv-link" href="{{ url_for('verlauf_csv', stunden=24) }}" title="Messwerte des gewählten Zeitraums als Tabelle (Excel/LibreOffice)">CSV herunterladen</a>
+  <div class="diagramm-steuerung" id="zeitraum">
+    <label>Zeitraum
+      <select id="zeitraum-wahl">
+        {% for h, t in ((1,'1 Stunde'),(6,'6 Stunden'),(24,'1 Tag'),(72,'3 Tage'),(168,'1 Woche'),(720,'1 Monat'),(2160,'3 Monate')) %}<option value="{{ h }}"{{ ' selected' if h == 24 }}>{{ t }}</option>{% endfor %}
+        <option value="eigen">Benutzerdefiniert …</option>
+      </select>
+    </label>
+    <span class="knopfgruppe" role="group" aria-label="Zeitraum verschieben">
+      <button type="button" id="zeit-zurueck" title="Einen Zeitraum früher">◀</button>
+      <button type="button" id="zeit-vor" title="Einen Zeitraum später" disabled>▶</button>
+      <button type="button" id="zeit-jetzt" title="Bis jetzt (läuft mit)" disabled>Jetzt</button>
+    </span>
+    <span class="knopfgruppe" role="group" aria-label="Darstellung">
+      <button type="button" data-ansicht="zusammen" class="haupt">Temperatur und Feuchte zusammen</button>
+      <button type="button" data-ansicht="getrennt">getrennt</button>
+    </span>
+    <a class="knopf" id="csv-link" href="{{ url_for('verlauf_csv', stunden=24) }}" title="Messwerte des gewählten Zeitraums als Tabelle (Excel/LibreOffice)">CSV</a>
   </div>
-  <h2 class="abstand-oben">Temperatur</h2>
-  <div class="legende" data-fuer="diagramm-t"></div>
-  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-t"></canvas><div class="tooltip" data-fuer="diagramm-t" hidden></div></div>
-  <h2 class="abstand-oben">Luftfeuchte</h2>
-  <div class="legende" data-fuer="diagramm-rh"></div>
-  <div class="diagramm-box"><canvas class="diagramm" id="diagramm-rh"></canvas><div class="tooltip" data-fuer="diagramm-rh" hidden></div></div>
+  <form class="zeitraum-eigen" id="zeitraum-eigen" hidden>
+    <span class="leise">Dauer</span>
+    <label><input type="number" name="tage" min="0" max="400" step="1" value="0" class="kurz"> Tage</label>
+    <label><input type="number" name="stunden" min="0" max="23" step="1" value="4" class="kurz"> Stunden</label>
+    <label><input type="number" name="minuten" min="0" max="59" step="5" value="0" class="kurz"> Minuten</label>
+    <label>bis <input type="datetime-local" name="bis"></label>
+    <span class="leise klein">leer = bis jetzt</span>
+    <button class="haupt">Anzeigen</button>
+  </form>
+  <p class="leise klein" id="zeitraum-text"></p>
+  <div data-ansicht-bereich="zusammen">
+    <h2 class="abstand-oben">Temperatur und Luftfeuchte</h2>
+    <div class="legende" data-fuer="diagramm-trh"></div>
+    <div class="diagramm-box"><canvas class="diagramm hoch" id="diagramm-trh"></canvas><div class="tooltip" data-fuer="diagramm-trh" hidden></div></div>
+  </div>
+  <div data-ansicht-bereich="getrennt" hidden>
+    <h2 class="abstand-oben">Temperatur</h2>
+    <div class="legende" data-fuer="diagramm-t"></div>
+    <div class="diagramm-box"><canvas class="diagramm" id="diagramm-t"></canvas><div class="tooltip" data-fuer="diagramm-t" hidden></div></div>
+    <h2 class="abstand-oben">Luftfeuchte</h2>
+    <div class="legende" data-fuer="diagramm-rh"></div>
+    <div class="diagramm-box"><canvas class="diagramm" id="diagramm-rh"></canvas><div class="tooltip" data-fuer="diagramm-rh" hidden></div></div>
+  </div>
   {% if fuehler_an %}
   <h2 class="abstand-oben">Fleischfühler</h2>
   <div class="legende" data-fuer="diagramm-fl"></div>
@@ -26,7 +57,7 @@
   <h2 class="abstand-oben">Schaltzustände</h2>
   <div class="legende" data-fuer="diagramm-spuren"></div>
   <div class="diagramm-box"><canvas class="diagramm spuren" id="diagramm-spuren"></canvas><div class="tooltip" data-fuer="diagramm-spuren" hidden></div></div>
-  {{ hilfe('Ein Klick auf einen Eintrag der Legende blendet die Linie oder Spur aus und wieder ein; der Browser merkt sich die Auswahl. Mit der Maus (am Handy mit dem Finger) über dem Diagramm erscheinen die genauen Werte zu diesem Zeitpunkt, die senkrechte Linie läuft in allen Diagrammen mit. Unter „Schaltzustände“ hat jedes Gerät eine eigene Spur wie im Original: oben = ein, unten = aus. Der Tooltip zeigt, von wann bis wann das Gerät ein- bzw. ausgeschaltet war. Schaltwechsel werden sofort gespeichert, die Zeiten sind also auch bei langen Zeiträumen genau.') }}
+  {{ hilfe('Im gemeinsamen Diagramm gehört die linke Achse (°C) zur Temperatur, die rechte (%) zur Feuchte; Temperatur ist rot, Feuchte blau, Sollwerte gestrichelt. „getrennt“ zeigt beide wie bisher untereinander mit eigener Achse. „Benutzerdefiniert“ wählt eine beliebige Dauer wie im Original und optional einen Endzeitpunkt in der Vergangenheit; mit ◀ und ▶ wandert der Ausschnitt um eine Zeitraumlänge. Ein Klick auf einen Eintrag der Legende blendet die Linie oder Spur aus und wieder ein; der Browser merkt sich die Auswahl. Mit der Maus (am Handy mit dem Finger) über dem Diagramm erscheinen die genauen Werte zu diesem Zeitpunkt, die senkrechte Linie läuft in allen Diagrammen mit. Unter „Schaltzustände“ hat jedes Gerät eine eigene Spur wie im Original: oben = ein, unten = aus. Der Tooltip zeigt, von wann bis wann das Gerät ein- bzw. ausgeschaltet war. Schaltwechsel werden sofort gespeichert, die Zeiten sind also auch bei langen Zeiträumen genau.') }}
 </div>
 {% endblock %}
 {% block skript %}<script src="{{ url_for('static', filename='diagramm.js') }}"></script><script src="{{ url_for('static', filename='diagramme.js') }}"></script>{% endblock %}

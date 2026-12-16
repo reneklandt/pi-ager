@@ -1,0 +1,33 @@
+{% from 'makros.html' import hilfe, anleitung %}
+{# Waagen: Anzeige, Tara, Kalibrieren – auf System → Zubehör und unter Einstellungen → Waagen #}
+{% set wa = e.waagen %}{% set zb = zustand.zubehoer or {} %}
+    {% if not (wa.waage1_aktiv or wa.waage2_aktiv) %}<p class="leise">Keine Waage eingeschaltet. Oben „Waage 1“ oder „Waage 2“ einschalten und speichern, dann erscheinen hier Gewicht, Tara und Kalibrieren.</p>{% else %}
+    <div class="tabelle-scroll"><table>
+      <thead><tr><th>Waage</th><th>Gewicht</th><th>Verlust</th><th>Tara</th><th>Kalibrieren</th></tr></thead>
+      <tbody>{% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}{% set w = (zb.waagen or {}).get(nr|string, {}) %}
+        <tr><td><b>Waage {{ nr }}</b>{% if w.fehler %}<br><span class="leise klein">{{ w.fehler }}</span>{% endif %}</td>
+          <td>{{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }}</td>
+          <td>{{ (w.verlust|zahl1 ~ ' %') if w.get('verlust') is not none else '–' }}</td>
+          <td><button class="klein" data-aktion="waage_tara" data-werte='{"waage": {{ nr }}}' data-bestaetigen="Waage {{ nr }} auf 0 setzen? Vorher alles abnehmen, was nicht mitgewogen werden soll (Haken bleiben dran).">Tara</button>{% if w.tara %} <span class="leise" data-waage-laeuft>läuft …</span>{% endif %}</td>
+          <td>{% set k = w.kalibrierung or 0 %}
+            {% if k in (0, 4, 5) %}<button class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Waage {{ nr }} kalibrieren: Zuerst wird ohne Gewicht gemessen. Alles abnehmen und OK drücken.">Kalibrieren</button>{% if k == 4 %} <span class="leise">fertig</span>{% elif k == 5 %} <span class="fehlertext">Fehler – kein Unterschied gemessen</span>{% endif %}
+            {% elif k == 2 %}<form class="knopfreihe" data-waage-kalib="{{ nr }}"><input type="number" name="gewicht" min="1" max="100000" step="1" placeholder="Gewicht in g" required class="kurz"><button class="klein haupt">Gewicht liegt auf</button><button type="button" class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button></form>
+            {% else %}<span class="leise" data-waage-laeuft>{{ w.kalibrierung_text }}</span>{% endif %}</td></tr>
+      {% endif %}{% endfor %}</tbody>
+    </table></div>{% endif %}
+    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard starten</a></div>
+    {% call anleitung('Anleitung: Waage kalibrieren') %}
+    <p>Wie der Waagen-Wizard des Originals, nur in anderer Reihenfolge: erst leer, dann mit Gewicht. Nullpunkt und Referenzwert werden dabei beide neu bestimmt, ein Tara danach ist nicht nötig.</p>
+    <ol>
+      <li>Waage unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a> einschalten. Anschluss HX711: Waage 1 Daten GPIO 5, Takt GPIO 6; Waage 2 Daten GPIO 10, Takt GPIO 9.</li>
+      <li>Alles abnehmen, was nicht mitgewogen werden soll. Haken, Stangen oder Netze, die immer dranbleiben, hängen lassen.</li>
+      <li>„Waagen-Wizard starten“ (oder in der Tabelle „Kalibrieren“) drücken und „Waage ist leer – weiter“ wählen. Die Waage misst einige Sekunden ohne Gewicht.</li>
+      <li>Wenn das Eingabefeld erscheint, ein bekanntes Gewicht anhängen, zum Beispiel 1 kg Zucker oder eine vorher auf der Küchenwaage gewogene Wasserflasche. Je näher am späteren Gewicht der Ware, desto genauer. Ruhig hängen lassen, nicht pendeln.</li>
+      <li>Das Gewicht in Gramm eingeben und „Gewicht liegt auf“ drücken. Nach einigen Sekunden steht „fertig“, und die Anzeige zeigt das aufgelegte Gewicht.</li>
+      <li>Gewicht abnehmen. Die Anzeige sollte nahe 0 g stehen, sonst „Tara“ drücken.</li>
+    </ol>
+    <p><b>Tara</b> setzt nur den Nullpunkt neu, zum Beispiel nach dem Wechsel der Haken. Der Referenzwert bleibt.</p>
+    <p><b>Fehler „kein Unterschied gemessen“:</b> Wägezelle oder HX711 falsch angeschlossen (Daten und Takt vertauscht?) oder das Gewicht hing nicht frei. Ein <b>negatives Gewicht</b> ist kein Fehler beim Kalibrieren: Der Referenzwert wird dann negativ, die Anzeige stimmt trotzdem.</p>
+    <p>Typische Referenzwerte aus dem Original, nur als Anhalt: 10-kg-Zelle (China) 205, 20-kg-Zelle (China) 102, 20-kg-Edelstahlzelle 186, 50-kg-Edelstahlzelle 74. Referenzwert und Nullpunkt stehen in der Expertenansicht unter Einstellungen → Waagen. Das Startgewicht für den Gewichtsverlust trägt man dort ebenfalls ein.</p>
+    <p><b>Gleich nach dem Aufhängen schon Gewichtsverlust?</b> Dann passt das Startgewicht nicht zur Anzeige, zum Beispiel weil es auf einer anderen Waage gewogen wurde oder die Haken nicht tariert waren. Am besten das hier angezeigte Gewicht als Startgewicht eintragen.</p>
+    {% endcall %}

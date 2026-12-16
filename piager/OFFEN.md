@@ -1,6 +1,6 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 12.12.2026, Version 4.1.3-mod 1.3 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
+Stand 16.12.2026, Version 4.1.3-mod 1.3 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -10,6 +10,11 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.migrate_sqlite`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
    - Hardware prüfen: I²C-Overlay Bus 3 (GPIO 17/27), Relais aktiv LOW, USV-Eingänge, Schalter GPIO 22.
    - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Waagen-Wizard mit 1 kg, danach muss die Anzeige ohne Tara stimmen), Nextion (mitgelieferte Firmware übertragen – **der eigene Uploader ist nur gegen ein nachgebildetes Display getestet**, Balken muss bis 100 % laufen und das Display neu starten; Seiten, Tasten, Licht), MiThermometer (System → Zubehör → „Geräte suchen“, Übernehmen; Werbeformat custom oder BTHome), MQTT, Webcam.
+   - **Neu in 1.3 (16.12.), nur im Emulator getestet:**
+     - MiThermometer unter Einstellungen → Sensoren: „Firmware und Einstellung“ → Prüfen (liest Version, Gerät, Werbeformat per GATT). Am echten `ATC_028A3B` zuerst nur prüfen. Werbeformat umstellen und Firmware-Update (OTA, pvvx 5.9) erst danach und mit Sensor neben dem Pi; während des Auftrags fehlen die Außenwerte einige Minuten. Werksfirmware geht nur über den Browser-Flasher.
+     - WLAN unter Einstellungen → WLAN: erst nur Anzeige prüfen (wlan0 Client „pi-ager-wlan“, wlan1 AP „PI_AGER_AP“). Der Zero 2 W hat kein LAN: Verbinden mit einem anderen Netz nur testen, wenn der AP auf wlan1 als Rückweg erreichbar ist. Fehlschlag muss nach etwa 45 s zum alten Netz zurückkehren. Ländercode-Speichern ruft `raspi-config nonint do_wifi_country` auf.
+     - Licht „Automatik: bei Schalter und Webcam-Bild“: Licht an bei offenem Schalter (auch wenn „Licht und Schalter“ auf unabhängig steht) und etwa 15 s bei jedem Webcam-Bild.
+     - Webcam-Arten Pi-Kamera (rpicam-still), Bild-Adresse und RTSP (ffmpeg von Hand installieren); „Kameras suchen“.
    - Frischer Raspi: Boot-Block in `config.txt` und serielle Konsole aus `cmdline.txt` – nur am echten Pi testbar.
 2. **Paket für die Neuinstallation bauen**
    - Version anheben (4.1.3-mod-1.x), `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, privates Release mit tar.gz und SHA256SUMS. Auf dem Pi Lese-Token eintragen, dann geht das Update online.
@@ -77,4 +82,5 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
 - Englische Oberfläche (1.1).
 - Anleitungen Waage, Display, MiThermometer wie im Original; Display-Firmware des Originals im Paket (1.1).
 - Alle übrigen Hilfetexte des Originals als Anleitungen in den Einstellungen: Telegram, Pushover, E-Mail, Ereignisse/Summer, Fleischfühler und Stromsensor, MQTT-Themen, NFS (1.2).
+- Werkzeuge direkt in den Einstellungen: MiThermometer suchen/prüfen/Werbeformat/Firmware-Update (pvvx 5.9 im Paket), Waagen mit Tara und Kalibrieren, Nextion-Firmware mit Balken, Kamerasuche; neue Seite WLAN; Anleitungen Gotify und Monitor64; Licht-Automatik bei Schalter und Webcam-Bild; Diagramme mit Temperatur und Feuchte zusammen (zwei Achsen) und kompakter Zeitraumwahl samt Benutzerdefiniert und Endzeitpunkt (1.3, 16.12.).
 - Waagen-Wizard, Display-Firmware mit Fortschritt und eigenem Uploader (nextion 3.0.0 defekt), Bluetooth-Geräteliste mit Übernehmen, Demo-Einstellungen gelten für die Simulation (1.3).

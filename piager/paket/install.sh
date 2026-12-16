@@ -10,7 +10,7 @@
 #
 # Was passiert (alles mit Datensicherung und Rueckweg ./deinstallieren.sh):
 #   1. Pakete: python3-flask, gunicorn, smbus2, RPi.GPIO (lgpio), spidev, paho-mqtt, pyserial, bluez, bleak,
-#      i2c-tools, fswebcam, nfs-common
+#      i2c-tools, fswebcam, nfs-common (optional von Hand: ffmpeg für RTSP-Kameras)
 #   1b. Boot-Konfiguration wie das Pi-Ager-Image: Sensorbus 3 (GPIO 17/27), SPI1 fuer den MCP3204 (Fleischfuehler),
 #      serielle Schnittstelle fuer das Nextion-Display (ohne Konsole) - vorher gesichert, wirkt nach Neustart
 #   2. Datensicherung: /etc/pi-ager, /var/lib/pi-ager, alte Datenbank /var/www/config/pi-ager.sqlite3

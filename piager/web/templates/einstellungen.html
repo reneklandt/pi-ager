@@ -34,7 +34,7 @@
         <button class="haupt" data-aktion="start" data-bestaetigen="Regelung starten?">Regelung starten</button>
         <button class="gefahr" data-aktion="stop" data-bestaetigen="Regelung wirklich stoppen? Kühlung, Heizung und Befeuchtung schalten dann ab.">Regelung stoppen</button>
       </div>
-      {{ lichtknoepfe() }}
+      <p class="leise klein">Licht und UV von Hand schalten: <a href="{{ url_for('einstellungen', gruppe='licht') }}">Licht und UV</a>.</p>
       <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}" data-bestaetigen="Reifetabelle starten? Sie gibt ab sofort Betriebsart und Sollwerte vor.">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="name">{% for n in tabellen %}<option>{{ n }}</option>{% endfor %}</select>
@@ -117,12 +117,32 @@
         <li>Speichern und „E-Mail testen“ drücken. Kommt nichts an, den Spam-Ordner prüfen. Die Fehlermeldung des Servers steht unten unter „Zuletzt verschickt“.</li>
       </ul>
       {% endcall %}
+      {% call anleitung('Anleitung: Gotify einrichten') %}
+      <p>Gotify ist ein Benachrichtigungsdienst zum Selbstbetreiben (Docker, Home Assistant, NAS). Die Nachrichten kommen über die Gotify-App (Android, F-Droid) oder im Browser an. Neu, nicht im Original.</p>
+      <ol>
+        <li>In der Weboberfläche des Gotify-Servers anmelden und oben <b>Apps</b> öffnen.</li>
+        <li><b>Create Application</b> drücken, als Namen „Pi-Ager“ eintragen (Beschreibung und Bild sind optional) und anlegen.</li>
+        <li>In der Liste beim neuen Eintrag auf das Auge neben <b>Token</b> klicken und den Token kopieren. Nur der App-Token taugt zum Senden; der Client-Token aus „Clients“ wird abgelehnt.</li>
+        <li>Oben die <b>Server-Adresse</b> eintragen, so wie sie im Browser aufgerufen wird, z. B. <code>https://gotify.example.org</code> oder <code>http://192.168.1.10:8080</code> (ohne <code>/message</code> am Ende), und den Token. <b>Speichern</b> und „Gotify testen“ drücken.</li>
+        <li><b>Priorität:</b> Störungen gehen mit der eingestellten Priorität (Standard 8), „behoben“ mit 5, Hinweise mit 4. Die Gotify-App macht meist erst ab 8 einen Ton; unter „Alle Einstellungen (Experte)“ lässt sich das ändern.</li>
+        <li>Erreicht der Pi-Ager den Server nicht (z. B. Server nur im Heimnetz, Pi-Ager im Gäste-WLAN), steht der Grund unten unter „Zuletzt verschickt“.</li>
+      </ol>
+      {% endcall %}
+      {% call anleitung('Anleitung: Monitor64 einrichten') %}
+      <p>Monitor64 (Teil von Node64) überwacht den Pi-Ager von außen: Solange alles in Ordnung ist, meldet der Pi-Ager regelmäßig „up“. Bei einer angekreuzten Störung meldet er sofort „down“ mit dem Grund. Bleibt die Meldung ganz aus, weil Pi, Netz oder Strom weg sind, schlägt Monitor64 ebenfalls Alarm. Das kann keiner der anderen Kanäle.</p>
+      <ol>
+        <li>In Node64 unter <b>Monitor64</b> eine neue Prüfung anlegen und als Typ <b>Push</b> wählen. Name z. B. „Pi-Ager“.</li>
+        <li><b>Periode</b> etwa doppelt so lang wie der Herzschlag hier wählen: Herzschlag 5 min → Periode 10 min. Kürzer gibt Fehlalarme, wenn eine Meldung im WLAN verloren geht.</li>
+        <li>Benachrichtigungskanäle der Prüfung wählen (z. B. Gotify, E-Mail) und speichern.</li>
+        <li>Nach dem Speichern zeigt Monitor64 die <b>Push-Adresse</b>, sie endet auf <code>/api/push/&lt;Token&gt;</code>. Die ganze Adresse kopieren und oben eintragen. Sie wird nach dem Speichern nicht mehr angezeigt, weil sie den Token enthält.</li>
+        <li><b>Speichern</b> und „Monitor64 testen“ drücken. Die Prüfung muss in Monitor64 auf „up“ springen.</li>
+        <li>Welche Störungen „down“ auslösen, steht in der Tabelle „Ereignisse“ in der Spalte M64. Voreingestellt sind die echten Störungen (Grenzwerte, Sensorfehler, Kühlung, Netzausfall), keine Hinweise wie „Tabelle fertig“.</li>
+      </ol>
+      {% endcall %}
       {% call anleitung('Ereignisse und Summer') %}
       <p>Im Original gab es drei Tabellen: Ereignisse (Event), Systemfehler (Messenger) und Alarmarten (Alarm) mit Wiederholungen, Pause, Ein- und Aus-Zeit. Hier steht alles in einer Tabelle: je Ereignis die Kanäle ankreuzen und eine Summerart wählen. „kurz“ und „lang“ entsprechen den beiden Alarmarten des Originals (3× 0,5 s bzw. 3× 3 s), „bis quittiert“ piept so lange, bis die Störung vorbei ist oder auf der Übersicht quittiert wurde.</p>
       <p>Anders als im Original wirken Änderungen sofort nach dem Speichern, ein Neustart ist nicht nötig. Bei einem Systemfehler beendet sich das Programm nicht wie im Original: Alle Relais gehen aus, die Meldung „Fehler im Regelzyklus“ wird verschickt, und der Dienst versucht es im nächsten Messzyklus erneut. Einzelheiten stehen im Protokoll.</p>
       {% endcall %}
-      {% elif g.name == 'waagen' %}
-      <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard (kalibrieren)</a><a class="knopf" href="{{ url_for('system') }}#zubehoer">Tara und Anzeige unter System</a></div>
       {% elif g.name == 'fuehler' %}
       {% call anleitung('Anleitung: Fleischfühler und Stromsensor anschließen') %}
       <p><b>Fleischfühler:</b> An die vier Buchsen der Platine passen NTC-Fühler, wie sie auch das WLANThermo-Projekt verwendet. Für die niedrigen Temperaturen im Reifeschrank sind 100-kΩ-Fühler wegen der besseren Auflösung zu empfehlen, 1000-kΩ-Fühler funktionieren ebenfalls. Nicht belegte Buchsen auf „kein Fühler“ stellen.</p>
@@ -160,6 +180,43 @@
       {% endif %}
       </div>
     </div>
+    {% if g.name == 'sensoren' %}
+    <div class="karte abstand-oben" id="bluetooth">
+      <h2>MiThermometer suchen, flashen und einstellen</h2>
+      {% include 'teil_bluetooth.html' %}
+    </div>
+    {% elif g.name == 'wlan' %}
+    <div class="karte abstand-oben">
+      <h2>WLAN-Einrichtung</h2>
+      {% include 'teil_wlan.html' %}
+    </div>
+    {% elif g.name == 'waagen' %}
+    <div class="karte abstand-oben" id="waagen-bedienen">
+      <h2>Anzeige, Tara und Kalibrieren</h2>
+      {% include 'teil_waagen.html' %}
+    </div>
+    {% elif g.name == 'anbindung' %}
+    <div class="karte abstand-oben" id="kameras">
+      <h2>Webcam suchen</h2>
+      <p class="leise">Sucht angeschlossene USB-Kameras und das Kameramodul des Raspberry Pi. Netzwerkkameras (Bild-Adresse oder RTSP) oben bei „Webcam: Art“ wählen.</p>
+      <div class="knopfreihe"><button type="button" id="kamera-suchen">Kameras suchen</button>{% if werte.webcam_aktiv %} <a class="knopf" href="{{ url_for('webcam_bild') }}" target="_blank" rel="noopener">Testbild</a>{% endif %}</div>
+      <div class="tabelle-scroll"><table id="kamera-liste" hidden><thead><tr><th>Kamera</th><th>Art</th><th>Gerät</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="leise" id="kamera-leer" hidden>Keine Kamera gefunden. USB-Kamera einstecken bzw. das Flachbandkabel des Kameramoduls prüfen.</p>
+      {% call anleitung('Welche Kameras gehen?') %}
+      <ul>
+        <li><b>USB-Webcam</b> (UVC, praktisch jede Webcam): Gerät <code>/dev/video0</code>, bei mehreren <code>/dev/video2</code> usw. Bild über fswebcam wie im Original.</li>
+        <li><b>Kameramodul des Raspberry Pi</b> (Camera Module 1–3, HQ, auch Nachbauten mit Flachbandkabel): Gerät ist die Nummer der Kamera, meist 0. Bild über rpicam-still.</li>
+        <li><b>Netzwerkkamera mit Bild-Adresse</b>: Adresse, die ein JPEG liefert, z. B. <code>http://kamera/snapshot.jpg</code>, bei ESP32-CAM <code>http://kamera/capture</code>. Benutzer und Kennwort gehen als <code>http://benutzer:kennwort@kamera/…</code>.</li>
+        <li><b>Netzwerkkamera mit RTSP</b> (Reolink, Tapo, Hikvision, Dahua …): z. B. <code>rtsp://benutzer:kennwort@kamera:554/stream1</code>. Braucht ffmpeg (<code>sudo apt install ffmpeg</code>).</li>
+      </ul>
+      <p>„Licht beim Bild“ schaltet das Licht für ein paar Sekunden ein, wenn unter Licht und UV der Modus „Automatik“ gewählt ist.</p>
+      {% endcall %}
+    </div>
+    <div class="karte abstand-oben" id="display">
+      <h2>Nextion-Display: Firmware übertragen</h2>
+      {% include 'teil_display.html' %}
+    </div>
+    {% endif %}
     {% if g.name == 'benachrichtigung' %}
     <div class="karte abstand-oben">
       <h2>Testnachricht</h2>
@@ -187,4 +244,5 @@
   </div>
 </div>
 {% endblock %}
-{% block skript %}{% if g.name == 'betrieb' %}<script src="{{ url_for('static', filename='uebersicht.js') }}"></script>{% endif %}{% endblock %}
+{% block skript %}{% if g.name == 'betrieb' %}<script src="{{ url_for('static', filename='uebersicht.js') }}"></script>{% endif %}
+{% if g.name in ('sensoren', 'waagen', 'anbindung', 'wlan') %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endif %}{% endblock %}

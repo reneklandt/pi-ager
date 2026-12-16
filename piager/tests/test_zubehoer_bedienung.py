@@ -134,7 +134,8 @@ class BluetoothTest(unittest.TestCase):
             r = u.c.post('/system/bluetooth/suchen', json={}, headers={'X-CSRF': 'x'})
             self.assertTrue(r.get_json()['ok'])
             self.assertTrue(os.path.exists(os.path.join(os.environ['PIAGER_RUN'], 'bluetooth_suchen')))
-            self.assertEqual(len(u.c.get('/api/bluetooth').get_json()['geraete']), 1)
+            # Emulator legt zwei Beispielgeräte dazu (ATC_028A3B, Werksfirmware)
+            self.assertEqual(len(u.c.get('/api/bluetooth').get_json()['geraete']), 3)
             u.c.post('/system/bluetooth/uebernehmen', data={'csrf': 'x', 'mac': 'A4:C1:38:5E:21:7B', 'name': 'ATC_5E217B'})
             s = store.laden()['sensoren']
             self.assertEqual((s['mithermometer'], s['aussen']), ('ATC_5E217B', 'mithermometer'))

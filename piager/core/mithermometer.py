@@ -212,10 +212,13 @@ async def _lauschen(sekunden, rueckruf, alle=None):
             if alle:
                 alle(geraet.address.upper(), w['name'], werbung.rssi, w)
 
+    from . import mi_flash
     scanner = BleakScanner(detection_callback=gesehen)
     await scanner.start()
     try:
-        await asyncio.sleep(sekunden)
+        ende = time.monotonic() + sekunden
+        while time.monotonic() < ende and not mi_flash.auftrag_wartet():   # Flash-/Einstellauftrag: Adapter frei machen
+            await asyncio.sleep(min(1.0, max(0.0, ende - time.monotonic())))
     finally:
         await scanner.stop()
 
@@ -257,7 +260,12 @@ def dienst():
 
     ziel = [None]
     fehler = 0
+    from . import mi_flash
     while True:
+        a = mi_flash.auftrag_holen()                     # Pruefen, Einstellen, Firmware (Weboberflaeche)
+        if a:
+            mi_flash.ausfuehren(a)
+            continue
         ziel[0] = _gesucht()
         suche = _suche_bis()
         if not ziel[0] and suche <= time.time():

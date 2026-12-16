@@ -1,11 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Webcam (Original webcam.php mit fswebcam): Bild nur beim Aufruf, hoechstens alle 5 s neu."""
+"""
+Webcam (Original webcam.php mit fswebcam): Bild nur beim Aufruf, hoechstens alle 5 s neu.
+
+Neu gegenueber dem Original:
+  usb    USB-Kamera mit fswebcam (wie im Original)
+  picam  Kamera am Kamera-Anschluss des Pi (rpicam-still bzw. libcamera-still)
+  url    Netzwerkkamera mit Standbild-Adresse (HTTP/HTTPS, z. B. ESP32-CAM /capture)
+  rtsp   Netzwerkkamera mit Videostrom (ein Einzelbild per ffmpeg)
+Steht das Licht auf „Automatik: bei Schalter und Webcam-Bild“, geht es vor dem Bild kurz an.
+"""
+import glob
 import html
 import os
 import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
+import urllib.request
 
 from flask import Response, send_file
 
@@ -13,6 +25,8 @@ _lock = threading.Lock()
 PLATZHALTER = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#333"/>'
                '<text x="320" y="170" fill="#ddd" font-family="sans-serif" font-size="26" text-anchor="middle">{}</text>'
                '<text x="320" y="210" fill="#aaa" font-family="sans-serif" font-size="18" text-anchor="middle">{}</text></svg>')
+LICHT_SEKUNDEN = 15          # so lange bleibt das Licht fuer ein Bild an
+MAX_BILD = 8 * 1024 * 1024   # Standbild aus dem Netz hoechstens 8 MB
 
 
 def _platzhalter(z1, z2=''):
@@ -26,26 +40,157 @@ def _platzhalter(z1, z2=''):
     return Response(PLATZHALTER.format(html.escape(z1), html.escape(z2)), mimetype='image/svg+xml', headers={'Cache-Control': 'no-store'})
 
 
-def bild(einst, ziel):
+def ohne_zugangsdaten(adresse):
+    """rtsp://benutzer:pw@host/… -> rtsp://host/… (fuer Meldungen und Protokoll)"""
+    try:
+        t = urllib.parse.urlsplit(adresse)
+        if t.username or t.password:
+            return urllib.parse.urlunsplit((t.scheme, t.hostname + (f':{t.port}' if t.port else ''), t.path, '', ''))
+    except ValueError:
+        return '…'
+    return adresse.split('?')[0]
+
+
+def licht_fuer_bild(licht_einst, anbindung, zustand_lesen, befehl_senden, warten=time.sleep, uhr=time.monotonic):
+    """Licht-Automatik: vor dem Bild Licht kurz einschalten und warten, bis das Relais angezogen hat"""
+    if licht_einst.get('licht_modus') != 'automatik' or not anbindung.get('webcam_licht', True):
+        return False
+    if ((zustand_lesen() or {}).get('relais') or {}).get('licht'):
+        befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN)          # verlaengern
+        return True
+    befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN)
+    ende = uhr() + 12                        # Regeldienst arbeitet Befehle im Messtakt ab
+    while uhr() < ende:
+        warten(0.5)
+        if ((zustand_lesen() or {}).get('relais') or {}).get('licht'):
+            warten(1.5)                      # Leuchte und Belichtung der Kamera einschwingen lassen
+            return True
+    return False
+
+
+def _usb(einst, ziel):
+    if not shutil.which('fswebcam'):
+        return 'fswebcam fehlt', 'sudo apt install fswebcam'
+    geraet = einst.get('webcam_geraet') or '/dev/video0'
+    if not geraet.startswith('/dev/video') or not geraet[10:].isdigit():
+        return 'Gerät ungültig', geraet[:40]
+    r = subprocess.run(['fswebcam', '-q', '-d', geraet, '-r', einst.get('webcam_aufloesung') or '1280x720',
+                        '--jpeg', '85', '-S', '5', '--no-banner', ziel],
+                       capture_output=True, text=True, timeout=30)
+    if r.returncode != 0 or not os.path.exists(ziel):
+        return 'Keine Kamera', (r.stderr or '').strip()[:60]
+    return None
+
+
+def _picam(einst, ziel):
+    prog = shutil.which('rpicam-still') or shutil.which('libcamera-still')
+    if not prog:
+        return 'rpicam-still fehlt', 'sudo apt install rpicam-apps'
+    nr = str(einst.get('webcam_geraet') or '0')
+    nr = nr if nr.isdigit() else '0'
+    b, h = (einst.get('webcam_aufloesung') or '1280x720').split('x')
+    r = subprocess.run([prog, '-n', '--camera', nr, '--width', b, '--height', h, '-t', '1500', '-q', '85',
+                        '-o', ziel], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0 or not os.path.exists(ziel):
+        return 'Keine Kamera', (r.stderr or '').strip().splitlines()[-1][:60] if r.stderr.strip() else ''
+    return None
+
+
+def _url(einst, ziel):
+    adresse = (einst.get('webcam_adresse') or '').strip()
+    if not adresse.startswith(('http://', 'https://')):
+        return 'Adresse fehlt', 'http://… oder https://…'
+    t = urllib.parse.urlsplit(adresse)
+    anfrage = urllib.request.Request(urllib.parse.urlunsplit((t.scheme, t.hostname + (f':{t.port}' if t.port else ''),
+                                                               t.path, t.query, '')))
+    if t.username:
+        import base64
+        anfrage.add_header('Authorization', 'Basic ' + base64.b64encode(
+            f'{urllib.parse.unquote(t.username)}:{urllib.parse.unquote(t.password or "")}'.encode()).decode())
+    try:
+        with urllib.request.urlopen(anfrage, timeout=15) as a:
+            daten = a.read(MAX_BILD + 1)
+    except Exception as e:
+        return 'Kamera antwortet nicht', f'{ohne_zugangsdaten(adresse)[:40]}: {type(e).__name__}'
+    if len(daten) > MAX_BILD or not daten.startswith(b'\xff\xd8'):
+        return 'Kein JPEG-Bild', ohne_zugangsdaten(adresse)[:60]
+    with open(ziel, 'wb') as f:
+        f.write(daten)
+    return None
+
+
+def _rtsp(einst, ziel):
+    adresse = (einst.get('webcam_adresse') or '').strip()
+    if not adresse.startswith(('rtsp://', 'rtsps://')):
+        return 'Adresse fehlt', 'rtsp://…'
+    if not shutil.which('ffmpeg'):
+        return 'ffmpeg fehlt', 'sudo apt install ffmpeg'
+    r = subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-rtsp_transport', 'tcp', '-i', adresse,
+                        '-frames:v', '1', '-q:v', '3', '-y', ziel], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0 or not os.path.exists(ziel):
+        return 'Kein Bild vom Videostrom', ohne_zugangsdaten(adresse)[:60]
+    return None
+
+
+ARTEN = {'usb': _usb, 'picam': _picam, 'url': _url, 'rtsp': _rtsp}
+
+
+def bild(einst, ziel, licht=None):
+    """einst: Einstellungen „anbindung“; licht: Funktion ohne Argumente, die bei Bedarf das Licht einschaltet"""
     if os.environ.get('PIAGER_HARDWARE') == 'sim':
         return _platzhalter('Simulation', 'hier erscheint das Bild der Webcam')
-    if not shutil.which('fswebcam'):
-        return _platzhalter('fswebcam fehlt', 'sudo apt install fswebcam')
+    art = einst.get('webcam_art') or 'usb'
+    if art not in ARTEN:
+        return _platzhalter('Art unbekannt', art[:40])
     with _lock:
         try:
             frisch = time.time() - os.path.getmtime(ziel) < 5
         except OSError:
             frisch = False
         if not frisch:
-            geraet = einst.get('webcam_geraet') or '/dev/video0'
-            if not geraet.startswith('/dev/video') or not geraet[10:].isdigit():
-                return _platzhalter('Gerät ungültig', geraet[:40])
-            r = subprocess.run(['fswebcam', '-q', '-d', geraet, '-r', einst.get('webcam_aufloesung') or '1280x720',
-                                '--jpeg', '85', '-S', '5', '--no-banner', ziel + '.tmp.jpg'],
-                               capture_output=True, text=True, timeout=30)
-            if r.returncode != 0 or not os.path.exists(ziel + '.tmp.jpg'):
-                return _platzhalter('Keine Kamera', (r.stderr or '').strip()[:60])
-            os.replace(ziel + '.tmp.jpg', ziel)
+            if licht:
+                try:
+                    licht()
+                except Exception:
+                    pass                     # ohne Licht trotzdem ein Bild
+            tmp = ziel + '.tmp.jpg'
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            try:
+                fehler = ARTEN[art](einst, tmp)
+            except subprocess.TimeoutExpired:
+                fehler = ('Kamera antwortet nicht', 'Zeitüberschreitung')
+            if fehler:
+                return _platzhalter(*fehler)
+            os.replace(tmp, ziel)
     antwort = send_file(ziel, mimetype='image/jpeg', max_age=0)
     antwort.headers['Cache-Control'] = 'no-store'
     return antwort
+
+
+def kameras_suchen(ausfuehren=subprocess.run):
+    """angeschlossene Kameras: USB (/dev/video* mit Namen) und Pi-Kameras (rpicam-hello --list-cameras)"""
+    gefunden = []
+    for pfad in sorted(glob.glob('/sys/class/video4linux/video*'), key=lambda p: int(p.rsplit('video', 1)[1] or 0)):
+        nr = pfad.rsplit('video', 1)[1]
+        try:
+            name = open(os.path.join(pfad, 'name')).read().strip()
+            index = open(os.path.join(pfad, 'index')).read().strip()
+        except OSError:
+            continue
+        # Pi-interne Geraete (Codec, ISP, unicam) sind keine Webcams; je USB-Kamera nur der erste Knoten
+        if index != '0' or any(x in name.lower() for x in ('bcm2835', 'unicam', 'rpivid', 'pispbe', 'rp1-cfe')):
+            continue
+        gefunden.append({'art': 'usb', 'geraet': f'/dev/video{nr}', 'name': name})
+    prog = shutil.which('rpicam-hello') or shutil.which('libcamera-hello')
+    if prog:
+        try:
+            r = ausfuehren([prog, '--list-cameras', '-n'], capture_output=True, text=True, timeout=20)
+            for zeile in (r.stdout or '').splitlines():
+                zeile = zeile.strip()
+                if zeile[:1].isdigit() and ':' in zeile:
+                    nr, rest = zeile.split(':', 1)
+                    gefunden.append({'art': 'picam', 'geraet': nr.strip(), 'name': rest.strip().split('[')[0].strip()})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return gefunden

@@ -354,12 +354,18 @@ def erzeugen():
         z['alter'] = round(time.time() - z['zeit'], 1) if z.get('zeit') and not z.get('simulation') else 0
         return jsonify(z)
 
+    def _zeitfenster():
+        """Zeitraum der Diagramme: ?stunden=… (0,25 h bis 400 Tage), optional ?bis=<Unixzeit> (Standard: jetzt)"""
+        stunden = min(24 * 400, max(0.25, request.args.get('stunden', 24, type=float)))
+        jetzt = (austausch.zustand_lesen() or {}).get('zeit') or time.time()
+        bis = request.args.get('bis', type=float)
+        bis = jetzt if not bis or bis > jetzt else max(bis, jetzt - 24 * 3600 * 800)
+        return stunden, bis
+
     @app.route('/api/verlauf')
     @lesen_noetig
     def api_verlauf():
-        stunden = min(24 * 400, max(1, request.args.get('stunden', 24, type=float)))
-        z = austausch.zustand_lesen() or {}
-        bis = z.get('zeit') or time.time()
+        stunden, bis = _zeitfenster()
         try:
             v = verlauf.Verlauf()
             daten = v.lesen(bis - stunden * 3600, bis, punkte=800)
@@ -373,8 +379,7 @@ def erzeugen():
     @app.route('/diagramme/csv')
     @lesen_noetig
     def verlauf_csv():
-        stunden = min(24 * 400, max(1, request.args.get('stunden', 24, type=float)))
-        bis = (austausch.zustand_lesen() or {}).get('zeit') or time.time()
+        stunden, bis = _zeitfenster()
         try:
             daten = verlauf.Verlauf().lesen(bis - stunden * 3600, bis, punkte=10 ** 9)
         except Exception:
@@ -457,8 +462,15 @@ def erzeugen():
                 elif f.name in request.form:
                     eingabe[f.name] = request.form[f.name]
             try:
+                vorher = store.laden()[g.name]
                 store.aendern({g.name: eingabe})
                 flash('Gespeichert. Der Regeldienst übernimmt die Werte sofort.')
+                if g.name == 'wlan' and eingabe.get('land') and eingabe['land'] != vorher.get('land') \
+                        and os.environ.get('PIAGER_HARDWARE') != 'sim':
+                    try:
+                        _wlan_auftrag('land', land=eingabe['land'])
+                    except ValueError as e:
+                        flash(f'Ländercode nicht gesetzt: {e}')
                 return redirect(request.full_path.rstrip('?'))
             except store.Fehler as e:
                 fehler = {k.split('.', 1)[1]: v for k, v in e.felder.items()}
@@ -467,7 +479,67 @@ def erzeugen():
             werte = dict(werte, **{k: v for k, v in eingabe.items() if schema.feld(g.name, k).typ != 'secret'})
         alle = request.args.get('alle') == '1' or request.cookies.get('experte') == '1'
         return render_template('einstellungen.html', seite='einstellungen', g=g, werte=werte, fehler=fehler,
-                               alle=alle, felder={f.name: f for f in g.felder}, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen())
+                               alle=alle, felder={f.name: f for f in g.felder}, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen(),
+                               **_werkzeug_kontext(g.name))
+
+    def _wlan_auftrag(unter, **werte):
+        from ..werkzeuge import wlan
+        auftrag_ablegen('wlan', unter=unter, **werte)
+        alt = wlan.ergebnis_lesen(_update_dir())
+        wlan.ergebnis_schreiben(_update_dir(), **dict(alt, unter=unter, laeuft=True, ok=None,
+                                                      text={'suchen': 'Suche Netze …', 'verbinden': 'Verbinde …',
+                                                            'vergessen': 'Lösche …', 'land': 'Setze Ländercode …'}[unter]))
+
+    @app.route('/wlan/<unter>', methods=['POST'])
+    @login_noetig
+    def wlan_auftrag(unter):
+        from ..werkzeuge import wlan
+        if unter not in ('suchen', 'verbinden', 'vergessen'):
+            abort(404)
+        w = request.get_json(silent=True) or {}
+        werte = {k: str(w.get(k, ''))[:200] for k in ('ssid', 'kennwort', 'name') if w.get(k)}
+        werte.update(sae=bool(w.get('sae')), versteckt=bool(w.get('versteckt')))
+        if os.environ.get('PIAGER_HARDWARE') == 'sim':
+            text = {'suchen': f'{len(wlan.SIM_NETZE)} Netze gefunden.', 'verbinden': f'Simulation: verbunden mit „{werte.get("ssid", "")}“.',
+                    'vergessen': f'Simulation: „{werte.get("name", "")}“ vergessen.'}[unter]
+            return jsonify({'ok': True, 'ergebnis': {'laeuft': False, 'ok': True, 'text': text, 'netze': wlan.SIM_NETZE,
+                                                      'zustand': wlan.simulation(), 'zeit': time.time()}})
+        try:
+            _wlan_auftrag(unter, **werte)
+        except ValueError as e:
+            return jsonify({'ok': False, 'fehler': str(e)}), 400
+        return jsonify({'ok': True})
+
+    @app.route('/api/wlan')
+    @login_noetig
+    def wlan_api():
+        from ..werkzeuge import wlan
+        if os.environ.get('PIAGER_HARDWARE') == 'sim':
+            return jsonify({'zustand': wlan.simulation(), 'netze': [], 'laeuft': False})
+        e = wlan.ergebnis_lesen(_update_dir()) if os.path.isdir(_update_dir()) else {}
+        if not e.get('laeuft') and wlan.vorhanden():
+            try:
+                e['zustand'] = wlan.zustand()          # lesen geht ohne root
+            except wlan.Fehler as f:
+                e.setdefault('fehler_zustand', str(f))
+        e['nmcli'] = wlan.vorhanden() or bool(e.get('zustand'))
+        e['bereit'] = os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK)
+        return jsonify(e)
+
+    def _werkzeug_kontext(gruppe):
+        """was die Werkzeug-Teile (Bluetooth, Waagen, Display) auf den Einstellungsseiten brauchen"""
+        if gruppe not in ('sensoren', 'waagen', 'anbindung'):
+            return {}
+        e = store.laden()
+        k = {'e': e}
+        if gruppe == 'sensoren':
+            k['bluetooth'] = mithermometer.liste_lesen()
+        if gruppe == 'anbindung':
+            from ..werkzeuge import update as upd
+            k.update(display_typen=upd.DISPLAY_TYPEN, update_status=update_status(),
+                     update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
+                     display_fw=bool(upd.eingebaute_firmware(e['anbindung'].get('display_typ'))))
+        return k
 
     @app.route('/benachrichtigung/test/<kanal>', methods=['POST'])
     @login_noetig
@@ -597,7 +669,7 @@ def erzeugen():
         if os.path.exists(os.path.join(d, 'auftrag.json')):
             raise ValueError('Es läuft bereits ein Auftrag.')
         tmp = os.path.join(d, '.auftrag.tmp')
-        with open(tmp, 'w') as f:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:   # kann ein WLAN-Kennwort enthalten
             json.dump(dict(extra, aktion=aktion, zeit=time.time()), f)
         os.replace(tmp, os.path.join(d, 'auftrag.json'))
 
@@ -705,7 +777,7 @@ def erzeugen():
             flash('Firmware wird auf das Display übertragen (einige Minuten). Der Fortschritt steht unten beim Display.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + '#zubehoer')
+        return redirect(_weiter(url_for('system') + '#display'))
 
     # ---- Waagen-Wizard (Original scale_wizzard.php / calibrate_scale.php)
     @app.route('/system/waage')
@@ -731,6 +803,11 @@ def erzeugen():
     @login_noetig
     def bluetooth_suchen():
         mithermometer.suche_anfordern()
+        if os.environ.get('PIAGER_HARDWARE') == 'sim':        # Emulator: zwei Beispielgeraete
+            li = mithermometer.Liste()
+            li.merken('A4:C1:38:02:8A:3B', 'ATC_028A3B', -71, {'temperatur': 3.4, 'feuchte': 71.2, 'akku_v': 2.95})
+            li.merken('A4:C1:38:55:12:9F', 'LYWSD03MMC', -80)
+            li.ablegen(sofort=True)
         if request.is_json:
             return jsonify({'ok': True, 'dauer': mithermometer.SUCHDAUER})
         flash(f'Suche läuft {mithermometer.SUCHDAUER} Sekunden.')
@@ -744,7 +821,7 @@ def erzeugen():
         kennung = name if name.upper().startswith('ATC_') and mithermometer.adresse(name) else mithermometer.adresse(mac)
         if not kennung:
             flash('Ungültiges Gerät.', 'fehler')
-            return redirect(url_for('system') + '#bluetooth')
+            return redirect(_weiter(url_for('system') + '#bluetooth'))
         sen = store.laden()['sensoren']
         neu = {'mithermometer': kennung}
         if 'mithermometer' not in (sen.get('innen'), sen.get('aussen')):
@@ -757,7 +834,31 @@ def erzeugen():
         else:
             flash(f'„{kennung}“ eingetragen. Die Werte erscheinen nach spätestens einer Minute.')
         store.aendern({'sensoren': neu})
-        return redirect(url_for('system') + '#bluetooth')
+        return redirect(_weiter(url_for('system') + '#bluetooth'))
+
+    def _weiter(standard):
+        """Ruecksprung auf die Seite, von der das Formular kam (nur eigene Pfade)"""
+        w = request.form.get('weiter', '')
+        return w if w.startswith('/') and not w.startswith('//') and '\\' not in w else standard
+
+    @app.route('/sensoren/mi/<aktion>', methods=['POST'])
+    @login_noetig
+    def mi_auftrag(aktion):
+        from ..core import mi_flash
+        werte = request.get_json(silent=True) or request.form
+        try:
+            mi_flash.auftrag_ablegen(aktion, werte.get('mac', ''))
+        except ValueError as e:
+            return jsonify({'ok': False, 'fehler': str(e)}), 400
+        if os.environ.get('PIAGER_HARDWARE') == 'sim':
+            mi_flash.simulieren(mi_flash.auftrag_holen())
+        return jsonify({'ok': True})
+
+    @app.route('/api/mi_status')
+    @login_noetig
+    def mi_status_api():
+        from ..core import mi_flash
+        return jsonify(mi_flash.status_lesen() or {})
 
     @app.route('/webcam.jpg')
     @lesen_noetig
@@ -766,7 +867,17 @@ def erzeugen():
         if not an.get('webcam_aktiv'):
             abort(404)
         sprache_waehlen()
-        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'))
+        e = store.laden()
+        licht = lambda: webcam.licht_fuer_bild(e['licht'], an, austausch.zustand_lesen, austausch.befehl_senden)
+        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'), licht=licht)
+
+    @app.route('/api/kameras')
+    @login_noetig
+    def kameras_api():
+        if os.environ.get('PIAGER_HARDWARE') == 'sim':
+            return jsonify({'kameras': [{'art': 'usb', 'geraet': '/dev/video0', 'name': 'Simulation: USB-Kamera'},
+                                        {'art': 'picam', 'geraet': '0', 'name': 'Simulation: imx708'}]})
+        return jsonify({'kameras': webcam.kameras_suchen()})
 
     @app.route('/system/auftrag/<aktion>', methods=['POST'])
     @login_noetig

@@ -413,3 +413,27 @@ details.einklappbar-karte[open] > summary { margin-bottom: .8rem; }
   .zubehoer-liste li > span:not(.status-punkt) { grid-column: 2 / 4; grid-row: 2; font-size: .9rem; }
 }
 form.einstellungen { margin-top: .9rem; }
+/* Werkzeuge auf den Einstellungsseiten: MiThermometer, Kameras, WLAN */
+.bt-aktionen { white-space: nowrap; }
+.bt-aktionen form { display: inline; }
+.mi-werkzeug { border: 1px solid var(--linie); border-radius: 10px; padding: .6rem .8rem; margin-top: .8rem; }
+.mi-werkzeug h3 { margin-top: 0; }
+.mi-info td:first-child { color: var(--leise); padding-right: 1rem; }
+.wlan-verbinden { border: 1px solid var(--linie); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; display: grid; gap: .5rem; max-width: 32rem; }
+.wlan-verbinden h3 { margin: 0; }
+.wlan-verbinden label { display: grid; gap: .2rem; }
+.wlan-verbinden label.haken { display: flex; gap: .4rem; align-items: center; }
+#wlan h3 { margin-top: 1rem; }
+/* Diagrammseite: kompakte Steuerung */
+.diagramm-steuerung { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; }
+.diagramm-steuerung label { display: inline-flex; gap: .4rem; align-items: center; }
+.knopfgruppe { display: inline-flex; }
+.knopfgruppe > button { border-radius: 0; margin: 0; }
+.knopfgruppe > button:first-child { border-radius: 999px 0 0 999px; }
+.knopfgruppe > button:last-child { border-radius: 0 999px 999px 0; }
+.knopfgruppe > button + button { border-left-width: 0; }
+.zeitraum-eigen { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; margin-top: .6rem; }
+.zeitraum-eigen[hidden] { display: none; }
+.zeitraum-eigen label { display: inline-flex; gap: .3rem; align-items: center; }
+.zeitraum-eigen input.kurz { width: 4.5rem; }
+canvas.diagramm.hoch { height: 380px; }

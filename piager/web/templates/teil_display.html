@@ -1,0 +1,36 @@
+{% from 'makros.html' import hilfe, anleitung %}
+{# Nextion-Firmware übertragen – auf System → Zubehör und unter Einstellungen → MQTT, Webcam, Display #}
+    {% set dtyp = e.anbindung.display_typ|int %}
+    {% set dlauf = update_status and update_status.phase == 'display' and update_status.ok is none %}
+    <div class="fw-fortschritt" id="display-fortschritt"{% if not (update_status and update_status.fortschritt is defined) %} hidden{% endif %}>
+      <progress max="100" value="{{ update_status.fortschritt if update_status and update_status.fortschritt is defined else 0 }}"></progress>
+      <span>{{ update_status.text if update_status and update_status.fortschritt is defined else '' }}</span>
+    </div>
+    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (Einstellungen → MQTT, Webcam, Display). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
+    {% if update_bereit %}
+    <form method="post" action="{{ url_for('display_firmware') }}" class="knopfreihe" data-bestaetigen="Mitgelieferte Firmware übertragen? Das dauert 3 bis 10 Minuten, das Display ist solange dunkel. Die Regelung läuft weiter. Währenddessen nicht den Strom trennen.">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#display"><input type="hidden" name="quelle" value="eingebaut">
+      <label>Display-Typ <select name="typ">{% for n, t in display_typen|dictsort %}<option value="{{ n }}"{{ ' selected' if n == dtyp }}>{{ t }}</option>{% endfor %}</select></label>
+      <button class="haupt"{{ ' disabled' if dlauf }}>Firmware übertragen</button>
+    </form>
+    {% if not display_fw %}<p class="leise klein">Für den eingestellten Typ ist keine Firmware mitgeliefert, nur eine eigene Datei.</p>{% endif %}
+    <details><summary>Eigene Firmware-Datei übertragen</summary>
+      <form method="post" action="{{ url_for('display_firmware') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Eigene Firmware übertragen? Das dauert einige Minuten, das Display ist solange dunkel.">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#display"><input type="file" name="firmware" accept=".tft,.zip" required><button>Übertragen</button>
+      </form>
+      <p class="leise klein">.tft-Datei oder, wie im Original, eine .zip mit pi-ager.tft.</p>
+    </details>
+    {% else %}<p class="leise">Übertragen geht erst, wenn der Update-Dienst eingerichtet ist (siehe INSTALLATION.md).</p>{% endif %}
+    {% call anleitung('Anleitung: Nextion-Display anschließen und Firmware übertragen') %}
+    <p>Wie im Original unter Admin → „Nextion Display Firmware“. Die Firmware des Originals für alle sechs Display-Typen ist im Pi-Ager enthalten, es muss nichts heruntergeladen werden.</p>
+    <ol>
+      <li><b>Typ bestimmen:</b> Er steht auf der Rückseite des Displays, zum Beispiel NX3224T028. K = Enhanced, F = Discovery, T = Basic; 024 = 2,4 Zoll, 028 = 2,8 Zoll.</li>
+      <li><b>Anschließen</b> bei ausgeschaltetem Pi am Display-Anschluss der Platine (serielle Schnittstelle, GPIO 14/15 und 5 V). Die serielle Konsole hat das Installationsskript bereits abgeschaltet.</li>
+      <li>Unter <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen → MQTT, Webcam, Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
+      <li>Hier den Typ prüfen und „Firmware übertragen“ drücken. Die Übertragung läuft mit 115200 Baud und dauert je nach Typ etwa 3 bis 10 Minuten. Der Balken zeigt den Fortschritt in Prozent wie im Original, das Display startet danach neu. Meldet das Display ein anderes Modell als eingestellt, bricht der Pi-Ager vor dem Übertragen ab. Einzelheiten stehen unter Protokoll → Update.</li>
+      <li>Während der Übertragung nicht den Strom trennen. Bricht sie ab, einfach erneut starten. Das Display wartet bis dahin im Update-Modus.</li>
+    </ol>
+    <p>Anders als im Original läuft die Regelung während der Übertragung weiter. Angehalten wird nur der Display-Dienst. Die Seite darf man verlassen.</p>
+    <p><b>Ohne Pi:</b> Die .tft-Datei auf eine leere microSD-Karte (FAT32) kopieren, die Karte bei ausgeschaltetem Display einstecken und einschalten. Nach „Update successed“ ausschalten, die Karte ziehen, wieder einschalten.</p>
+    <p><b>Eigene Firmware</b> (wie im Original): Die Vorlage pi-ager.HMI liegt im Original-Projekt unter var/www/nextion. Im Nextion Editor ändern und über „File → TFT file output“ als .tft speichern. Hochladen als .tft oder, wie im Original, als .zip mit pi-ager.tft. <b>Achtung:</b> Die Seiten und Bedienelemente dürfen ihre Namen und Nummern nicht ändern, sonst passt die Firmware nicht mehr zum Programm.</p>
+    {% endcall %}

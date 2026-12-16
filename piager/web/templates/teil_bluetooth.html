@@ -1,0 +1,48 @@
+{% from 'makros.html' import hilfe, anleitung %}
+{# Bluetooth-Suche, MiThermometer prüfen/einstellen/flashen – System → Zubehör und Einstellungen → Sensoren #}
+    <p>{% set mi = e.sensoren.mithermometer %}{% if 'mithermometer' in (e.sensoren.innen, e.sensoren.aussen) %}Eingestellt: <b>{{ mi or 'kein Name' }}</b> {% if e.sensoren.innen == 'mithermometer' %}als Sensor innen{% else %}als Sensor außen{% endif %}{% else %}<span class="leise">Nicht verwendet</span>{% endif %}</p>
+    {% set bt = bluetooth or {} %}
+    <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>
+    <div class="hinweis fehler" id="bt-fehler"{% if not bt.fehler %} hidden{% endif %}>{{ bt.fehler or '' }}</div>
+    <div class="tabelle-scroll"><table id="bt-liste">
+      <thead><tr><th>Name</th><th>Adresse</th><th>Werte</th><th>Signal</th><th></th></tr></thead>
+      <tbody>{% for g in bt.geraete or [] %}
+        <tr><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span></td>
+          <td><code>{{ g.mac }}</code></td>
+          <td>{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
+          <td>{{ g.rssi }} dBm</td>
+          <td class="bt-aktionen">{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#bluetooth"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein">Übernehmen</button></form>{% endif %}
+            {% if g.art in ('mi', 'werk') %}<button type="button" class="klein" data-mi-oeffnen="{{ g.mac }}" data-name="{{ g.name }}">Firmware und Einstellung</button>{% endif %}</td></tr>
+      {% else %}<tr class="leer-zeile"><td colspan="5" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="mi-werkzeug" id="mi-werkzeug" hidden>
+      <h3>MiThermometer <span id="mi-name"></span> <code id="mi-mac"></code></h3>
+      <p id="mi-text"></p>
+      <div class="fw-fortschritt" id="mi-fortschritt" hidden><progress max="100" value="0"></progress><span></span></div>
+      <table class="mi-info" id="mi-info" hidden><tbody>
+        <tr><td>Firmware</td><td data-mi-feld="firmware"></td></tr>
+        <tr><td>Gerät</td><td data-mi-feld="hardware"></td></tr>
+        <tr><td>Werbeformat</td><td data-mi-feld="werbeformat"></td></tr>
+      </tbody></table>
+      <div class="knopfreihe">
+        <button type="button" data-mi="pruefen">Erneut prüfen</button>
+        <button type="button" data-mi="einstellen" hidden>Werbeformat auf pvvx (custom) stellen</button>
+        <button type="button" class="haupt" data-mi="flashen" hidden>Firmware aktualisieren</button>
+      </div>
+      <p class="leise klein">Der Pi verbindet sich dafür kurz per Bluetooth mit dem Sensor; solange kommen keine Messwerte (höchstens einige Minuten, beim Flashen etwa 3 bis 6 Minuten). Mitgeliefert ist die pvvx-Firmware 5.9 für den LYWSD03MMC. Sensoren mit Xiaomi-Werksfirmware flasht man einmalig mit dem Browser-Flasher (Anleitung unten), danach geht alles hier.</p>
+    </div>
+    <p class="leise klein">Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Übernehmen“ trägt den Sensor unter Einstellungen → Sensoren ein und macht ihn zum Außensensor, falls noch keiner gewählt ist.</p>
+    {% call anleitung('Anleitung: Xiaomi MiThermometer einrichten') %}
+    <p>Wie im Original: Der „Mi Temperature and Humidity Monitor 2“ (LYWSD03MMC) braucht eine eigene Firmware, dann sendet er seine Werte per Bluetooth. Er kann innen oder außen eingesetzt werden, auch zusätzlich zu jedem Kabelsensor.</p>
+    <ol>
+      <li>Auf einem Android-Handy oder -Tablet in Chrome die Seite <a href="https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html" target="_blank" rel="noopener">TelinkMiFlasher</a> öffnen. Mit PC-Browsern zeigt das Flashtool oft falsche Masken, im Forum hat es zuverlässig nur mit Android geklappt. iPhone und Firefox können kein Web-Bluetooth.</li>
+      <li>Batterie in den Sensor einlegen und ihn nahe ans Gerät legen. „Connect“ drücken und im Fenster das Gerät (zum Beispiel LYWSD03MMC) wählen.</li>
+      <li>Nach dem Verbinden erscheint „Do Activation“. Drücken, damit der Schlüssel des Sensors ausgelesen wird.</li>
+      <li>Die Schaltfläche „Custom Firmware ver x.x“ drücken, dann „Start Flashing“. Das dauert etwa eine Minute, dabei nicht unterbrechen.</li>
+      <li>Danach neu verbinden. Der Sensor heißt jetzt <b>ATC_xxxxxx</b>, wobei xxxxxx die letzten drei Bytes der MAC-Adresse sind (die ersten drei sind immer A4:C1:38). Den Namen notieren. Er steht auch in Apps wie nRF Connect oder BLE Scanner.</li>
+      <li>In den Einstellungen des Flashers als Werbeformat „Custom“ (wie im Original) oder „BTHome“ ohne Verschlüsselung wählen und „Send Config“ drücken. Danach unbedingt „Disconnect“ drücken: Solange das Flashtool verbunden ist, sendet der Sensor keine Werte.</li>
+      <li>Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Übernehmen“ drücken, fertig. Von Hand geht es auch: unter <a href="{{ url_for('einstellungen', gruppe='sensoren') }}">Einstellungen → Sensoren</a> den Namen bei „MiThermometer“ eintragen (oder die MAC) und bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen. Nach spätestens einer Minute erscheinen die Werte.</li>
+    </ol>
+    <p><b>Flashen klappt nicht?</b> Neuere Sensoren mit der Werksfirmware 2.1.1_0159 brauchen laut Forum einen anderen Weg. Dann auf der Projektseite des Flashers oder im Pi-Ager-Thema des Grillsportvereins nachsehen. Zeigt der Pi-Ager unsinnige Feuchtewerte (etwa 100 % oder 21 %), ist meist das Werbeformat falsch eingestellt.</p>
+    <p><b>Prüfen:</b> „Geräte suchen“ oben oder auf der Kommandozeile <code>sudo piager-mi-suchen</code> zeigt 30 Sekunden lang alle Sensoren in Reichweite mit Name, Werten und Akku. Werte, die älter als 2 Minuten sind, gelten als Sensorausfall. Ein Kühlschrank aus Metall dämpft Bluetooth stark, deshalb den Pi möglichst nahe am Schrank aufstellen.</p>
+    {% endcall %}

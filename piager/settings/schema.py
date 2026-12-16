@@ -48,6 +48,9 @@ class Gruppe:
 from ..core.sensoren import TYPEN as SENSOREN   # noqa: E402  (nur Datentabelle, keine Hardware)
 from ..core.fuehler import AUSWAHL as FUEHLER_ALLE, AUSWAHL_THERMO as FUEHLER_THERMO   # noqa: E402
 
+from ..werkzeuge.wlan import LAENDER as _LAENDER   # noqa: E402  (nur Datentabelle)
+WLAN_LAENDER = tuple((c, f'{n} ({c})') for c, n in _LAENDER)
+
 MODI = ((0, 'Kühlen'), (1, 'Kühlen mit Befeuchten'), (2, 'Heizen mit Befeuchten'),
         (3, 'Automatik mit Befeuchten'), (4, 'Automatik mit Be- und Entfeuchten'))
 
@@ -221,11 +224,15 @@ GRUPPEN = (
            (
                Feld('licht_modus', 'choice', 'aus', 'Licht', auswahl=(('aus', 'aus'), ('an', 'dauerhaft an'),
                                                                       ('zyklus', 'Automatik im Zyklus'),
-                                                                      ('uhrzeit', 'Automatik ab Uhrzeit')),
+                                                                      ('uhrzeit', 'Automatik ab Uhrzeit'),
+                                                                      ('automatik', 'Automatik: bei Schalter und Webcam-Bild')),
                     hilfe='Aus und dauerhaft an gelten, bis hier etwas anderes eingestellt wird. Automatik im Zyklus: '
                           'Laufzeit und Pause wechseln sich ab. Automatik ab Uhrzeit: täglich zur Startzeit für die '
-                          'Laufzeit. Oben auf dieser Seite und unter Betrieb lässt sich das Licht außerdem für eine Zeit '
-                          'von Hand schalten.'),
+                          'Laufzeit. Automatik bei Schalter und Webcam-Bild (neu): Das Licht ist aus und geht nur an, '
+                          'solange der Schalter (meist die Tür) es verlangt – wie unter „Licht und Schalter“ eingestellt, bei '
+                          '„unabhängig vom Schalter“ an, wenn der Schalter offen ist – '
+                          'und für jedes Bild der Webcam einige Sekunden. Oben auf dieser Seite lässt sich das Licht '
+                          'außerdem für eine Zeit von Hand schalten.'),
                Feld('licht_ein', 'int', 0, 'Licht Laufzeit', min=0, max=1440, einheit='min',
                     legacy='light_duration', legacy_faktor=1 / 60),
                Feld('licht_aus', 'int', 1440, 'Licht Pause', min=0, max=1440, einheit='min',
@@ -471,9 +478,26 @@ GRUPPEN = (
                Feld('mqtt_praefix', 'str', '', 'MQTT: Name vor /status', experte=True,
                     hilfe='Leer = Rechnername wie im Original (z. B. pi-ager/status/…).'),
                Feld('webcam_aktiv', 'bool', False, 'Webcam',
-                    hilfe='USB-Kamera (fswebcam) für einen Blick in den Schrank, auf Übersicht und System. '
-                          'Ein Bild wird nur beim Aufruf aufgenommen.'),
-               Feld('webcam_geraet', 'str', '/dev/video0', 'Webcam: Gerät', experte=True),
+                    hilfe='Kamera für einen Blick in den Schrank, auf Übersicht und System. Ein Bild wird nur beim '
+                          'Aufruf aufgenommen, höchstens alle 5 Sekunden.'),
+               Feld('webcam_art', 'choice', 'usb', 'Webcam: Art',
+                    auswahl=(('usb', 'USB-Kamera (wie im Original, fswebcam)'),
+                             ('picam', 'Raspberry-Pi-Kamera (Flachbandkabel, rpicam-still)'),
+                             ('url', 'Netzwerkkamera: Standbild-Adresse (HTTP)'),
+                             ('rtsp', 'Netzwerkkamera: Videostrom (RTSP, ffmpeg)')),
+                    hilfe='Neu: Außer USB-Kameras gehen die Kamera am Kamera-Anschluss des Pi (Kameramodul 1 bis 3, '
+                          'HQ, auch Nachbauten mit libcamera-Treiber) und Netzwerkkameras. Unten auf dieser Seite '
+                          'zeigt „Kameras suchen“, was am Pi angeschlossen ist.'),
+               Feld('webcam_geraet', 'str', '/dev/video0', 'Webcam: Gerät',
+                    hilfe='Bei USB-Kameras /dev/video0, /dev/video1 … („Kameras suchen“ unten). Bei der Pi-Kamera die '
+                          'Nummer der Kamera, meist 0.'),
+               Feld('webcam_adresse', 'str', '', 'Webcam: Adresse',
+                    hilfe='Standbild: z. B. http://192.168.x.y/snapshot.jpg oder bei ESP32-CAM http://…/capture. '
+                          'Videostrom: z. B. rtsp://192.168.x.y:554/stream1. Benutzer und Passwort, falls nötig, '
+                          'in der Form rtsp://benutzer:passwort@… – die Adresse wird nie im Protokoll angezeigt.'),
+               Feld('webcam_licht', 'bool', True, 'Webcam: Licht beim Bild',
+                    hilfe='Neu: Steht das Licht auf „Automatik: bei Schalter und Webcam-Bild“, geht es für jedes '
+                          'Webcam-Bild einige Sekunden an.'),
                Feld('webcam_aufloesung', 'choice', '1280x720', 'Webcam: Auflösung',
                     auswahl=(('640x480', '640 × 480'), ('1280x720', '1280 × 720'), ('1920x1080', '1920 × 1080'))),
                Feld('display_aktiv', 'bool', False, 'Nextion-Display',
@@ -536,6 +560,15 @@ GRUPPEN = (
                Feld('hoechstdauer', 'int', 240, 'Höchstdauer je Temperatur', min=30, max=720, einheit='min', experte=True,
                     hilfe='Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser '
                           'Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist.'),
+           )),
+    Gruppe('wlan', 'WLAN',
+           'Funknetz des Pi-Ager: Netze suchen, verbinden, gespeicherte Netze vergessen. Wie im Original unter '
+           'Admin → WLAN-Einrichtung.',
+           (
+               Feld('land', 'choice', 'DE', 'Land (WLAN-Ländercode)', auswahl=WLAN_LAENDER,
+                    hilfe='Legt fest, welche Kanäle und Sendeleistung erlaubt sind. Ohne passenden Ländercode '
+                          'findet der Pi manche Netze nicht, vor allem im 5-GHz-Band. Wird beim Speichern sofort '
+                          'gesetzt.'),
            )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',
@@ -609,7 +642,7 @@ NAVIGATION = (
     ('Regelung', ('betrieb', 'temperatur', 'feuchte', 'luft', 'licht', 'abtauen', 'grenzen')),
     ('Ausstattung', ('sensoren', 'fuehler', 'waagen', 'anbindung')),
     ('Meldungen und Daten', ('benachrichtigung', 'sicherung')),
-    ('System', ('kalibrierung', 'system')),
+    ('System', ('kalibrierung', 'wlan', 'system')),
 )
 
 _LAYOUT = {
@@ -674,7 +707,8 @@ _LAYOUT = {
     'anbindung': (
         ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_praefix')),
         ('Nextion-Display', ('display_aktiv', 'display_typ')),
-        ('Webcam', ('webcam_aktiv', 'webcam_geraet', 'webcam_aufloesung')),
+        ('Webcam', ('webcam_aktiv', 'webcam_art', 'webcam_geraet', 'webcam_adresse', 'webcam_aufloesung',
+                    'webcam_licht')),
         ('Meldungen', ('schaltzustand_melden',)),
     ),
     'sicherung': (
@@ -716,7 +750,9 @@ _WENN = {
                for k in ('startgewicht', 'referenz', 'nullpunkt', 'messungen', 'gain')},
     'anbindung': {**{k: 'mqtt_aktiv' for k in ('mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort',
                                                'mqtt_praefix')},
-                  'display_typ': 'display_aktiv', 'webcam_geraet': 'webcam_aktiv', 'webcam_aufloesung': 'webcam_aktiv'},
+                  'display_typ': 'display_aktiv', 'webcam_art': 'webcam_aktiv', 'webcam_geraet': 'webcam_aktiv & webcam_art=usb,picam',
+                  'webcam_adresse': 'webcam_aktiv & webcam_art=url,rtsp',
+                  'webcam_aufloesung': 'webcam_aktiv & webcam_art=usb,picam', 'webcam_licht': 'webcam_aktiv'},
     'sicherung': {k: 'nfs_aktiv' for k in ('nfs_freigabe', 'nfs_optionen', 'nfs_anzahl', 'nfs_name', 'nfs_uhrzeit',
                                            'nfs_abbild')},
     'kalibrierung': {'stufen': 'temperaturen=liste'},

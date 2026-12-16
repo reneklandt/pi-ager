@@ -424,6 +424,9 @@ def auftrag():
                 display_firmware(eingebaute_firmware(a.get('typ')), behalten=True, typ=a.get('typ'))
             else:
                 display_firmware(_pfad(d, 'eingang', 'display.tft'))
+        elif a.get('aktion') == 'wlan':                 # eigenes Ergebnis in wlan.json, Update-Status bleibt
+            from . import wlan
+            wlan.auftrag(a, d)
         elif a.get('aktion') == 'zurueck':
             zurueck()
         elif a.get('aktion') == 'sichern':

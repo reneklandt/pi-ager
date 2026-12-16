@@ -322,7 +322,11 @@ class Dienst:
                 if w.get('an') is None:
                     self.handbetrieb.pop(n, None)
                 else:
-                    self.handbetrieb[n] = (bool(w['an']), jetzt + min(1440, max(1, int(w.get('minuten', 30)))) * 60)
+                    if w.get('sekunden') is not None:      # Webcam-Bild: Licht kurz an
+                        dauer = min(120, max(1, int(w['sekunden'])))
+                    else:
+                        dauer = min(1440, max(1, int(w.get('minuten', 30)))) * 60
+                    self.handbetrieb[n] = (bool(w['an']), jetzt + dauer)
             elif n == 'gelerntes_vergessen':
                 self.temp.gelernt.clear()
                 self.feuchte.gelernt.clear()
@@ -580,7 +584,9 @@ class Dienst:
                         del self.handbetrieb[n]
             if li['schalter_uv'] and tuer_offen and ((li['schalter_uv'] == 1) == offen):
                 r['uv'] = False                  # Original switch_control_uv_light
-            if li['schalter_licht'] and ((li['schalter_licht'] == 1) == offen):
+            # Licht-Automatik (neu): ohne eigene Schaltereinstellung folgt das Licht dem Schalter (an = Schalter ein)
+            sl = li['schalter_licht'] or (1 if li['licht_modus'] == 'automatik' else 0)
+            if sl and ((sl == 1) == offen):
                 r['licht'] = True                # Original switch_control_light
             if r['uv'] and wirksam['luft']['uv_umluft'] and not abt_aktiv:
                 r['umluft'] = True               # Original uv_check

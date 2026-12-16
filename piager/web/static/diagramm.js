@@ -17,6 +17,13 @@ const SERIEN = {
   rh: [{feld: 'rh', name: T('innen'), farbe: '#3c6e8f', einheit: '%'},
        {feld: 'rh_aussen', name: T('außen'), farbe: '#8a7b6c', breite: 1.5, einheit: '%'},
        {feld: 'soll_rh', name: T('Soll'), farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%'}],
+  // Temperatur (links, °C) und Feuchte (rechts, %) in einem Diagramm wie im Original
+  trh: [{feld: 't', name: T('Temperatur innen'), farbe: '#b4552c', einheit: '°C', achse: 'l'},
+        {feld: 'soll_t', name: T('Soll-Temperatur'), farbe: '#b4552c', strich: true, breite: 1.5, einheit: '°C', achse: 'l'},
+        {feld: 't_aussen', name: T('Temperatur außen'), farbe: '#d9967a', breite: 1.5, einheit: '°C', achse: 'l'},
+        {feld: 'rh', name: T('Feuchte innen'), farbe: '#3c6e8f', einheit: '%', achse: 'r'},
+        {feld: 'soll_rh', name: T('Soll-Feuchte'), farbe: '#3c6e8f', strich: true, breite: 1.5, einheit: '%', achse: 'r'},
+        {feld: 'rh_aussen', name: T('Feuchte außen'), farbe: '#8fb3c9', breite: 1.5, einheit: '%', achse: 'r'}],
   // Okabe-Ito-Farben: auch bei Farbschwäche unterscheidbar, Legende nennt jeden Fühler
   fl: [{feld: 'fleisch1', name: T('Fühler 1'), farbe: '#D55E00', einheit: '°C'},
        {feld: 'fleisch2', name: T('Fühler 2'), farbe: '#0072B2', einheit: '°C'},
@@ -99,27 +106,44 @@ function fadenkreuz(dg, c, w, oben, unten) {
   c.beginPath(); c.moveTo(x, oben); c.lineTo(x, unten); c.stroke(); c.setLineDash([]);
 }
 
+function skala(werte, h) {
+  let lo = Math.min(...werte), hi = Math.max(...werte);
+  const r = Math.max(0.5, (hi - lo) * 0.1); lo -= r; hi += r;
+  const grob = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4)));
+  const st = [1, 2, 5, 10].map(f => f * grob).find(s => (hi - lo) / s <= 6) || grob * 10;
+  return {lo, hi, st, y: v => RAND.O + (1 - (v - lo) / (hi - lo)) * (h - RAND.O - RAND.U)};
+}
+
 function zeichneLinien(dg) {
   const {c, w, h} = vorbereiten(dg.canvas);
   const serien = dg.serien.filter(s => !ausgeblendet.has(dg.id + ':' + s.feld));
-  const werte = [];
-  serien.forEach(s => D.daten.forEach(d => { if (d[s.feld] != null) werte.push(d[s.feld]); }));
-  if (!werte.length) {
+  const achsen = {};                      // l (links) und bei Bedarf r (rechts), je mit eigener Skala
+  serien.forEach(s => { const a = s.achse || 'l'; (achsen[a] = achsen[a] || []);
+    D.daten.forEach(d => { if (d[s.feld] != null) achsen[a].push(d[s.feld]); }); });
+  Object.keys(achsen).forEach(a => { if (!achsen[a].length) delete achsen[a]; });
+  if (!Object.keys(achsen).length) {
     c.fillStyle = farbe('--leise'); c.font = '16px sans-serif';
-    c.fillText(T(D.daten.length ? 'Alle Linien ausgeblendet' : 'Noch keine Messwerte'), RAND.L, h / 2); return;
+    c.fillText(T(D.daten.length && serien.length ? 'Alle Linien ausgeblendet' : 'Noch keine Messwerte'), RAND.L, h / 2); return;
   }
-  let lo = Math.min(...werte), hi = Math.max(...werte);
-  const r = Math.max(0.5, (hi - lo) * 0.1); lo -= r; hi += r;
-  const y = v => RAND.O + (1 - (v - lo) / (hi - lo)) * (h - RAND.O - RAND.U);
-  c.strokeStyle = farbe('--linie'); c.fillStyle = farbe('--leise'); c.font = '12px sans-serif'; c.lineWidth = 1;
-  const grob = Math.pow(10, Math.floor(Math.log10((hi - lo) / 4)));
-  const st = [1, 2, 5, 10].map(f => f * grob).find(s => (hi - lo) / s <= 6) || grob * 10;
-  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
-    c.beginPath(); c.moveTo(RAND.L, y(v)); c.lineTo(w - RAND.R, y(v)); c.stroke();
-    c.fillText(zahl(v, st < 1 ? 1 : 0) + ' ' + dg.serien[0].einheit, 2, y(v) + 4);
+  const sk = {};
+  for (const a in achsen) sk[a] = skala(achsen[a], h);
+  c.lineWidth = 1; c.font = '12px sans-serif';
+  // Gitter nur zur ersten Achse, damit es ruhig bleibt; Beschriftung je Achse in der Farbe der Hauptlinie
+  const erste = sk.l ? 'l' : 'r';
+  for (const a in sk) {
+    const {lo, hi, st, y} = sk[a];
+    const einheit = (dg.serien.find(s => (s.achse || 'l') === a) || {}).einheit || '';
+    const zwei = !!(sk.l && sk.r);
+    c.fillStyle = zwei ? (dg.serien.find(s => (s.achse || 'l') === a) || {}).farbe : farbe('--leise');
+    for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) {
+      if (a === erste) { c.strokeStyle = farbe('--linie'); c.beginPath(); c.moveTo(RAND.L, y(v)); c.lineTo(w - RAND.R, y(v)); c.stroke(); }
+      const txt = zahl(v, st < 1 ? 1 : 0) + ' ' + einheit;
+      c.fillText(txt, a === 'l' ? 2 : w - c.measureText(txt).width - 2, y(v) + 4);
+    }
   }
   zeitachse(c, w, h);
   serien.forEach(s => {
+    const y = (sk[s.achse || 'l'] || {}).y; if (!y) return;
     c.strokeStyle = s.farbe; c.globalAlpha = s.strich ? 0.6 : 1; c.lineWidth = s.breite || 2; c.setLineDash(s.strich ? [6, 5] : []);
     c.beginPath(); let an = false;
     D.daten.forEach(d => { const v = d[s.feld]; if (v == null) { an = false; return; }
@@ -130,7 +154,7 @@ function zeichneLinien(dg) {
   fadenkreuz(dg, c, w, RAND.O, h - RAND.U);
   if (D.hoverZeit != null && D.hoverId === dg.id) {
     const d = naechster(D.hoverZeit);
-    if (d) serien.forEach(s => { if (d[s.feld] == null) return;
+    if (d) serien.forEach(s => { const y = (sk[s.achse || 'l'] || {}).y; if (!y || d[s.feld] == null) return;
       c.fillStyle = s.farbe; c.strokeStyle = farbe('--karte'); c.lineWidth = 2;
       c.beginPath(); c.arc(xVon(w, d.zeit), y(d[s.feld]), 4.5, 0, 2 * Math.PI); c.fill(); c.stroke(); });
   }
@@ -190,7 +214,10 @@ function tooltip(dg, ev) {
 }
 
 function alleZeichnen() {
-  RAND.L = D.diagramme.some(d => d.art === 'spuren') ? 88 : 52; D.diagramme.forEach(dg => dg.art === 'spuren' ? zeichneSpuren(dg) : zeichneLinien(dg)); }
+  const sichtbar = D.diagramme.filter(d => d.canvas.offsetParent !== null);    // ausgeblendete Ansicht nicht zeichnen
+  RAND.L = sichtbar.some(d => d.art === 'spuren') ? 88 : 52;
+  RAND.R = sichtbar.some(d => d.serien && d.serien.some(s => s.achse === 'r')) ? 50 : 14;   // Platz für die %-Achse
+  sichtbar.forEach(dg => dg.art === 'spuren' ? zeichneSpuren(dg) : zeichneLinien(dg)); }
 
 function legende(dg) {
   const box = document.querySelector(`.legende[data-fuer="${dg.id}"]`); if (!box) return;
@@ -228,19 +255,24 @@ function anmelden(id, art, serien) {
   canvas.addEventListener('pointerleave', () => { if (D.hoverId !== id) return; D.hoverZeit = null; D.hoverId = null; alleZeichnen(); if (dg.tip) dg.tip.hidden = true; });
 }
 
-async function zeichneVerlauf(stunden, idT, idRH, idSpuren, idFl, idWa) {
+// zeitraum: {stunden, bis (Unixzeit oder null = jetzt)}; ids: {trh, t, rh, spuren, fl, wa}
+async function zeichneVerlauf(zeitraum, ids) {
   let r;
-  try { r = await (await fetch('/api/verlauf?stunden=' + stunden)).json(); } catch (e) { return; }
-  D.daten = r.daten || []; D.bis = r.bis || (Date.now() / 1000); D.von = r.von || (D.bis - stunden * 3600);
+  const q = 'stunden=' + zeitraum.stunden + (zeitraum.bis ? '&bis=' + Math.round(zeitraum.bis) : '');
+  try { r = await (await fetch('/api/verlauf?' + q)).json(); } catch (e) { return null; }
+  D.daten = r.daten || []; D.bis = r.bis || (Date.now() / 1000); D.von = r.von || (D.bis - zeitraum.stunden * 3600);
   D.intervalle = intervalle(r.schaltungen || [], D.bis);
-  if (idT) anmelden(idT, 'linien', SERIEN.t);
-  if (idRH) anmelden(idRH, 'linien', SERIEN.rh);
-  if (idSpuren) anmelden(idSpuren, 'spuren', null);
+  if (ids.trh) anmelden(ids.trh, 'linien', SERIEN.trh);
+  if (ids.t) anmelden(ids.t, 'linien', SERIEN.t);
+  if (ids.rh) anmelden(ids.rh, 'linien', SERIEN.rh);
+  if (ids.spuren) anmelden(ids.spuren, 'spuren', null);
   // Fuehler und Waagen: nur, was im Zeitraum Werte hat (nicht angeschlossene erscheinen nicht in der Legende)
   const belegt = serien => serien.filter(s => s.feld === 't' || D.daten.some(d => d[s.feld] != null));
-  if (idFl) anmelden(idFl, 'linien', belegt(SERIEN.fl));
-  if (idWa) anmelden(idWa, 'linien', belegt(SERIEN.wa));
+  if (ids.fl) anmelden(ids.fl, 'linien', belegt(SERIEN.fl));
+  if (ids.wa) anmelden(ids.wa, 'linien', belegt(SERIEN.wa));
   alleZeichnen();
+  return {von: D.von, bis: D.bis};
 }
+window.diagrammeNeuZeichnen = alleZeichnen;
 window.zeichneVerlauf = zeichneVerlauf;
 })();

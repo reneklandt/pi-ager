@@ -194,35 +194,7 @@
   {% if wa.waage1_aktiv or wa.waage2_aktiv %}
   <div class="karte breit" id="waagen">
     <h2>Waagen</h2>
-    <div class="tabelle-scroll"><table>
-      <thead><tr><th>Waage</th><th>Gewicht</th><th>Verlust</th><th>Tara</th><th>Kalibrieren</th></tr></thead>
-      <tbody>{% for nr in (1, 2) %}{% if wa['waage%d_aktiv' % nr] %}{% set w = (zb.waagen or {}).get(nr|string, {}) %}
-        <tr><td><b>Waage {{ nr }}</b>{% if w.fehler %}<br><span class="leise klein">{{ w.fehler }}</span>{% endif %}</td>
-          <td>{{ ('%.0f g'|format(w.wert)) if w.get('wert') is not none else '–' }}</td>
-          <td>{{ (w.verlust|zahl1 ~ ' %') if w.get('verlust') is not none else '–' }}</td>
-          <td><button class="klein" data-aktion="waage_tara" data-werte='{"waage": {{ nr }}}' data-bestaetigen="Waage {{ nr }} auf 0 setzen? Vorher alles abnehmen, was nicht mitgewogen werden soll (Haken bleiben dran).">Tara</button>{% if w.tara %} <span class="leise" data-waage-laeuft>läuft …</span>{% endif %}</td>
-          <td>{% set k = w.kalibrierung or 0 %}
-            {% if k in (0, 4, 5) %}<button class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "start"}' data-bestaetigen="Waage {{ nr }} kalibrieren: Zuerst wird ohne Gewicht gemessen. Alles abnehmen und OK drücken.">Kalibrieren</button>{% if k == 4 %} <span class="leise">fertig</span>{% elif k == 5 %} <span class="fehlertext">Fehler – kein Unterschied gemessen</span>{% endif %}
-            {% elif k == 2 %}<form class="knopfreihe" data-waage-kalib="{{ nr }}"><input type="number" name="gewicht" min="1" max="100000" step="1" placeholder="Gewicht in g" required class="kurz"><button class="klein haupt">Gewicht liegt auf</button><button type="button" class="klein" data-aktion="waage_kalibrieren" data-werte='{"waage": {{ nr }}, "schritt": "abbruch"}'>Abbrechen</button></form>
-            {% else %}<span class="leise" data-waage-laeuft>{{ w.kalibrierung_text }}</span>{% endif %}</td></tr>
-      {% endif %}{% endfor %}</tbody>
-    </table></div>
-    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('waagen_wizard') }}">Waagen-Wizard starten</a></div>
-    {% call anleitung('Anleitung: Waage kalibrieren') %}
-    <p>Wie der Waagen-Wizard des Originals, nur in anderer Reihenfolge: erst leer, dann mit Gewicht. Nullpunkt und Referenzwert werden dabei beide neu bestimmt, ein Tara danach ist nicht nötig.</p>
-    <ol>
-      <li>Waage unter <a href="{{ url_for('einstellungen', gruppe='waagen') }}">Einstellungen → Waagen</a> einschalten. Anschluss HX711: Waage 1 Daten GPIO 5, Takt GPIO 6; Waage 2 Daten GPIO 10, Takt GPIO 9.</li>
-      <li>Alles abnehmen, was nicht mitgewogen werden soll. Haken, Stangen oder Netze, die immer dranbleiben, hängen lassen.</li>
-      <li>„Waagen-Wizard starten“ (oder in der Tabelle „Kalibrieren“) drücken und „Waage ist leer – weiter“ wählen. Die Waage misst einige Sekunden ohne Gewicht.</li>
-      <li>Wenn das Eingabefeld erscheint, ein bekanntes Gewicht anhängen, zum Beispiel 1 kg Zucker oder eine vorher auf der Küchenwaage gewogene Wasserflasche. Je näher am späteren Gewicht der Ware, desto genauer. Ruhig hängen lassen, nicht pendeln.</li>
-      <li>Das Gewicht in Gramm eingeben und „Gewicht liegt auf“ drücken. Nach einigen Sekunden steht „fertig“, und die Anzeige zeigt das aufgelegte Gewicht.</li>
-      <li>Gewicht abnehmen. Die Anzeige sollte nahe 0 g stehen, sonst „Tara“ drücken.</li>
-    </ol>
-    <p><b>Tara</b> setzt nur den Nullpunkt neu, zum Beispiel nach dem Wechsel der Haken. Der Referenzwert bleibt.</p>
-    <p><b>Fehler „kein Unterschied gemessen“:</b> Wägezelle oder HX711 falsch angeschlossen (Daten und Takt vertauscht?) oder das Gewicht hing nicht frei. Ein <b>negatives Gewicht</b> ist kein Fehler beim Kalibrieren: Der Referenzwert wird dann negativ, die Anzeige stimmt trotzdem.</p>
-    <p>Typische Referenzwerte aus dem Original, nur als Anhalt: 10-kg-Zelle (China) 205, 20-kg-Zelle (China) 102, 20-kg-Edelstahlzelle 186, 50-kg-Edelstahlzelle 74. Referenzwert und Nullpunkt stehen in der Expertenansicht unter Einstellungen → Waagen. Das Startgewicht für den Gewichtsverlust trägt man dort ebenfalls ein.</p>
-    <p><b>Gleich nach dem Aufhängen schon Gewichtsverlust?</b> Dann passt das Startgewicht nicht zur Anzeige, zum Beispiel weil es auf einer anderen Waage gewogen wurde oder die Haken nicht tariert waren. Am besten das hier angezeigte Gewicht als Startgewicht eintragen.</p>
-    {% endcall %}
+    {% include 'teil_waagen.html' %}
   </div>
   {% endif %}
   {% if an.webcam_aktiv %}
@@ -243,72 +215,11 @@
   {% endif %}
   <details class="karte breit einklappbar-karte" id="display"{{ ' open' if update_status and update_status.fortschritt is defined }}>
     <summary><h2>Nextion-Display: Firmware übertragen</h2><span class="marke-zustand {{ 'an' if an.display_aktiv }}">{{ 'Display an' if an.display_aktiv else 'Display aus' }}</span></summary>
-    {% set dtyp = e.anbindung.display_typ|int %}
-    {% set dlauf = update_status and update_status.phase == 'display' and update_status.ok is none %}
-    <div class="fw-fortschritt" id="display-fortschritt"{% if not (update_status and update_status.fortschritt is defined) %} hidden{% endif %}>
-      <progress max="100" value="{{ update_status.fortschritt if update_status and update_status.fortschritt is defined else 0 }}"></progress>
-      <span>{{ update_status.text if update_status and update_status.fortschritt is defined else '' }}</span>
-    </div>
-    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (Einstellungen → MQTT, Webcam, Display). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
-    {% if update_bereit %}
-    <form method="post" action="{{ url_for('display_firmware') }}" class="knopfreihe" data-bestaetigen="Mitgelieferte Firmware übertragen? Das dauert 3 bis 10 Minuten, das Display ist solange dunkel. Die Regelung läuft weiter. Währenddessen nicht den Strom trennen.">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="quelle" value="eingebaut">
-      <label>Display-Typ <select name="typ">{% for n, t in display_typen|dictsort %}<option value="{{ n }}"{{ ' selected' if n == dtyp }}>{{ t }}</option>{% endfor %}</select></label>
-      <button class="haupt"{{ ' disabled' if dlauf }}>Firmware übertragen</button>
-    </form>
-    {% if not display_fw %}<p class="leise klein">Für den eingestellten Typ ist keine Firmware mitgeliefert, nur eine eigene Datei.</p>{% endif %}
-    <details><summary>Eigene Firmware-Datei übertragen</summary>
-      <form method="post" action="{{ url_for('display_firmware') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Eigene Firmware übertragen? Das dauert einige Minuten, das Display ist solange dunkel.">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="firmware" accept=".tft,.zip" required><button>Übertragen</button>
-      </form>
-      <p class="leise klein">.tft-Datei oder, wie im Original, eine .zip mit pi-ager.tft.</p>
-    </details>
-    {% else %}<p class="leise">Übertragen geht erst, wenn der Update-Dienst eingerichtet ist (siehe INSTALLATION.md).</p>{% endif %}
-    {% call anleitung('Anleitung: Nextion-Display anschließen und Firmware übertragen') %}
-    <p>Wie im Original unter Admin → „Nextion Display Firmware“. Die Firmware des Originals für alle sechs Display-Typen ist im Pi-Ager enthalten, es muss nichts heruntergeladen werden.</p>
-    <ol>
-      <li><b>Typ bestimmen:</b> Er steht auf der Rückseite des Displays, zum Beispiel NX3224T028. K = Enhanced, F = Discovery, T = Basic; 024 = 2,4 Zoll, 028 = 2,8 Zoll.</li>
-      <li><b>Anschließen</b> bei ausgeschaltetem Pi am Display-Anschluss der Platine (serielle Schnittstelle, GPIO 14/15 und 5 V). Die serielle Konsole hat das Installationsskript bereits abgeschaltet.</li>
-      <li>Unter <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen → MQTT, Webcam, Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
-      <li>Hier den Typ prüfen und „Firmware übertragen“ drücken. Die Übertragung läuft mit 115200 Baud und dauert je nach Typ etwa 3 bis 10 Minuten. Der Balken zeigt den Fortschritt in Prozent wie im Original, das Display startet danach neu. Meldet das Display ein anderes Modell als eingestellt, bricht der Pi-Ager vor dem Übertragen ab. Einzelheiten stehen unter Protokoll → Update.</li>
-      <li>Während der Übertragung nicht den Strom trennen. Bricht sie ab, einfach erneut starten. Das Display wartet bis dahin im Update-Modus.</li>
-    </ol>
-    <p>Anders als im Original läuft die Regelung während der Übertragung weiter. Angehalten wird nur der Display-Dienst. Die Seite darf man verlassen.</p>
-    <p><b>Ohne Pi:</b> Die .tft-Datei auf eine leere microSD-Karte (FAT32) kopieren, die Karte bei ausgeschaltetem Display einstecken und einschalten. Nach „Update successed“ ausschalten, die Karte ziehen, wieder einschalten.</p>
-    <p><b>Eigene Firmware</b> (wie im Original): Die Vorlage pi-ager.HMI liegt im Original-Projekt unter var/www/nextion. Im Nextion Editor ändern und über „File → TFT file output“ als .tft speichern. Hochladen als .tft oder, wie im Original, als .zip mit pi-ager.tft. <b>Achtung:</b> Die Seiten und Bedienelemente dürfen ihre Namen und Nummern nicht ändern, sonst passt die Firmware nicht mehr zum Programm.</p>
-    {% endcall %}
+    {% include 'teil_display.html' %}
   </details>
   <details class="karte breit einklappbar-karte" id="bluetooth"{{ ' open' if (bluetooth or {}).geraete }}>
     <summary><h2>Bluetooth-Thermometer suchen</h2><span class="marke-zustand {{ 'an' if mi_an }}">{{ 'MiThermometer in Gebrauch' if mi_an else 'nicht verwendet' }}</span></summary>
-    <p>{% set mi = e.sensoren.mithermometer %}{% if 'mithermometer' in (e.sensoren.innen, e.sensoren.aussen) %}Eingestellt: <b>{{ mi or 'kein Name' }}</b> als Sensor {{ 'innen' if e.sensoren.innen == 'mithermometer' else 'außen' }}{% else %}<span class="leise">Nicht verwendet</span>{% endif %}</p>
-    {% set bt = bluetooth or {} %}
-    <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>
-    <div class="hinweis fehler" id="bt-fehler"{% if not bt.fehler %} hidden{% endif %}>{{ bt.fehler or '' }}</div>
-    <div class="tabelle-scroll"><table id="bt-liste">
-      <thead><tr><th>Name</th><th>Adresse</th><th>Werte</th><th>Signal</th><th></th></tr></thead>
-      <tbody>{% for g in bt.geraete or [] %}
-        <tr><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span></td>
-          <td><code>{{ g.mac }}</code></td>
-          <td>{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
-          <td>{{ g.rssi }} dBm</td>
-          <td>{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein">Übernehmen</button></form>{% endif %}</td></tr>
-      {% else %}<tr class="leer-zeile"><td colspan="5" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
-    </table></div>
-    <p class="leise klein">Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Übernehmen“ trägt den Sensor unter Einstellungen → Sensoren ein und macht ihn zum Außensensor, falls noch keiner gewählt ist.</p>
-    {% call anleitung('Anleitung: Xiaomi MiThermometer einrichten') %}
-    <p>Wie im Original: Der „Mi Temperature and Humidity Monitor 2“ (LYWSD03MMC) braucht eine eigene Firmware, dann sendet er seine Werte per Bluetooth. Er kann innen oder außen eingesetzt werden, auch zusätzlich zu jedem Kabelsensor.</p>
-    <ol>
-      <li>Auf einem Android-Handy oder -Tablet in Chrome die Seite <a href="https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html" target="_blank" rel="noopener">TelinkMiFlasher</a> öffnen. Mit PC-Browsern zeigt das Flashtool oft falsche Masken, im Forum hat es zuverlässig nur mit Android geklappt. iPhone und Firefox können kein Web-Bluetooth.</li>
-      <li>Batterie in den Sensor einlegen und ihn nahe ans Gerät legen. „Connect“ drücken und im Fenster das Gerät (zum Beispiel LYWSD03MMC) wählen.</li>
-      <li>Nach dem Verbinden erscheint „Do Activation“. Drücken, damit der Schlüssel des Sensors ausgelesen wird.</li>
-      <li>Die Schaltfläche „Custom Firmware ver x.x“ drücken, dann „Start Flashing“. Das dauert etwa eine Minute, dabei nicht unterbrechen.</li>
-      <li>Danach neu verbinden. Der Sensor heißt jetzt <b>ATC_xxxxxx</b>, wobei xxxxxx die letzten drei Bytes der MAC-Adresse sind (die ersten drei sind immer A4:C1:38). Den Namen notieren. Er steht auch in Apps wie nRF Connect oder BLE Scanner.</li>
-      <li>In den Einstellungen des Flashers als Werbeformat „Custom“ (wie im Original) oder „BTHome“ ohne Verschlüsselung wählen und „Send Config“ drücken. Danach unbedingt „Disconnect“ drücken: Solange das Flashtool verbunden ist, sendet der Sensor keine Werte.</li>
-      <li>Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Übernehmen“ drücken, fertig. Von Hand geht es auch: unter <a href="{{ url_for('einstellungen', gruppe='sensoren') }}">Einstellungen → Sensoren</a> den Namen bei „MiThermometer“ eintragen (oder die MAC) und bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen. Nach spätestens einer Minute erscheinen die Werte.</li>
-    </ol>
-    <p><b>Flashen klappt nicht?</b> Neuere Sensoren mit der Werksfirmware 2.1.1_0159 brauchen laut Forum einen anderen Weg. Dann auf der Projektseite des Flashers oder im Pi-Ager-Thema des Grillsportvereins nachsehen. Zeigt der Pi-Ager unsinnige Feuchtewerte (etwa 100 % oder 21 %), ist meist das Werbeformat falsch eingestellt.</p>
-    <p><b>Prüfen:</b> „Geräte suchen“ oben oder auf der Kommandozeile <code>sudo piager-mi-suchen</code> zeigt 30 Sekunden lang alle Sensoren in Reichweite mit Name, Werten und Akku. Werte, die älter als 2 Minuten sind, gelten als Sensorausfall. Ein Kühlschrank aus Metall dämpft Bluetooth stark, deshalb den Pi möglichst nahe am Schrank aufstellen.</p>
-    {% endcall %}
+    {% include 'teil_bluetooth.html' %}
   </details>
   </div>
   </section>
