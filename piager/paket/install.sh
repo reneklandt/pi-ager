@@ -80,7 +80,11 @@ if [ $APT = 1 ]; then
     apt-get install -y -q "${p%%:*}" || warnung "${p%%:*} nicht installierbar (${p#*:} geht dann nicht)"
   done
   if [ $SIM = 0 ]; then
-    if apt-cache show python3-rpi-lgpio >/dev/null 2>&1; then apt-get install -y -q python3-rpi-lgpio
+    # Vorhandenes python3-rpi.gpio behalten: python3-rpi-lgpio steht dazu in Konflikt und wuerde es entfernen -
+    # das Original braucht es, der Rueckweg (deinstallieren.sh) waere dann nicht sauber. Beide bieten RPi.GPIO.
+    if dpkg-query -W -f='${Status}' python3-rpi.gpio 2>/dev/null | grep -q 'install ok installed'; then
+      echo "  python3-rpi.gpio vorhanden (Original) - bleibt"
+    elif apt-cache show python3-rpi-lgpio >/dev/null 2>&1; then apt-get install -y -q python3-rpi-lgpio
     else apt-get install -y -q python3-rpi.gpio || warnung "RPi.GPIO nicht installierbar - ist das ein Raspberry Pi?"; fi
   fi
 fi

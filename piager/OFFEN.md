@@ -61,6 +61,10 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
   - Abtauen: gleiche Zieltemperatur (Soll + 5 K) und Umluft. Die Neufassung hält zusätzlich 15 min und lässt abtropfen.
   - Absichtlich anders: Heizen schaltet in Automatik schon am unteren Rand des Kühlbandes ab (Original erst bei 4,5 °C), und Lernen verschiebt die Schaltpunkte je Außentemperatur.
 - Der Emulator läuft seit 16.12. mit diesen Werten, aber ohne Mail-, Telegram- und MQTT-Zugang und ohne NFS.
+- SSH-Zugang seit 16.12. (Nutzer pi, sudo). Echte Datenbank kopiert und durch `migrate_sqlite` geschickt: gleiche Werte wie aus dem Web, zusätzlich **Feuchtekorrektur SHT3x +3,0 %** und **beide Waagen aktiv** (in der Weboberfläche nicht sichtbar). Mailpasswort ist in der DB Fernet-verschlüsselt und lässt sich mit `/home/pi/system_key.bin` entschlüsseln; die Übernahme auf dem Pi bekommt es also. Reifetabellen gleich der Vorlage.
+- Installierter Code: jede Datei entspricht einem Upstream-Stand bis 21.12.2024 (keine lokalen Logikänderungen, nur `phpliteadmin.config.php`). Danach kamen upstream nur Sensortreiber und der Entfeuchter-Nachlauf (in der Neufassung vorhanden).
+- Gerät: **Raspberry Pi Zero 2 W, armhf (32 Bit), 425 MB RAM** (286 MB frei bei laufendem Original), Debian 12, Python 3.11. Overlays i2c-gpio Bus 3 (17/27) mit SHT3x an 0x44, spi1-1cs cs 16, enable_uart + miniuart-bt, keine serielle Konsole. Pakete bleak 0.20, flask 2.2, gunicorn 20.1, serial 3.5 aus dem Repo verfügbar. Neufassung braucht im Emulator rund 90 MB.
+- install.sh: `python3-rpi-lgpio` steht in Konflikt mit `python3-rpi.gpio` und hätte die Bibliothek des Originals entfernt (Rückweg kaputt). Jetzt bleibt eine vorhandene `python3-rpi.gpio`.
 
 ## Bekannte offene Punkte aus dem Modell
 - 22 °C außen / 2 °C / 85 %: 125 Be-/Entfeuchtungswechsel in 72 h, Mittel −0,8 %. Ursache noch nicht untersucht (vermutlich Befeuchter-Versatz +9 % bei 2 °C gegen das Entfeuchtungsband).
