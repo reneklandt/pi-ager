@@ -160,7 +160,7 @@ class UebernahmeTest(unittest.TestCase):
             INSERT INTO config_messenger_event VALUES (1, 'powerfail', 1, 0, 1, 'short', '', 1),
                                                       (2, 'switch_on', 1, 1, 1, '', '', 0);
             CREATE TABLE config_email_server (id INTEGER, server TEXT, user TEXT, password TEXT, port INT);
-            INSERT INTO config_email_server VALUES (1, 'smtp.example', 'u@example', 'verschluesselt', 465);
+            INSERT INTO config_email_server VALUES (1, 'smtp.example', 'u@example', 'gAAAAABverschluesselt', 465);
             CREATE TABLE config_email_recipient (id INTEGER, to_mail TEXT, active INT);
             INSERT INTO config_email_recipient VALUES (1, 'a@example', 1), (2, 'b@example', 0);
             CREATE TABLE config_telegram (id INTEGER, bot_token TEXT, bot_chatID TEXT, active INT);

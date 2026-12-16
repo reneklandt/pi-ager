@@ -101,7 +101,7 @@ GRUPPEN = (
                           'Teil arbeitet zusätzlich und gleicht ab, was der Versatz nicht trifft. Standard sind die im Betrieb '
                           'erprobten Werte des Originals (Kühlen +0,5 °C, Heizen −0,5 °C); übernommene Werte aus der alten '
                           'Datenbank bleiben erhalten.'),
-               Feld('kompressor_pause', 'int', 300, 'Mindestpause Kompressor', min=60, max=1800, einheit='s',
+               Feld('kompressor_pause', 'int', 300, 'Mindestpause Kompressor', min=30, max=1800, einheit='s',
                     legacy='delay_cooler',
                     hilfe='So lange bleibt der Kompressor nach dem Abschalten mindestens aus. Schützt den '
                           'Kompressor (Druckausgleich). Empfehlung 300 s.'),

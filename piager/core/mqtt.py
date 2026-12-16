@@ -88,7 +88,9 @@ class Mqtt:
         client.connect(e['broker'], int(e.get('port') or 1883), keepalive=30)
         praefix = (e.get('praefix') or socket.gethostname()).strip('/')
         for k, v in werte.items():
-            client.publish(f'{praefix}/status/{k}', '' if v is None else str(v), qos=0, retain=False)
+            if v is None:                    # wie im Original: fehlende Werte nicht senden
+                continue
+            client.publish(f'{praefix}/status/{k}', str(v), qos=0, retain=False)
         client.loop(timeout=1.0)
         client.disconnect()
 

@@ -45,6 +45,10 @@ def einstellungen_aus(db):
                     wert = f.max
             elif f.typ == 'choice':
                 wert = int(float(wert))
+            elif f.typ == 'bool':
+                wert = bool(int(float(wert)))
+            if f.typ == 'int':
+                wert = int(round(wert))
             neu.setdefault(g.name, {})[f.name] = wert
     z = lambda k, d=0: int(float(alt.get(k) if alt.get(k) is not None else d))
     neu.setdefault('feuchte', {})['entfeuchten_mit'] = ENTFEUCHTEN.get(z('dehumidifier_modus', 2), 'abluft_entfeuchter')
@@ -63,6 +67,8 @@ def einstellungen_aus(db):
     _tabellen_uebernehmen(db, neu, sensortypen, meldungen)
     _benachrichtigung_uebernehmen(db, neu, meldungen)
     _zubehoer_uebernehmen(db, neu, meldungen)
+    # Das Original startet die Displaysteuerung immer; ohne Display laufen die Befehle ins Leere
+    neu.setdefault('anbindung', {})['display_aktiv'] = True
     # Ein Schrank aus dem Original ist meist bestueckt: nicht von selbst mehrere Stunden Temperaturen anfahren
     neu.setdefault('kalibrierung', {})['beim_ersten_start'] = False
     meldungen.append('Schrank-Kalibrierung startet nicht von selbst. Bei leerem Schrank unter System → '
@@ -90,13 +96,12 @@ def _tabellen_uebernehmen(db, neu, sensortypen, meldungen):
     d = _zeilen(db, 'config_defrost')
     if d:
         d = d[0]
-        # Abtauen nach Zeit ist in der Neufassung optional und zunaechst aus - die Erkennung nachlassender
-        # Kuehlleistung taut bei Bedarf ab. Abstand, Temperatur und Grenze werden uebernommen.
+        # Abtauen nach Zeit wird wie im Original uebernommen; die Erkennung nachlassender Kuehlleistung
+        # (Neufassung) taut zusaetzlich bei Bedarf ab.
         if d.get('active'):
-            meldungen.append('Abtauen nach Zeit war im Original an. Es ist jetzt zunächst aus, weil bei '
-                             'nachlassender Kühlleistung automatisch abgetaut wird. Einschalten unter Einstellungen → '
-                             'Abtauen.')
-        neu['abtauen'] = {'zyklus': False, 'zyklus_stunden': int(d.get('cycle_hours') or 6),
+            meldungen.append(f"Abtauen nach Zeit wie im Original an (alle {int(d.get('cycle_hours') or 6)} h). "
+                             'Zusätzlich taut die Neufassung bei nachlassender Kühlleistung ab.')
+        neu['abtauen'] = {'zyklus': bool(d.get('active')), 'zyklus_stunden': int(d.get('cycle_hours') or 6),
                           'temperatur': float(d.get('temperature') or 4), 'grenze': float(d.get('temp_limit') or 8),
                           'umluft': bool(d.get('circulate_air', 1))}
     atc = _zeilen(db, 'atc_device_name')                 # Name des MiThermometers (ATC_xxxxxx)
@@ -196,6 +201,8 @@ SCHLUESSEL_DATEI = '/home/pi/system_key.bin'      # Original: Fernet-Schluessel 
 
 
 def _entschluesseln(geheim, meldungen):
+    if not geheim.startswith('gAAAA'):       # Fernet-Token beginnen immer so; sonst steht es im Klartext da
+        return geheim
     try:
         from cryptography.fernet import Fernet
         with open(SCHLUESSEL_DATEI, 'rb') as f:

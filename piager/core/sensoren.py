@@ -139,6 +139,9 @@ class SHT75:
             return float(s.read_temperature()), float(s.read_humidity())
 
 
+MI_ZEITGRENZE = 120          # s ohne neue Werbedaten = Sensor ausgefallen (Original Mi_Timeout)
+
+
 class MiThermometer:
     def lesen_werte(self):
         try:
@@ -146,7 +149,7 @@ class MiThermometer:
                 d = json.load(f)
         except (OSError, ValueError):
             raise SensorFehler('keine Daten')
-        if time.time() - d.get('zeit', 0) > 600:
+        if time.time() - d.get('zeit', 0) > MI_ZEITGRENZE:
             raise SensorFehler('Daten zu alt')
         return float(d['temperatur']), float(d['feuchte'])
 

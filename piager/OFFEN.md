@@ -19,7 +19,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Abtauerkennung beobachten (Kühlleistung, Anzahl Abtauvorgänge).
    - Bei Winterbetrieb `feuchte.auf_solltemperatur = heizen` erwägen.
    - Notbetrieb einmal testen: Sensor abziehen, nach 2 min muss die Kühlung takten.
-   - Benachrichtigungen: Übernahme aus der alten DB prüfen (Mailpasswort per `/home/pi/system_key.bin`), je Kanal Testnachricht.
+   - Benachrichtigungen: Übernahme aus der alten DB prüfen (Mailpasswort steht in 4.0.1 im Klartext, verschlüsselt nur per `/home/pi/system_key.bin`), je Kanal Testnachricht.
    - Kalibrierung: Bei Neuinstallation ohne Übernahme startet sie beim ersten Start automatisch (mit der Kennlinie 26–34 h, Schrank leer!). Unterbrechen ist jederzeit möglich, Bericht danach aufheben. Bei Übernahme aus dem Original von Hand unter System starten, wenn der Schrank leer ist; Stufenliste ggf. kürzen. Ergebnis prüfen (Nachlauf, Schwankung), dann übernehmen.
    - Gotify und Monitor64 einrichten (Freigabe René): Gotify-App „Pi-Ager“ anlegen, Monitor64-Prüfung Typ Push (Periode 10 min, Gruppe nach Wahl), Adresse/Token nur in den Pi-Ager-Einstellungen. Netzweg vom Pi zu Gotify und Monitor64 prüfen.
 
@@ -39,13 +39,28 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
   - Umluft dauernd, Abluft aus, UV 240/240 min, Licht aus
   - Abtauen fest alle 6 h, Dauer 15–25 min
   - SHT3x innen, MiThermometer außen
-- In der Neufassung abgebildet als: Modus 3, Hysterese 1,6/8,0, Kennlinie Kühlen +0,7, Befeuchter-Hysterese 5 mit Versatz +4,8 und 1 min Sperre, Abtau-Zyklus 6 h.
+- Zuerst aus dem Log geschätzt (Hysterese 1,6/8,0, Kühlen +0,7). Ersetzt durch die echten Werte, siehe unten.
 - Schrankprofil `geeicht` in `piager/sim/anlage.py`, an 5 Tagen Log (28.06.–03.07.2026, außen 20–36 °C) angepasst. Laufzeit je Tag 73/53/34/33 % gegen gemessen 73/54/45/40 %.
 - Befund am echten Schrank: Beim Kühlen trocknet der Verdampfer die Luft auf etwa 32 %. Der Befeuchter darf erst 1 min nach dem Kompressor laufen und schafft dann 77 %. Die Feuchte pendelt deshalb dauernd zwischen etwa 31 und 78 %, im Mittel 57 % bei Soll 70 %. Das Original meldete dazu 315-mal `humidifier_failure` in 5 Tagen. Die Neufassung zeigt am geeichten Modell dasselbe Bild. Mit dieser Hardware ist 70 % bei 3 °C im Sommer nicht zu halten. Am echten Schrank prüfen:
   - Umluft beim Kühlen drosseln
   - Befeuchter näher an den Sensor oder kräftiger
   - Sollfeuchte senken
-- Die Einstellungsseite des Originals braucht eine Anmeldung, sie ist noch nicht gelesen. Ebenso fehlen Kennlinien, Offsets und der Name des MiThermometers.
+- Einstellungen, Admin und Benachrichtigungen per Digest-Anmeldung vollständig gelesen (nur lesend). SSH mit denselben Daten geht nicht.
+  - Daraus eine 4.0.1-Datenbank gebaut (leere Vorlage `var/www/config/pi-ager.sqlite3` + Webwerte) und die Übernahme `migrate_sqlite` darüber laufen lassen. Damit ist die Übernahme gegen das 4.0.1-Schema geprüft.
+  - Echte Werte: Hysterese 1,6/7,0, Kennlinie Kühlen 0,8 (2 °C) / 0,5 (ab 6 °C), Heizen −0,5, Befeuchter Hysterese 5, Kennlinie Versatz 5/4/3/−2/−3/−4 und Sperre 1/2/3/5/5/5 min, Entfeuchter 7/+2, Sättigung 93, Kompressorpause 30 s, Umluft 1440/0, Abluft 0/1440, UV 240/240 ab 01:30, Licht aus, Grenzen 0/35 °C, Abtauen 6 h, +5 K, Umluft.
+  - Hardware: SHT3x (0x44) innen, MiThermometer `ATC_028A3B` außen, Fühler 1–3 MAVERICK, Fühler 4 leer, Nextion NX3224K028, Schalter: UV aus / Licht an bei offenem Schalter, Waagen kalibriert (90,4/770,7 und 89,5/735,0), aber nicht aktiv.
+  - Reifetabellen dryaging1, dryaging2, Salami, SalamiM wie in der Vorlage (SalamiM zeilengleich geprüft).
+  - Benachrichtigung: Mail (465), Telegram, MQTT (Broker im Heimnetz) aktiv, NFS-Sicherung aktiv. Das Mailpasswort steht im Klartext in der Datenbank.
+- Korrigiert in der Übernahme: Mailpasswort im Klartext wird übernommen (bisher verworfen), Ja/Nein- und Minutenwerte mit richtigem Typ, Abtauen nach Zeit wie im Original an, Display an (das Original startet es immer), Kompressorpause ab 30 s erlaubt.
+- Logik verglichen (Original-Quelltext 4.0.1 im Repo = laufende Version):
+  - Relais/GPIO, aktiv LOW, Schalter mit UV/Licht, Ereignis Schalter ein/aus: gleich.
+  - Fleischfühler: alle 19 Typen, Umrechnung, Mittelung gleich. Stromprüfung wie im Original nur mit Stromsensor an Fühler 4. **Am echten Schrank ist Fühler 4 leer, die Kühlrelais-Prüfung lief dort also nie**, obwohl sie eingeschaltet ist.
+  - MiThermometer: Werbedaten pvvx custom wie im Original. Ausfall jetzt nach 120 s ohne Daten wie im Original (vorher 600 s).
+  - Nextion: alle 61 Tasten, alle Anzeigefelder (Taupunkt ist auch im Original aus).
+  - MQTT: gleiche Themen `<hostname>/status/...`. Fehlende Werte werden wie im Original nicht gesendet (vorher leerer Text).
+  - Abtauen: gleiche Zieltemperatur (Soll + 5 K) und Umluft. Die Neufassung hält zusätzlich 15 min und lässt abtropfen.
+  - Absichtlich anders: Heizen schaltet in Automatik schon am unteren Rand des Kühlbandes ab (Original erst bei 4,5 °C), und Lernen verschiebt die Schaltpunkte je Außentemperatur.
+- Der Emulator läuft seit 16.12. mit diesen Werten, aber ohne Mail-, Telegram- und MQTT-Zugang und ohne NFS.
 
 ## Bekannte offene Punkte aus dem Modell
 - 22 °C außen / 2 °C / 85 %: 125 Be-/Entfeuchtungswechsel in 72 h, Mittel −0,8 %. Ursache noch nicht untersucht (vermutlich Befeuchter-Versatz +9 % bei 2 °C gegen das Entfeuchtungsband).
