@@ -22,7 +22,13 @@ from dataclasses import dataclass
 # 'einfach': schlecht gedaemmt, schwacher Verdampfer - kuehlt oft (bisheriges Modell).
 # 'gut': gut gedaemmter Kuehlschrank - kuehlt selten und kurz, wie es Pi-Ager-Schraenke in der Praxis tun.
 # Auswahl ueber PIAGER_SIM_SCHRANK oder Schrank(profil=...).
-PROFILE = {'einfach': (0.004, 0.020), 'gut': (0.0022, 0.028)}
+PROFILE = {'einfach': (0.004, 0.020), 'gut': (0.0022, 0.028),
+           # 'geeicht': an 5 Tagen Messdaten eines echten Pi-Ager-Schranks (Original 4.0.1, Soll 3 °C / 70 %,
+           # aussen 20-36 °C, ca. 7,8 kg Fleisch) angepasst. Trifft Kompressor-Laufzeit (je Tag 33-73 %),
+           # Zykluslaenge (~14 min an), Trocknung beim Kuehlen auf ~35 % und Befeuchterlaeufe (~8 min).
+           'geeicht': (0.0141, 0.0344, dict(leistung_befeuchter=0.099, kondensation=0.3278, t_verdampfer_kalt=-12.5,
+                                            verdampfer_auftauen=4.86, kopplung_masse=0.1598, masse_traegheit=0.0987,
+                                            eis_ref=394.6))}
 
 from ..control.feuchte import abs_feuchte
 
@@ -53,18 +59,27 @@ class Schrank:
     rh_sensor: float = 80.0
     rh_max: float = 95.0             # mehr schafft der Befeuchter nicht (Verluste)
     leistung_befeuchter: float = 0.6  # g/m3 je Minute
+    kondensation: float = 0.03        # Wasserentzug am Verdampfer je (g/m3 ueber Saettigung) und Minute
+    t_verdampfer_kalt: float = -8.0   # Verdampfertemperatur bei laufendem Kompressor
+    kopplung_masse: float = 0.050     # Waermeaustausch Luft <-> Fleisch/Waende je K und Minute (Luftseite)
+    masse_traegheit: float = 0.006    # dasselbe auf der Seite der Masse (kleiner = schwerer)
+    verdampfer_auftauen: float = 6.0  # Zeitkonstante (min), mit der der Verdampfer nach dem Kompressor warm wird
     eis: float = 0.0                 # Eis am Verdampfer (g/m3 Schrankvolumen)
     vereisung: bool = True
     profil: str = ''                 # '' = PIAGER_SIM_SCHRANK bzw. 'einfach'
 
     EIS_REF = 60.0                  # ~1 Tag Kuehlbetrieb bei 3 °C bis zu einem Drittel weniger Leistung
+    eis_ref: float = 0.0             # 0 = EIS_REF; groesser = Eis bremst weniger
 
     def __post_init__(self):
         self.profil = self.profil or os.environ.get('PIAGER_SIM_SCHRANK', 'einfach')
-        self.waermeeintrag, self.kaelteleistung = PROFILE.get(self.profil, PROFILE['einfach'])
+        werte = PROFILE.get(self.profil, PROFILE['einfach'])
+        self.waermeeintrag, self.kaelteleistung = werte[0], werte[1]
+        for k, v in (werte[2] if len(werte) > 2 else {}).items():
+            setattr(self, k, v)
 
     def eisfaktor(self):
-        return 1.0 / (1.0 + self.eis / self.EIS_REF) if self.vereisung else 1.0
+        return 1.0 / (1.0 + self.eis / (self.eis_ref or self.EIS_REF)) if self.vereisung else 1.0
 
     def rh(self):
         return min(100.0, 100.0 * self.ah / saettigung_abs(self.t))
@@ -72,8 +87,8 @@ class Schrank:
     def schritt(self, dt, aussen_t, aussen_rh, kuehlen, heizen, befeuchten, abluft, entfeuchter, umluft=True):
         m = dt / 60.0                                   # Minuten
         # Verdampfer / Heizelement (Traegheit)
-        ziel_v = -8.0 if kuehlen else self.t
-        self.t_verdampfer += (ziel_v - self.t_verdampfer) * min(1, m / (2.0 if kuehlen else 6.0))
+        ziel_v = self.t_verdampfer_kalt if kuehlen else self.t
+        self.t_verdampfer += (ziel_v - self.t_verdampfer) * min(1, m / (2.0 if kuehlen else self.verdampfer_auftauen))
         f_eis = self.eisfaktor()
         schmelzen = 0.0
         if self.eis > 0 and not kuehlen and self.t_verdampfer > -0.5:
@@ -93,11 +108,11 @@ class Schrank:
         dT = (self.kaelteleistung * f_eis * (self.t_verdampfer - self.t) * luefter
               - 0.05 * schmelzen / max(m, 1e-9)
               + 0.006 * (self.t_heizung - self.t) * luefter
-              + 0.050 * (self.t_masse - self.t)
+              + self.kopplung_masse * (self.t_masse - self.t)
               + self.waermeeintrag * (aussen_t - self.t)
               + (0.08 * (aussen_t - self.t) if abluft else 0.0))
         self.t += dT * m
-        self.t_masse += 0.006 * (self.t - self.t_masse) * m
+        self.t_masse += self.masse_traegheit * (self.t - self.t_masse) * m
         # Feuchte
         sat = saettigung_abs(self.t)
         rh = self.ah / sat
@@ -109,7 +124,7 @@ class Schrank:
         d_ah_neb = verdunstet / max(m, 1e-9)
         sat_v = saettigung_abs(self.t_verdampfer)
         if self.ah > sat_v:                             # Kondensation am kalten Verdampfer
-            kond = 0.03 * f_eis * (self.ah - sat_v) * luefter
+            kond = self.kondensation * f_eis * (self.ah - sat_v) * luefter
             d_ah -= kond
             if self.t_verdampfer < 0 and self.vereisung:
                 self.eis += kond * m                    # friert an

@@ -30,6 +30,23 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Danach braucht das Online-Update keinen Lese-Token mehr. Hilfetext „Zugangsschlüssel (Token)“ und INSTALLATION.md entsprechend kürzen.
    - Im Blog den Hinweis „privates Projekt“ durch den Link aufs Repo ersetzen.
 
+## Abgleich mit dem laufenden Original (16.12.2026)
+- Auf dem echten Pi läuft **4.0.1 build 211224**, nicht 4.1.3. Die Übernahme der Datenbank (`migrate_sqlite`) ist auf 4.1.3 ausgelegt und muss gegen das Schema von 4.0.1 geprüft werden.
+- Einstellungen laut Statusseite:
+  - Soll 3,0 °C / 70 %
+  - Kühlen ein 4,5 / aus 2,9 °C, Heizen ein −1,0 / aus 6,0 °C
+  - Befeuchter ein 72,3 / aus 77,3 %, 1 min nach Kühlen
+  - Umluft dauernd, Abluft aus, UV 240/240 min, Licht aus
+  - Abtauen fest alle 6 h, Dauer 15–25 min
+  - SHT3x innen, MiThermometer außen
+- In der Neufassung abgebildet als: Modus 3, Hysterese 1,6/8,0, Kennlinie Kühlen +0,7, Befeuchter-Hysterese 5 mit Versatz +4,8 und 1 min Sperre, Abtau-Zyklus 6 h.
+- Schrankprofil `geeicht` in `piager/sim/anlage.py`, an 5 Tagen Log (28.06.–03.07.2026, außen 20–36 °C) angepasst. Laufzeit je Tag 73/53/34/33 % gegen gemessen 73/54/45/40 %.
+- Befund am echten Schrank: Beim Kühlen trocknet der Verdampfer die Luft auf etwa 32 %. Der Befeuchter darf erst 1 min nach dem Kompressor laufen und schafft dann 77 %. Die Feuchte pendelt deshalb dauernd zwischen etwa 31 und 78 %, im Mittel 57 % bei Soll 70 %. Das Original meldete dazu 315-mal `humidifier_failure` in 5 Tagen. Die Neufassung zeigt am geeichten Modell dasselbe Bild. Mit dieser Hardware ist 70 % bei 3 °C im Sommer nicht zu halten. Am echten Schrank prüfen:
+  - Umluft beim Kühlen drosseln
+  - Befeuchter näher an den Sensor oder kräftiger
+  - Sollfeuchte senken
+- Die Einstellungsseite des Originals braucht eine Anmeldung, sie ist noch nicht gelesen. Ebenso fehlen Kennlinien, Offsets und der Name des MiThermometers.
+
 ## Bekannte offene Punkte aus dem Modell
 - 22 °C außen / 2 °C / 85 %: 125 Be-/Entfeuchtungswechsel in 72 h, Mittel −0,8 %. Ursache noch nicht untersucht (vermutlich Befeuchter-Versatz +9 % bei 2 °C gegen das Entfeuchtungsband).
 - Winter 3/16/85 ohne Solltemperatur-Bezug (Schrankprofil „gut“): 98 Wechsel in 72 h, Feuchte 63 % im Band. Ursache: Nach jedem Heizen kühlt der Schrank ab, die relative Feuchte steigt bei gleicher Wassermenge, und der Befeuchter schießt auch temperaturbereinigt über; das Lernen endet an seiner Grenze (0,8 × Hysterese). Mit „beim Heizen“ 12 Wechsel, aber die gemessene Feuchte nur 33 % im Band. Der Pi-Ager meldet ab 24 Wechseln in 24 h „Feuchte pendelt“. Standard bleibt „aus“ wie im Original. Am echten Schrank klären, was besser ist.
