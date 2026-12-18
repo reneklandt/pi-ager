@@ -34,6 +34,9 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS seit 18.12.2026 auf GitHub, das Repo ist öffentlich.
 - Online-Update am echten Gerät getestet: 1.3 aus dem öffentlichen Release installiert, in der Oberfläche „Nach Updates suchen“ → „Version 4.1.3-mod 1.4 installieren“: Laden, SHA256-Prüfung, Sicherung, Umschalten in etwa 1 min, Dienste laufen, Einstellungen erhalten.
 - 1.4.1: Sicherungen auf dem Pi einzeln löschbar, nur noch die letzten 5 bleiben (Wunsch René). Bestehende Störungen werden nach einem Neustart nicht erneut gemeldet und verschickt (vorher „Batterie schwach“ nach jedem Update).
+- Regelbetrieb seit 18.12. 16:08 (Befeuchter gefüllt), Betriebsart „Kühlen“ (aus dem Original übernommen, also ohne Befeuchten): Kühlen ein bei 4,53 °C, aus bei 2,88 °C, Nachlauf bis etwa 1,0 °C; Feuchte fällt beim Kühlen auf 36–45 % und steigt danach auf 77–80 %. Keine Warnungen im Protokoll, 137 MB Speicher frei, 27 °C, keine Drosselung.
+- Benachrichtigung: Telegram-Test angekommen. E-Mail: Server lehnt die Anmeldung ab (535), das aus der alten DB übernommene Kennwort ist vermutlich veraltet → in den Einstellungen neu eintragen.
+- MQTT: alle Werte kommen in Home Assistant an (gleiche Themen wie im Original).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
