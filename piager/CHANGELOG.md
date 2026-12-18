@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.2 (18.12.2026)
+- Versionsgeschichte: Hinweis „Neueste Version zuerst“ nicht mehr doppelt und in der englischen Ansicht übersetzt
+- Am Gerät getestet: Update über die Oberfläche während des Kühlens (Kompressorpause eingehalten, Zyklus fortgesetzt) und Rückkehr zur vorherigen Version
+
 ## 4.1.3-mod 1.5.1 (18.12.2026)
 - Versionsgeschichte in der Software: System → Update („Versionsgeschichte“), Seite „Über“ und die Versionsnummer unten auf jeder Seite
 - Hinweise zu einer neuen Version werden beim Update formatiert angezeigt statt als Rohtext

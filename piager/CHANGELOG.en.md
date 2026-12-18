@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.2 (2026-12-18)
+- Version history: the note “newest version first” is no longer shown twice and is translated in the English view
+- Tested on the device: update from the web interface while cooling (compressor pause kept, cycle continued) and returning to the previous version
+
 ## 4.1.3-mod 1.5.1 (2026-12-18)
 - Version history in the software: System → Update (“Version history”), the “About” page and the version number at the bottom of every page
 - Notes on a new version are shown formatted during the update instead of raw text

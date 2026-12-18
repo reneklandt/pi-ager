@@ -37,6 +37,7 @@ class ChangelogTest(unittest.TestCase):
             u.c.set_cookie('sprache', 'en')
             t = u.c.get('/ueber/versionen').get_data(as_text=True)
             self.assertIn('compressor statistics', t)
+            self.assertNotIn('Neueste Version', t)
 
 
 if __name__ == '__main__':
