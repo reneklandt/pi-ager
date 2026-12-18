@@ -465,3 +465,9 @@ canvas.diagramm.hoch { height: 380px; }
   .sensorreihe .messwert.abweichung { animation: none; text-decoration: underline wavy var(--rot); }
 }
 .regeltabelle td[data-feld="ist"] { font-weight: 700; }
+/* Versionsgeschichte und Release-Hinweise (1.5) */
+.versionsgeschichte h2 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+.versionsgeschichte h3 { font-size: .95rem; margin: .8rem 0 .2rem; }
+.versionsgeschichte ul { margin: .2rem 0 .6rem; padding-left: 1.2rem; }
+.versionsgeschichte li { margin: .15rem 0; }
+div.notiz { font-size: .9rem; max-height: 22rem; overflow: auto; }

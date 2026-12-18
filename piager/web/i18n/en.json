@@ -1,5 +1,9 @@
 {
 "texte": {
+"Versionsgeschichte": "Version history",
+"Versionsgeschichte – Pi-Ager": "Version history – Pi-Ager",
+"Neueste Version zuerst.": "Newest version first.",
+"Über den Pi-Ager": "About the Pi-Ager",
 "Aus dem Messwertverlauf der letzten 24 Stunden. Steigt der Laufzeitanteil und werden die Läufe länger, deutet das auf Eis am Verdampfer, eine undichte Tür oder hohe Raumtemperatur.": "From the measurement history of the last 24 hours. If the duty cycle rises and runs get longer, this points to ice on the evaporator, a leaking door or a high room temperature.",
 "Display: Abweichung und Störung anzeigen": "Display: show deviation and fault",
 "Display: Temperatur und Feuchte": "Display: temperature and humidity",
@@ -1251,6 +1255,7 @@
 "„Your User Key“ aus dem Pushover-Konto. Leer lassen = unverändert.": "“Your User Key” from the Pushover account. Leave empty = unchanged."
 },
 "muster": [
+["Was ist neu in (?P<a>.+)\\?", "What is new in {a}?"],
 [
 "Sicherung (?P<a>[0-9A-Za-z._-]+) löschen\\?",
 "Delete backup {a}?"

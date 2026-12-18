@@ -1,0 +1,71 @@
+# Version history of the rewrite
+
+Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
+
+## 4.1.3-mod 1.5.1 (2026-12-18)
+- Version history in the software: System → Update (“Version history”), the “About” page and the version number at the bottom of every page
+- Notes on a new version are shown formatted during the update instead of raw text
+
+## 4.1.3-mod 1.5 (2026-12-18)
+- The temperature control learns faster when the run-on is large: from 0.5 K error up to 0.3 K per learning interval, small errors still in 0.1 K steps
+- Control table: below each device you see how far the switching points have already been shifted by learning
+- Compressor statistics of the last 24 hours on the overview: duty cycle, cycles, last run and pause
+- In the “Cooling” mode humidity is marked as “not controlled”
+- MQTT additionally sends the averages and compressor statistics (`temperature_mean`, `humidity_mean`, `humidity_abs_mean`, `mean_hours`, `compressor_duty`, `compressor_cycles`, `compressor_last_run`)
+- Nextion display: shows either the average as on the overview or the current reading, blinks slowly in red on a deviation or fault, brightness by day and night and the switch-off time are adjustable
+
+## 4.1.3-mod 1.4.3 (2026-12-18)
+- The large values on the overview are the average over 3 hours instead of one hour (adjustable 1–12 h). In the real cabinet a cooling cycle takes 2–2.5 hours, so the hourly average swung by about 2 K
+- After a restart the average is built right away from the history
+- If the average leaves the control range, it blinks slowly
+- Control table: the current value is shown between the switch-on and switch-off point
+
+## 4.1.3-mod 1.4.2 (2026-12-18)
+- A restart of the control service while cooling (e.g. by an update) no longer turns the compressor off and on again seconds later; the minimum pause applies, then the cycle continues
+- The running learning measurement is no longer lost on a restart
+
+## 4.1.3-mod 1.4.1 (2026-12-18)
+- Delete backups on the Pi one by one, the last five are kept
+- One “Data backup” card instead of several buttons; the settings are backed up before every update
+- Webcam: the last picture stays, tapping enlarges it
+- Existing faults are not reported again after a restart
+- Display firmware: longer wait per block, the display is woken up before the transfer
+
+## 4.1.3-mod 1.4 (2026-12-18)
+- First installation in the real cabinet (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 bit) with the old settings taken over; sensors, all relays, cooling, webcam, MQTT, display and update tested there
+- Battery of the Xiaomi MiThermometer on the overview, notice when the coin cell gets weak
+- System → Log with time ranges as in the original, messages stored permanently, overview with the last 10 messages
+- Fixed after the test on the device: sensor bus on a fresh Raspberry Pi OS, saving settings right after installation, NAS backup tries NFS 4 first
+
+## 4.1.3-mod 1.3 (December 2026)
+- Tools right in the settings: search and add Bluetooth sensors, scales, display firmware with progress, search camera
+- Wi-Fi page: search, add and forget networks, with automatic return to the previous network
+- Light “Automatic”: on when the door is open and for the webcam picture
+- Webcam: USB, Raspberry Pi camera, image URL or RTSP
+- Charts: temperature and humidity in one chart with two axes, ranges from 1 hour to 3 months, custom point in time
+- Scale wizard step by step, display firmware with its own uploader and progress in percent
+- Settings in sections, dependent fields are only shown when they have an effect
+
+## 4.1.3-mod 1.2 (December 2026)
+- Guides right in the settings: Telegram bot, Pushover, e-mail, events and buzzer, meat probes and current sensor, MQTT topics, NFS share
+
+## 4.1.3-mod 1.1 (December 2026)
+- User interface in English, including notifications
+- Guides for scale, Nextion display and MiThermometer, display firmware for all six types in the package
+- MiThermometer also with BTHome
+- Scale measures correctly right after calibration
+
+## 4.1.3-mod 1.0 (December 2026)
+- Accessories complete: meat probes, current sensor, scales, Nextion display, NAS backup, webcam, MQTT
+- Online update with checksum, backup beforehand and automatic way back
+- Installation on a fresh Raspberry Pi OS with boot settings
+- “About” page with the original, the authors and the licence
+
+## Development builds 2026.12.0 to 2026.12.6 (December 2026)
+- New control: main direction from the outdoor temperature, learning switching points, compressor protection, separate humidity bands with switch-over lock
+- Defrosting when the cooling performance drops or on continuous running, holding the defrost temperature, drip time
+- Emergency mode when the cabinet sensor fails
+- Cabinet calibration with log, report and pause/resume
+- Notifications by e-mail, Pushover, Telegram, Gotify and Monitor64, buzzer until acknowledged
+- Settings as files, import from the database of Pi-Ager 4.x
+- New web interface for phone and PC, layouts, charts with switching traces

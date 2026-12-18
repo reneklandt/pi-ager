@@ -1,0 +1,13 @@
+{% extends 'basis.html' %}
+{% block titel %}Versionsgeschichte – Pi-Ager{% endblock %}
+{% block inhalt %}
+<div class="raster">
+  <div class="karte breit versionsgeschichte">
+    <h1>Versionsgeschichte</h1>
+    <p>Installiert: <b>Version {{ anzeige(version) }}</b>. Neueste Version zuerst.</p>
+    {{ inhalt }}
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('ueber') }}">Über den Pi-Ager</a>
+      <a class="knopf" href="{{ url_for('system') }}#update">Nach Updates suchen</a></div>
+  </div>
+</div>
+{% endblock %}

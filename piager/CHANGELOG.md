@@ -1,0 +1,71 @@
+# Versionsgeschichte der Neufassung
+
+Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
+
+## 4.1.3-mod 1.5.1 (18.12.2026)
+- Versionsgeschichte in der Software: System → Update („Versionsgeschichte“), Seite „Über“ und die Versionsnummer unten auf jeder Seite
+- Hinweise zu einer neuen Version werden beim Update formatiert angezeigt statt als Rohtext
+
+## 4.1.3-mod 1.5 (18.12.2026)
+- Die Temperaturautomatik lernt bei großem Nachlauf schneller: ab 0,5 K Fehler bis 0,3 K je Lernintervall, kleine Fehler weiter in 0,1-K-Schritten
+- Regeltabelle: unter jedem Gerät steht, wie weit die Schaltpunkte schon gelernt verschoben sind
+- Kompressor-Statistik der letzten 24 Stunden in der Übersicht: Laufzeitanteil, Zyklen, letzter Lauf und Pause
+- In der Betriebsart „Kühlen“ ist die Feuchte als „nicht geregelt“ gekennzeichnet
+- MQTT zusätzlich mit Durchschnittswerten und Kompressor-Statistik (`temperature_mean`, `humidity_mean`, `humidity_abs_mean`, `mean_hours`, `compressor_duty`, `compressor_cycles`, `compressor_last_run`)
+- Nextion-Display: zeigt wahlweise den Durchschnitt wie die Übersicht, blinkt bei Abweichung oder Störung langsam rot, Helligkeit tagsüber und nachts sowie die Abschaltzeit sind einstellbar
+
+## 4.1.3-mod 1.4.3 (18.12.2026)
+- Die großen Werte der Übersicht sind der Durchschnitt über 3 Stunden statt einer Stunde (einstellbar 1–12 h). Am Schrank dauert ein Kühlzyklus 2–2,5 Stunden; das Stundenmittel schwankte deshalb um rund 2 K mit
+- Nach einem Neustart wird der Durchschnitt sofort aus dem Verlauf gebildet
+- Weicht der Durchschnitt aus dem Regelbereich ab, blinkt er langsam
+- Regeltabelle: der aktuelle Wert steht zwischen Ein- und Ausschaltpunkt
+
+## 4.1.3-mod 1.4.2 (18.12.2026)
+- Ein Neustart des Regeldienstes mitten im Kühlen (etwa durch ein Update) schaltet den Kompressor nicht mehr aus und Sekunden später wieder ein; die Mindestpause gilt, danach läuft der Zyklus weiter
+- Die laufende Lernmessung geht bei einem Neustart nicht mehr verloren
+
+## 4.1.3-mod 1.4.1 (18.12.2026)
+- Sicherungen auf dem Pi einzeln löschen, es bleiben die letzten fünf
+- Eine Karte „Datensicherung“ statt mehrerer Knöpfe; vor jedem Update werden die Einstellungen gesichert
+- Webcam: das letzte Bild bleibt stehen, Antippen vergrößert es
+- Bestehende Störungen werden nach einem Neustart nicht erneut gemeldet
+- Display-Firmware: längere Wartezeit je Block, das Display wird vor dem Übertragen geweckt
+
+## 4.1.3-mod 1.4 (18.12.2026)
+- Erste Installation am echten Schrank (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit) mit Übernahme der alten Einstellungen; Sensoren, alle Relais, Kühlung, Webcam, MQTT, Display und Update dort geprüft
+- Batterie des Xiaomi MiThermometers in der Übersicht, Meldung bei schwacher Knopfzelle
+- System → Protokoll mit Zeitspannen wie im Original, Meldungen dauerhaft gespeichert, Übersicht mit den letzten 10 Meldungen
+- Behoben nach dem Test am Gerät: Sensorbus auf frischem Raspberry Pi OS, Speichern der Einstellungen direkt nach der Installation, NAS-Sicherung versucht zuerst NFS 4
+
+## 4.1.3-mod 1.3 (Dezember 2026)
+- Werkzeuge direkt in den Einstellungen: Bluetooth-Sensoren suchen und übernehmen, Waagen, Display-Firmware mit Fortschritt, Kamera suchen
+- WLAN-Seite: Netze suchen, hinzufügen, vergessen, mit automatischer Rückkehr zum bisherigen Netz
+- Licht „Automatik“: an bei offener Tür und für das Webcam-Bild
+- Webcam: USB, Raspberry-Pi-Kamera, Bildadresse oder RTSP
+- Diagramme: Temperatur und Feuchte in einem Diagramm mit zwei Achsen, Zeiträume 1 Stunde bis 3 Monate, benutzerdefinierter Zeitpunkt
+- Waagen-Assistent Schritt für Schritt, Display-Firmware mit eigenem Uploader und Fortschritt in Prozent
+- Einstellungen in Abschnitten, abhängige Felder werden nur gezeigt, wenn sie wirken
+
+## 4.1.3-mod 1.2 (Dezember 2026)
+- Anleitungen direkt in den Einstellungen: Telegram-Bot, Pushover, E-Mail, Ereignisse und Summer, Fleischfühler und Stromsensor, MQTT-Themen, NFS-Freigabe
+
+## 4.1.3-mod 1.1 (Dezember 2026)
+- Oberfläche auf Englisch, auch für Benachrichtigungen
+- Anleitungen zu Waage, Nextion-Display und MiThermometer, Display-Firmware für alle sechs Typen im Paket
+- MiThermometer auch mit BTHome
+- Waage misst nach dem Kalibrieren sofort richtig
+
+## 4.1.3-mod 1.0 (Dezember 2026)
+- Zubehör vollständig: Fleischfühler, Stromsensor, Waagen, Nextion-Display, NAS-Sicherung, Webcam, MQTT
+- Online-Update mit Prüfsumme, Datensicherung vorher und automatischem Rückweg
+- Installation auf einem frischen Raspberry Pi OS mit Boot-Einstellungen
+- Seite „Über“ mit Original, Erstellern und Lizenz
+
+## Entwicklungsstände 2026.12.0 bis 2026.12.6 (Dezember 2026)
+- Neue Regelung: Hauptrichtung nach Außentemperatur, lernende Schaltpunkte, Kompressorschutz, getrennte Feuchtebänder mit Wechselsperre
+- Abtauen bei nachlassender Kühlleistung oder Dauerlauf, Abtautemperatur halten, Abtropfzeit
+- Notbetrieb bei Ausfall des Schranksensors
+- Schrank kalibrieren mit Protokoll, Bericht und Unterbrechen/Fortsetzen
+- Benachrichtigungen per E-Mail, Pushover, Telegram, Gotify und Monitor64, Summer bis quittiert
+- Einstellungen als Dateien, Übernahme aus der Datenbank von Pi-Ager 4.x
+- Neue Weboberfläche für Handy und PC, Layouts, Diagramme mit Schaltspuren

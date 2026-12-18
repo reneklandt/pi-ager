@@ -24,7 +24,7 @@ import zipfile
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
 
-from . import auth, sprache, webcam
+from . import auth, changelog, sprache, webcam
 from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
@@ -400,6 +400,13 @@ def erzeugen():
     def ueber():
         return render_template('ueber.html', seite='ueber', version=VERSION, anzeige=online.anzeige)
 
+    @app.route('/ueber/versionen')
+    @lesen_noetig
+    def versionsgeschichte():
+        sp = sprache_waehlen()
+        return render_template('versionen.html', seite='ueber', version=VERSION, anzeige=online.anzeige,
+                               inhalt=changelog.html(changelog.lesen(sp)))
+
     @app.route('/handy')
     def handy():                                         # fruehere eigene Handyseite: alte Lesezeichen
         return redirect(url_for('uebersicht'))
@@ -689,7 +696,7 @@ def erzeugen():
                                update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
                                update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
                                online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
-                               anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN,
+                               anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN, notiz_html=changelog.html,
                                bluetooth=mithermometer.liste_lesen(),
                                display_fw=bool(upd.eingebaute_firmware(store.laden()['anbindung'].get('display_typ'))))
 

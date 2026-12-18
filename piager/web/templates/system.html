@@ -218,7 +218,7 @@
   <div class="raster">
   <div class="karte breit" id="update">
     <h2>Update</h2>
-    <p>Installiert: <b>Version {{ anzeige(version) }}</b>{% if info.modell %} · {{ info.modell }}{% endif %}</p>
+    <p>Installiert: <b>Version {{ anzeige(version) }}</b>{% if info.modell %} · {{ info.modell }}{% endif %} · <a href="{{ url_for('versionsgeschichte') }}">Versionsgeschichte</a></p>
     {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
       <b>{{ {'pruefen':'Prüfen','laden':'Laden','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
       <span>{{ update_status.text }}</span></div>{% else %}<div id="update-status" hidden></div>{% endif %}
@@ -229,7 +229,7 @@
       {% if online and online.neu %}<form method="post" action="{{ url_for('update_online') }}" data-bestaetigen="Version {{ online.anzeige }} herunterladen und installieren? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen. Startet die neue Version nicht sauber, kehrt der Pi-Ager von selbst zurück."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Version {{ online.anzeige }} installieren</button></form>{% endif %}
     </div>
     {% if online %}<p class="leise klein">Neueste Version: <b>{{ online.anzeige }}</b>{% if online.datum %} vom {{ online.datum[8:10] }}.{{ online.datum[5:7] }}.{{ online.datum[:4] }}{% endif %}{% if not online.neu %} – installiert ist bereits der neueste Stand.{% endif %}</p>
-    {% if online.notiz and online.neu %}<details><summary>Was ist neu?</summary><pre class="notiz">{{ online.notiz }}</pre></details>{% endif %}{% endif %}
+    {% if online.notiz and online.neu %}<details open><summary>Was ist neu in {{ online.anzeige }}?</summary><div class="notiz versionsgeschichte">{{ notiz_html(online.notiz) }}</div></details>{% endif %}{% endif %}
     <details><summary>Update von Hand (Datei hochladen)</summary>
     <p class="leise">Ohne Internet am Pi: Paket <code>pi-ager-VERSION.tar.gz</code>{% if update_seite %} von <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% endif %} herunterladen und hier einspielen.</p>
     {% endif %}

@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.5 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.5.1 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -92,6 +92,7 @@ Stand: Version 4.1.3-mod 1.5 (alle Funktionen des Originals, Oberfläche Deutsch
 - Seit 4.1.3-mod 1.4.2: Die Temperaturregelung merkt sich einen laufenden Kühl- oder Heizzyklus über einen Neustart des Regeldienstes (Update): Kompressorpause wird eingehalten, der Zyklus läuft danach weiter, die laufende Lernmessung geht nicht verloren.
 - Seit 4.1.3-mod 1.4.3: Übersicht zeigt den Durchschnitt über einstellbare Stunden (Standard 3 h statt 1 h, nach einem Neustart sofort aus dem Verlauf), ein vom Regelbereich abweichender Durchschnitt blinkt langsam; in der Regeltabelle steht der aktuelle Wert zwischen Ein und Aus.
 - Seit 4.1.3-mod 1.5: Temperaturautomatik lernt bei großem Fehler (ab 0,5 K) bis 0,3 K je Intervall; Gelerntes steht in der Regeltabelle; Kompressor-Statistik (24 h: Laufzeitanteil, Zyklen, letzter Lauf, Pause) in der Übersicht und per MQTT; Feuchte bei „Kühlen“ als „nicht geregelt“ gekennzeichnet; MQTT zusätzlich Durchschnittswerte; Display zeigt wahlweise den Durchschnitt, blinkt bei Abweichung oder Störung rot, Helligkeit tags/nachts und Abschaltzeit einstellbar.
+- Seit 4.1.3-mod 1.5.1: Versionsgeschichte (piager/CHANGELOG.md, englisch CHANGELOG.en.md) in der Software unter System → Update, auf „Über“ und über die Versionsnummer in der Fußzeile; Release-Hinweise formatiert.
   - Frisches Raspberry Pi OS: `i2c-dev` wird geladen, Einstellungen lassen sich nach der Installation speichern, ein fehlender Sensorbus legt die Regelung nicht mehr lahm, NFS erst Version 4.
 - Seit 4.1.3-mod 1.3:
   - **Waagen-Wizard** (`/system/waage`) wie Original scale_wizzard.php: Waage wählen → leer messen → Gewicht eingeben → Ergebnis mit Anzeige und Referenzwert, Schrittanzeige, Seite aktualisiert sich selbst.
