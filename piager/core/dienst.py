@@ -73,6 +73,7 @@ class Dienst:
         self.p_aktiv = pfade.datei(pfade.var(), 'meldungen_aktiv.json')
         g = _json_laden(self.p_gelernt, {})
         self.temp = TemperaturRegler(gelernt=g.get('temperatur', {}))
+        self.temp.fortsetzen(g.get('temperatur_laufend'), self.uhr(), g.get('gespeichert'))
         self.feuchte = FeuchteRegler(gelernt=g.get('feuchte', {}))
         self.abtau = Abtauen()
         self.abtau.laden(g.get('abtauen'))
@@ -136,7 +137,8 @@ class Dienst:
 
     def gelerntes_sichern(self):
         _json_speichern(self.p_gelernt, {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt,
-                                         'abtauen': self.abtau.speichern(), 'gespeichert': self.uhr()})
+                                         'abtauen': self.abtau.speichern(), 'gespeichert': self.uhr(),
+                                         'temperatur_laufend': self.temp.laufend()})
         _json_speichern(self.p_stunden, self.stunden)
 
     def _feuchte_pendeln(self, jetzt, pf, ta, soll_t):

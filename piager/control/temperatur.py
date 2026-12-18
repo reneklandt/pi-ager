@@ -21,8 +21,13 @@ Prinzip jetzt:
    ergibt die laengsten Zyklen. Gelernt wird je Aussentemperatur-Stufe (Abstand innen/aussen
    in 5-K-Schritten), weil der Nachlauf davon abhaengt.
 5. Kompressorschutz: Mindestpause und Mindestlaufzeit.
+6. Neustart des Regeldienstes (Update, Stromausfall): laufend()/fortsetzen() retten Schaltzeiten, offene
+   Nachlaufmessungen und gesammelte Fehler. Lief der Kompressor beim Beenden, zaehlt das als Abschalten
+   (Mindestpause gilt), und der unterbrochene Zyklus wird danach fortgesetzt statt bis zur Einschaltschwelle
+   zu warten. Am echten Pi-Ager 18.12.2026: Kompressor nach einem Update 6 s spaeter wieder an, und jeder
+   Neustart verwarf die laufende Lernmessung.
 """
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 KUEHLEN, HEIZEN = 'kuehlen', 'heizen'
 LERN_SCHRITT = 0.1          # K je Intervall
@@ -54,7 +59,43 @@ class TemperaturRegler:
     _naechste_anpassung: float = None
     _drift: float = 0.0                                # gleitende Steigung in Pausen (K/h)
     _letzt: tuple = None
+    _fortsetzen: dict = field(default_factory=dict)   # geraet -> True: Zyklus vor dem Neustart unterbrochen
     info: dict = field(default_factory=dict)
+
+    # ---------------------------------------------------------------- Neustart
+    def laufend(self):
+        """Zustand fuer einen Neustart (JSON-faehig)"""
+        return {'kuehlen': self.kuehlen, 'heizen': self.heizen, 'seit': dict(self._seit),
+                'aus_seit': dict(self._aus_seit), 'beob': [asdict(b) for b in self._beob],
+                'fehler': [[st, schl, liste] for (st, schl), liste in self._fehler.items()],
+                'naechste_anpassung': self._naechste_anpassung}
+
+    def fortsetzen(self, d, jetzt, gespeichert, max_alter=6 * 3600):
+        """d = laufend() vom letzten Lauf, gespeichert = Zeitpunkt der Speicherung"""
+        if not isinstance(d, dict) or gespeichert is None:
+            return
+        alter = jetzt - gespeichert
+        if alter < 0 or alter > max_alter:
+            return
+        for g in (KUEHLEN, HEIZEN):
+            aus = float((d.get('aus_seit') or {}).get(g, -1e9))
+            if d.get(g):                       # lief beim Beenden: das Beenden war das Abschalten
+                aus = max(aus, gespeichert)
+                if alter <= 1800:
+                    self._fortsetzen[g] = True
+            self._aus_seit[g] = max(self._aus_seit[g], aus)
+            self._seit[g] = max(self._seit[g], float((d.get('seit') or {}).get(g, -1e9)), aus)
+        try:
+            for st, schl, liste in d.get('fehler') or []:
+                self._fehler.setdefault((str(st), str(schl)), []).extend(float(x) for x in liste)
+            if alter <= 1800:
+                # offene Messungen nur nach dem Abschalten; die eines unterbrochenen Laufs sind verfaelscht
+                self._beob = [Beobachtung(**b) for b in d.get('beob') or []
+                              if b.get('art') == 'aus' and not d.get(b.get('geraet'))]
+            if d.get('naechste_anpassung'):
+                self._naechste_anpassung = float(d['naechste_anpassung'])
+        except (TypeError, ValueError):
+            self._fehler, self._beob = {}, []
 
     # ---------------------------------------------------------------- Hilfen
     @staticmethod
@@ -206,35 +247,50 @@ class TemperaturRegler:
         notfall = 1.0 + h2 / 2.0        # ausserhalb davon gelten Sperren nicht
 
         kuehlen, heizen = self.kuehlen, self.heizen
+        fortgesetzt = set()
         # Kuehlen
         if s['kuehlen_ein'] is None:
             kuehlen = False
+            self._fortsetzen.pop(KUEHLEN, None)
         elif kuehlen:
             lauf = jetzt - self._seit[KUEHLEN]
             if t <= s['kuehlen_aus'] and (lauf >= p['kompressor_mindestlauf'] or t < soll - notfall):
                 kuehlen = False
-        elif t >= s['kuehlen_ein']:
+        elif t <= s['kuehlen_aus']:
+            self._fortsetzen.pop(KUEHLEN, None)
+        elif t >= s['kuehlen_ein'] or self._fortsetzen.get(KUEHLEN):
             pause_ok = jetzt - self._aus_seit[KUEHLEN] >= p['kompressor_pause']
             sperre = (haupt == HEIZEN and jetzt - self._aus_seit[HEIZEN] < p['wechselsperre'] * 60
                       and t < soll + notfall)
             if pause_ok and not sperre and not heizen:
                 kuehlen = True
+                if t < s['kuehlen_ein']:
+                    fortgesetzt.add(KUEHLEN)
+                self._fortsetzen.pop(KUEHLEN, None)
         # Heizen
         if s['heizen_ein'] is None:
             heizen = False
+            self._fortsetzen.pop(HEIZEN, None)
         elif heizen:
             if t >= s['heizen_aus']:
                 heizen = False
-        elif t <= s['heizen_ein'] and not kuehlen:
+        elif t >= s['heizen_aus']:
+            self._fortsetzen.pop(HEIZEN, None)
+        elif (t <= s['heizen_ein'] or self._fortsetzen.get(HEIZEN)) and not kuehlen:
             sperre = (haupt == KUEHLEN and jetzt - self._aus_seit[KUEHLEN] < p['wechselsperre'] * 60
                       and t > soll - notfall)
             if not sperre:
                 heizen = True
+                if t > s['heizen_ein']:
+                    fortgesetzt.add(HEIZEN)
+                self._fortsetzen.pop(HEIZEN, None)
 
         if kuehlen != self.kuehlen:
-            self._geschaltet(jetzt, KUEHLEN, kuehlen, t, soll, t_aussen, p, haupt == KUEHLEN)
+            self._geschaltet(jetzt, KUEHLEN, kuehlen, t, soll, t_aussen, p,
+                             haupt == KUEHLEN and KUEHLEN not in fortgesetzt)
         if heizen != self.heizen:
-            self._geschaltet(jetzt, HEIZEN, heizen, t, soll, t_aussen, p, haupt == HEIZEN)
+            self._geschaltet(jetzt, HEIZEN, heizen, t, soll, t_aussen, p,
+                             haupt == HEIZEN and HEIZEN not in fortgesetzt)
         self.kuehlen, self.heizen = kuehlen, heizen
 
         if p['lernen']:
