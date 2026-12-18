@@ -12,6 +12,12 @@ Ablauf (https://nextion.tech/2017/12/08/nextion-hmi-upload-protocol-v1-1/):
   3. „whmi-wri <Groesse>,<Upload-Baud>,0“, Schnittstelle auf die Upload-Baudrate, Display antwortet 0x05
   4. in Bloecken zu 4096 Byte senden, nach jedem Block 0x05 abwarten
 Danach startet das Display mit der neuen Firmware neu.
+
+Am echten Pi-Ager (18.12.2026): Ein Block wurde erst nach mehr als 1,4 s bestaetigt (Flash-Sektor schreiben),
+der Upload brach bei 94 % ab. Seitdem wartet der Uploader je Block bis zu QUITTUNG_FRIST s. Vor „connect“
+wird das Display geweckt (thsp: nach 60 s ohne Beruehrung schlaeft es und ignoriert „connect“).
+Bricht ein Upload ab, steckt das Display im Update-Modus; dann darf nichts anderes auf die Schnittstelle
+schreiben (Fehler.im_upload), sonst landen die Bytes in der Firmware.
 """
 import os
 import time
@@ -19,10 +25,13 @@ import time
 EOL = b'\xff\xff\xff'
 BAUDRATEN = (9600, 115200, 19200, 38400, 57600, 2400, 4800, 230400)
 BLOCK = 4096
+QUITTUNG_FRIST = 10.0      # s zusaetzlich zur Sendezeit je Block
 
 
 class Fehler(Exception):
-    pass
+    def __init__(self, text, im_upload=False):
+        super().__init__(text)
+        self.im_upload = im_upload
 
 
 def _serial(port, baud):
@@ -53,6 +62,8 @@ def verbinden(port, baudraten=BAUDRATEN, serial_fabrik=_serial):
         try:
             s.write(b'DRAKJHSUYDGBNCJHGJKSHBDN' + EOL)    # aktives Protokoll verlassen
             time.sleep(pause)
+            s.write(b'sleep=0' + EOL)                      # schlafendes Display wecken
+            time.sleep(max(0.1, pause))
             s.reset_input_buffer()
             for nachricht in (b'connect', b'\xff\xffconnect'):
                 s.write(nachricht + EOL)
@@ -71,7 +82,7 @@ def verbinden(port, baudraten=BAUDRATEN, serial_fabrik=_serial):
 
 
 def flashen(datei, port='/dev/serial0', upload_baud=115200, typ=None, fortschritt=None, serial_fabrik=_serial,
-            baudraten=BAUDRATEN):
+            baudraten=BAUDRATEN, quittung_frist=QUITTUNG_FRIST):
     """datei = .tft; typ z. B. 'NX3224T024' (wird mit dem gemeldeten Modell verglichen);
     fortschritt(prozent) wird bei jedem ganzen Prozent aufgerufen"""
     groesse = os.path.getsize(datei)
@@ -99,10 +110,11 @@ def flashen(datei, port='/dev/serial0', upload_baud=115200, typ=None, fortschrit
                 if not block:
                     break
                 s.write(block)
-                frist = len(block) * 12 / upload_baud + 1
+                frist = len(block) * 12 / upload_baud + quittung_frist
                 if b'\x05' not in _lesen_bis(s, b'\x05', frist):
                     raise Fehler(f'Übertragung bei {gesendet * 100 // groesse} % abgebrochen: keine Bestätigung '
-                                 'vom Display. Erneut starten, das Display wartet im Update-Modus.')
+                                 'vom Display. Das Display steckt im Update-Modus: Pi-Ager kurz stromlos machen '
+                                 '(Display aus und wieder an), dann die Übertragung erneut starten.', im_upload=True)
                 gesendet += len(block)
                 p = gesendet * 100 // groesse
                 if fortschritt and p != zuletzt:

@@ -25,6 +25,7 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Übersicht (Wunsch René): „Licht 10 min“ ersetzt durch „Licht 20 s“. Ein zweiter Klick („Licht aus“) schaltet sofort aus, danach gilt wieder die Lichteinstellung.
 - Webcam (Wunsch René): Das letzte Bild bleibt dauerhaft stehen (mit Aufnahmezeit), neu aufgenommen wird nur mit „Neues Bild“; schlägt die Aufnahme fehl, bleibt das alte Bild und der Grund steht darunter. Antippen vergrößert das Bild, „← Zurück“, Esc oder die Zurück-Taste des Handys schließen es.
 - System → Update und Sicherung (Wunsch René): statt dreimal „Jetzt sichern“, „Datensicherungen“ und „Einstellungen sichern“ nur noch eine Karte „Datensicherung“ mit einem Knopf (bei eingerichtetem NAS sichert er auf Pi und NAS). Vor jedem Update werden Einstellungen und Daten automatisch gesichert.
+- Display-Firmware: Erster Versuch brach bei 94 % ab (ein Block wurde erst nach mehr als 1,4 s bestätigt). Danach schrieb der neu gestartete Display-Dienst in den offenen Upload, seitdem antwortet das Display nicht mehr → Uploader wartet je Block bis 10 s, weckt das Display vor „connect“ und startet nach einem Abbruch im Upload den Display-Dienst nicht wieder. **Display einmal stromlos machen, dann erneut übertragen.**
 
 **Noch offen am echten Gerät:**
 - ~~NFS-Sicherung~~ erledigt 18.12. 15:37: Firewall-Regel Pi → NAS TCP 2049, Zielordner `PiAgerBackup` auf dem NAS angelegt (root_squash → nobody), Sicherung per NFS 4 erfolgreich.

@@ -1232,12 +1232,16 @@
 },
 "muster": [
 [
+"Übertragung fehlgeschlagen: (?P<a>.+)\\. Pi-Ager kurz stromlos machen, dann erneut starten\\.",
+"Transfer failed: {a}. Briefly disconnect the Pi-Ager from power, then start again."
+],
+[
 "Sicherungen auf dem Pi \\((?P<a>\\d+)\\)",
 "Backups on the Pi ({a})"
 ],
 [
-"Übertragung bei (?P<a>\\d+) % abgebrochen: keine Bestätigung vom Display\\. Erneut starten, das Display wartet im Update-Modus\\.",
-"Transfer aborted at {a} %: no acknowledgement from the display. Start again, the display waits in update mode."
+"Übertragung bei (?P<a>\\d+) % abgebrochen: keine Bestätigung vom Display\\. Das Display steckt im Update-Modus: Pi-Ager kurz stromlos machen \\(Display aus und wieder an\\), dann die Übertragung erneut starten\\.",
+"Transfer aborted at {a} %: no acknowledgement from the display. The display is stuck in update mode: briefly disconnect the Pi-Ager from power (display off and on), then start the transfer again."
 ],
 [
 "Das Display meldet (?P<a>.+), die Firmware ist für (?P<b>.+)\\. Display-Typ unter Einstellungen → MQTT, Webcam, Display prüfen\\.",

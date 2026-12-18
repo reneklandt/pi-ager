@@ -470,21 +470,27 @@ def display_firmware(datei, behalten=False, typ=None, port='/dev/serial0'):
     name = DISPLAY_TYPEN.get(int(typ)) if str(typ or '').isdigit() else None
     status('display', 'Verbindung zum Display wird aufgebaut …', fortschritt=0)
     _systemctl('stop', 'piager-nextion')
+    im_upload = False
     try:
         def melden(p):
             status('display', f'Firmware wird übertragen: {p} %', fortschritt=p)
         try:
             r = nextion_flash.flashen(datei, port=port, typ=name, fortschritt=melden)
         except nextion_flash.Fehler as e:
+            im_upload = e.im_upload
             raise Fehler(str(e))
         except OSError as e:
-            raise Fehler(f'Übertragung fehlgeschlagen: {e}')
+            im_upload = True                         # unbekannt, wie weit: Schnittstelle frei lassen
+            raise Fehler(f'Übertragung fehlgeschlagen: {e}. Pi-Ager kurz stromlos machen, dann erneut starten.')
         status('fertig', f"Firmware übertragen ({r['modell'] or 'Display'}). Das Display startet neu.", True,
                fortschritt=100)
     finally:
         if not behalten and os.path.exists(datei):
             os.remove(datei)
-        _systemctl('start', 'piager-nextion')
+        # Steckt das Display nach einem Abbruch im Update-Modus, wuerden die Befehle des Display-Dienstes als
+        # Firmware geschrieben (am echten Pi-Ager 18.12.2026). Dann bleibt der Dienst aus bis zum Neustart.
+        if not im_upload:
+            _systemctl('start', 'piager-nextion')
 
 
 def nfs_ausfuehren():

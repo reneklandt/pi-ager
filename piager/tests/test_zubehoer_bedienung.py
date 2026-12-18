@@ -47,6 +47,29 @@ class NachgebildetesDisplay:
         self.offen = False
 
 
+class LangsamesDisplay(NachgebildetesDisplay):
+    """bestaetigt den zweiten Block erst nach 2 s (Flash schreiben, am echten Display beobachtet)"""
+    def __init__(self, **k):
+        super().__init__(**k)
+        self.bloecke, self.spaet = 0, None
+
+    def write(self, daten):
+        if self.upload is not None:
+            self.empfangen += len(daten)
+            self.bloecke += 1
+            if self.bloecke == 2:
+                self.spaet = time.monotonic() + 2.0
+            else:
+                self.raus += b'\x05'
+            return
+        super().write(daten)
+
+    def read(self, n):
+        if self.spaet and time.monotonic() >= self.spaet:
+            self.raus, self.spaet = self.raus + b'\x05', None
+        return super().read(n)
+
+
 class NextionUploadTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.NamedTemporaryFile(suffix='.tft', delete=False)
@@ -69,6 +92,37 @@ class NextionUploadTest(unittest.TestCase):
         self.assertEqual(len(schritte), 3)                    # 3 Bloecke zu 4096 Byte
         self.assertFalse(d.offen)
 
+    def test_spaete_bestaetigung_und_wecken(self):
+        from piager.werkzeuge import nextion_flash
+        d = LangsamesDisplay()
+        geschrieben = []
+        alt = d.write
+        d.write = lambda daten: (geschrieben.append(daten), alt(daten))[1]
+        r = nextion_flash.flashen(self.tmp.name, serial_fabrik=d.fabrik, baudraten=(9600,))
+        self.assertEqual(r['bytes'], 10000)
+        self.assertIn(b'sleep=0' + EOL, geschrieben[:3])     # vor connect geweckt
+
+    def test_kein_dienststart_nach_abbruch_im_upload(self):
+        from piager.werkzeuge import update, nextion_flash
+        with Umgebung():
+            os.makedirs(update.updateverzeichnis(), exist_ok=True)
+            alt_flashen, alt_ctl = nextion_flash.flashen, update._systemctl
+            aufrufe = []
+
+            def kaputt(datei, **k):
+                raise nextion_flash.Fehler('abgebrochen', im_upload=True)
+            nextion_flash.flashen, update._systemctl = kaputt, lambda *a: aufrufe.append(a)
+            try:
+                with self.assertRaises(update.Fehler):
+                    update.display_firmware(self.tmp.name, behalten=True, typ=1)
+                nextion_flash.flashen = lambda datei, **k: (_ for _ in ()).throw(nextion_flash.Fehler('stumm'))
+                with self.assertRaises(update.Fehler):
+                    update.display_firmware(self.tmp.name, behalten=True, typ=1)
+            finally:
+                nextion_flash.flashen, update._systemctl = alt_flashen, alt_ctl
+            self.assertEqual(aufrufe, [('stop', 'piager-nextion'), ('stop', 'piager-nextion'),
+                                       ('start', 'piager-nextion')])
+
     def test_falscher_typ_und_abbruch(self):
         from piager.werkzeuge import nextion_flash
         with self.assertRaises(nextion_flash.Fehler) as f:
@@ -77,8 +131,9 @@ class NextionUploadTest(unittest.TestCase):
         self.assertIn('NX3224T024', str(f.exception))
         with self.assertRaises(nextion_flash.Fehler) as f:
             nextion_flash.flashen(self.tmp.name, serial_fabrik=NachgebildetesDisplay(abbruch_bei=5000).fabrik,
-                                  baudraten=(9600,))
+                                  baudraten=(9600,), quittung_frist=0.2)
         self.assertIn('abgebrochen', str(f.exception))
+        self.assertTrue(f.exception.im_upload)
         with self.assertRaises(nextion_flash.Fehler):          # Display stumm
             nextion_flash.flashen(self.tmp.name, serial_fabrik=NachgebildetesDisplay(baud_ok=1).fabrik,
                                   baudraten=(9600,))
