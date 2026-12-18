@@ -123,6 +123,7 @@ async function laden() {
   }
   setze('zubehoer-fehler', zb.fuehler_fehler || '');
   document.querySelectorAll('[data-geraet]').forEach(c => c.classList.toggle('an', !!(z.relais || {})[c.dataset.geraet]));
+  lichtKnopf(!!(z.handbetrieb || {}).licht && !!(z.relais || {}).licht);
   const a = z.abtauen || {};
   setze('abtau-phase', T({aus: 'bereit', abtauen: 'taut ab', abtropfen: 'tropft ab'}[a.phase] || '–'));
   setze('abtau-grund', a.phase && a.phase !== 'aus' ? a.grund : (a.anzahl ? T('{n}× abgetaut', {n: a.anzahl}) : ''));
@@ -153,3 +154,18 @@ async function laden() {
 laden(); setInterval(laden, 3000);
 const wc = document.getElementById('webcam'), wcn = document.getElementById('webcam-neu');
 if (wc && wcn) wcn.addEventListener('click', () => { wc.src = wc.src.split('?')[0] + '?t=' + Date.now(); });
+
+// Licht-Knopf (Wunsch 18.12.2026): höchstens 20 s an, ein zweiter Klick schaltet sofort wieder aus.
+// „aus“ hebt nur den Handbetrieb auf - danach gilt wieder die Lichteinstellung (Zeitplan, Schalter).
+function lichtKnopf(an) {
+  const b = document.getElementById('licht-knopf');
+  if (!b) return;
+  b.dataset.werte = an ? '{"an": null}' : '{"an": true, "sekunden": 20}';
+  b.textContent = an ? T('Licht aus') : T('Licht 20 s');
+  b.classList.toggle('aktiv', an);
+}
+document.getElementById('licht-knopf')?.addEventListener('click', ev => {
+  // sofort umschalten, der Zustand (alle 3 s) bestätigt es danach
+  const b = ev.currentTarget;
+  setTimeout(() => lichtKnopf(b.dataset.werte.includes('true')), 50);
+});

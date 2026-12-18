@@ -82,10 +82,16 @@ class WebcamLicht(unittest.TestCase):
                                            lambda: {'relais': dict(self.relais)},
                                            lambda n, **w: self.befehle.append((n, w)), warten, lambda: self.t[0])
 
-    def test_nur_in_automatik(self):
-        self.assertFalse(self.lauf('zyklus'))
+    def test_nur_mit_haken_in_jedem_modus(self):
         self.assertFalse(self.lauf('automatik', licht=False))
+        self.assertFalse(self.lauf('aus', licht=False))
         self.assertEqual(self.befehle, [])
+        self.relais['licht'] = True
+        self.assertTrue(self.lauf('aus'))           # Licht schon an: nur verlaengern, nicht warten
+        self.assertEqual(self.befehle[-1][0], 'licht')
+        self.relais['licht'] = False
+        self.assertTrue(self.lauf('aus', an_nach=2))
+        self.assertTrue(self.befehle[-1][1]['an'])
 
     def test_schaltet_und_wartet_auf_relais(self):
         self.assertTrue(self.lauf(an_nach=3))

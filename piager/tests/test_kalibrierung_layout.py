@@ -183,6 +183,24 @@ class LichtUmluftTest(DienstBasis):
         self.schritte(2)
         self.assertTrue(self.d.relais['licht'])
 
+    def test_knopf_20s_und_webcam_licht_getrennt(self):
+        from piager.core import austausch
+        self.schritte(2)
+        self.assertFalse(self.d.relais['licht'])
+        austausch.befehl_senden('licht', an=True, sekunden=15, webcam=True)     # Webcam-Bild
+        self.schritte(2)
+        self.assertTrue(self.d.relais['licht'])
+        self.assertNotIn('licht', self.d.handbetrieb)                          # Knopf zeigt weiter „Licht 20 s“
+        austausch.befehl_senden('licht', an=True, sekunden=20)                  # Knopf
+        self.schritte(2)
+        self.assertTrue(self.d.handbetrieb['licht'][0])
+        austausch.befehl_senden('licht', an=None)                              # zweiter Klick: sofort aus
+        self.schritte(2)
+        self.assertFalse(self.d.relais['licht'])
+        austausch.befehl_senden('licht', an=True, sekunden=20)
+        self.schritte(40)                                                       # 40 Zyklen > 20 s
+        self.assertFalse(self.d.relais['licht'])
+
     def test_umluft_dauerhaft(self):
         from piager.settings import store
         store.aendern({'luft': {'umluft_ein': 0, 'umluft_aus': 0}})

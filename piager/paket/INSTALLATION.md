@@ -212,6 +212,6 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 | Waage zeigt Unsinn | Tara, dann Kalibrieren mit bekanntem Gewicht; Verdrahtung Daten/Takt |
 | Display bleibt dunkel | `systemctl status piager-nextion`, `ls -l /dev/serial0`, serielle Konsole aus? Display unter Einstellungen eingeschaltet? |
 | NFS-Sicherung schlägt fehl | Freigabe `server:/pfad`, Rechte auf dem NAS für die IP des Pi, `journalctl -u piager-nfs -u piager-nfs-zeitplan`. „keine Antwort in 45 s (Firewall?)“: Port 2049 vom Pi zum NAS freigeben |
-| Webcam-Bild schwarz | Schrank ohne Licht: „Webcam: Licht beim Bild“ unter Einstellungen → MQTT, Webcam, Display einschalten (Licht etwa 15 s an) |
+| Webcam-Bild schwarz | Schrank ohne Licht: „Webcam: Licht beim Bild“ unter Einstellungen → MQTT, Webcam, Display einschalten (Licht etwa 15 s an, in jedem Lichtmodus) |
 
 Protokolle: `journalctl -u piager-regelung -f` (bzw. `piager-web`, `piager-mi`, `piager-update`), oder in der Oberfläche unter System → Protokoll.

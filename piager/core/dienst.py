@@ -102,6 +102,7 @@ class Dienst:
         self.sensortypen = None
         self.relais = {g: False for g in GERAETE}
         self.handbetrieb = {}            # {'licht': (an, bis)}
+        self.webcam_licht_bis = 0.0      # Kurzlicht fuer Webcam-Bilder, getrennt vom Licht-Knopf
         self.relaistest = None           # (geraet, bis)
         self.meldungen = meldungslog.letzte(50)   # [{'zeit', 'art', 'text', 'aktiv'}], dauerhaft in meldungen.jsonl
         self._aktiv = {}                 # art -> seit
@@ -326,9 +327,14 @@ class Dienst:
                 self.relaistest = (w['geraet'], jetzt + min(60, max(1, int(w.get('sekunden', 10)))))
             elif n == 'relaistest_abbruch':
                 self.relaistest = None
+            elif n == 'licht' and w.get('webcam'):
+                # Webcam-Bild: Licht kurz an, ohne den Handbetrieb (Licht-Knopf) zu beruehren
+                self.webcam_licht_bis = max(self.webcam_licht_bis, jetzt + min(120, max(1, int(w.get('sekunden', 15)))))
             elif n in ('licht', 'uv'):
                 if w.get('an') is None:
                     self.handbetrieb.pop(n, None)
+                    if n == 'licht':
+                        self.webcam_licht_bis = 0.0
                 else:
                     if w.get('sekunden') is not None:      # Webcam-Bild: Licht kurz an
                         dauer = min(120, max(1, int(w['sekunden'])))
@@ -597,6 +603,8 @@ class Dienst:
                         r[n] = an
                     else:
                         del self.handbetrieb[n]
+            if jetzt < self.webcam_licht_bis and not ('licht' in self.handbetrieb and not self.handbetrieb['licht'][0]):
+                r['licht'] = True                # Webcam-Bild (nicht gegen ein ausdruecklich ausgeschaltetes Licht)
             if li['schalter_uv'] and tuer_offen and ((li['schalter_uv'] == 1) == offen):
                 r['uv'] = False                  # Original switch_control_uv_light
             # Licht-Automatik (neu): ohne eigene Schaltereinstellung folgt das Licht dem Schalter (an = Schalter ein)

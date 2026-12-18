@@ -7,7 +7,7 @@ Neu gegenueber dem Original:
   picam  Kamera am Kamera-Anschluss des Pi (rpicam-still bzw. libcamera-still)
   url    Netzwerkkamera mit Standbild-Adresse (HTTP/HTTPS, z. B. ESP32-CAM /capture)
   rtsp   Netzwerkkamera mit Videostrom (ein Einzelbild per ffmpeg)
-Steht das Licht auf „Automatik: bei Schalter und Webcam-Bild“, geht es vor dem Bild kurz an.
+Mit „Webcam: Licht beim Bild“ geht das Licht vor jedem Bild kurz an, egal in welchem Lichtmodus.
 """
 import glob
 import html
@@ -53,12 +53,14 @@ def ohne_zugangsdaten(adresse):
 
 def licht_fuer_bild(licht_einst, anbindung, zustand_lesen, befehl_senden, warten=time.sleep, uhr=time.monotonic):
     """Licht-Automatik: vor dem Bild Licht kurz einschalten und warten, bis das Relais angezogen hat"""
-    if licht_einst.get('licht_modus') != 'automatik' or not anbindung.get('webcam_licht', True):
+    # Der Haken „Webcam: Licht beim Bild“ wirkt in jedem Lichtmodus (bis 1.4 nur in „Automatik“ - am echten
+    # Schrank 18.12.2026: Lichtmodus „aus“ aus dem Original, Bild im dunklen Schrank schwarz).
+    if not anbindung.get('webcam_licht', True):
         return False
     if ((zustand_lesen() or {}).get('relais') or {}).get('licht'):
-        befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN)          # verlaengern
+        befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN, webcam=True)          # verlaengern
         return True
-    befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN)
+    befehl_senden('licht', an=True, sekunden=LICHT_SEKUNDEN, webcam=True)
     ende = uhr() + 12                        # Regeldienst arbeitet Befehle im Messtakt ab
     while uhr() < ende:
         warten(0.5)

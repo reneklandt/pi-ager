@@ -496,8 +496,8 @@ GRUPPEN = (
                           'Videostrom: z. B. rtsp://192.168.x.y:554/stream1. Benutzer und Passwort, falls nötig, '
                           'in der Form rtsp://benutzer:passwort@… – die Adresse wird nie im Protokoll angezeigt.'),
                Feld('webcam_licht', 'bool', True, 'Webcam: Licht beim Bild',
-                    hilfe='Neu: Steht das Licht auf „Automatik: bei Schalter und Webcam-Bild“, geht es für jedes '
-                          'Webcam-Bild einige Sekunden an.'),
+                    hilfe='Neu: Für jedes Webcam-Bild geht das Licht einige Sekunden an, egal wie das Licht sonst '
+                          'eingestellt ist. Ohne Licht ist das Bild im geschlossenen Schrank schwarz.'),
                Feld('webcam_aufloesung', 'choice', '1280x720', 'Webcam: Auflösung',
                     auswahl=(('640x480', '640 × 480'), ('1280x720', '1280 × 720'), ('1920x1080', '1920 × 1080'))),
                Feld('display_aktiv', 'bool', False, 'Nextion-Display',

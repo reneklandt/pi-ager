@@ -83,7 +83,7 @@
     </div>
     {% if angemeldet %}
     <div class="knopfreihe">
-      <button data-aktion="licht" data-werte='{"an": true, "minuten": 10}'>Licht 10 min</button>
+      <button id="licht-knopf" data-aktion="licht" data-werte='{"an": true, "sekunden": 20}'>Licht 20 s</button>
       <a class="knopf" href="{{ url_for('einstellungen', gruppe='betrieb') }}">Starten/Stoppen unter Einstellungen</a>
     </div>
     {% endif %}

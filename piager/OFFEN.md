@@ -21,6 +21,8 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Doppeltes `[all]` in `config.txt` → nur noch, wenn der letzte Abschnitt nicht schon `[all]` ist.
 - NFS: erster Versuch (NFS 3) lief 60 s in die Zeitgrenze, ohne den zweiten Versuch → erst NFS 4, dann NFS 3, je 45 s.
 - Neu: Batterie des MiThermometers in der Übersicht und Meldung `mi_akku`.
+- Webcam-Bild schwarz: Das Licht für das Bild ging nur im Lichtmodus „Automatik“ an (übernommen war „aus“) → „Webcam: Licht beim Bild“ wirkt jetzt in jedem Modus. Das Webcam-Kurzlicht ist vom Licht-Knopf getrennt.
+- Übersicht (Wunsch René): „Licht 10 min“ ersetzt durch „Licht 20 s“. Ein zweiter Klick („Licht aus“) schaltet sofort aus, danach gilt wieder die Lichteinstellung.
 
 **Noch offen am echten Gerät:**
 - ~~NFS-Sicherung~~ erledigt 18.12. 15:37: Firewall-Regel Pi → NAS TCP 2049, Zielordner `PiAgerBackup` auf dem NAS angelegt (root_squash → nobody), Sicherung per NFS 4 erfolgreich.

@@ -86,6 +86,7 @@ Stand: Version 4.1.3-mod 1.4 (alle Funktionen des Originals, Oberfläche Deutsch
 - Seit 4.1.3-mod 1.4 (erste Installation am echten Pi-Ager, 18.12.2026):
   - **Batterie des MiThermometers** neben „Außen“ in der Übersicht (Spannung und %), rot und Meldung „Batterie Außensensor“ unter 2,3 V bzw. 10 % (neu, im Original nicht angezeigt).
   - **System → Protokoll** mit Auswahl (Meldungen, Dienste) und Zeitspanne wie im Original, Meldungen dauerhaft gespeichert; Übersicht zeigt höchstens 10 Meldungen.
+  - Übersicht: Knopf „Licht 20 s“ (höchstens 20 s, zweiter Klick schaltet sofort aus) statt „Licht 10 min“. „Webcam: Licht beim Bild“ wirkt in jedem Lichtmodus, das Kurzlicht der Webcam ist vom Knopf getrennt.
   - Frisches Raspberry Pi OS: `i2c-dev` wird geladen, Einstellungen lassen sich nach der Installation speichern, ein fehlender Sensorbus legt die Regelung nicht mehr lahm, NFS erst Version 4.
 - Seit 4.1.3-mod 1.3:
   - **Waagen-Wizard** (`/system/waage`) wie Original scale_wizzard.php: Waage wählen → leer messen → Gewicht eingeben → Ergebnis mit Anzeige und Referenzwert, Schrittanzeige, Seite aktualisiert sich selbst.
