@@ -2,9 +2,10 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.3** (technisch `4.1.3-mod-1.3`)
+> **Versionsstand: 4.1.3-mod 1.4** (technisch `4.1.3-mod-1.4`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
-> - Getestet im Emulator, im Schrankmodell und mit einer Testinstallation. **Noch nicht an echter Hardware**: Fleischfühler, Waagen, Nextion-Display und die Boot-Einstellungen eines frischen Raspi sind nach dem Original nachgebaut, aber erst am echten Pi-Ager geprüft, wenn er wieder läuft. Die ersten Tage bitte beobachten.
+> - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
+> - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
 > - Oberfläche auf Deutsch und Englisch (Auswahl unter Einstellungen → System oder unten auf jeder Seite).
 > - Neu in 1.3: Waagen-Wizard Schritt für Schritt wie im Original (System → Zubehör), Display-Firmware mit eigenem Uploader und Fortschrittsbalken in Prozent (das pip-Paket „nextion“ 3.0.0 bricht beim Upload ab und meldet trotzdem Erfolg, es wird nicht mehr installiert), Bluetooth-Geräte suchen und das MiThermometer per Knopf übernehmen.
 > - Neu in 1.2: alle übrigen Anleitungen aus den Hilfetexten des Originals direkt in den Einstellungen – Telegram-Bot, Pushover, E-Mail, Ereignisse und Summer, Fleischfühler und Stromsensor (LEM HO 6-P/SP33 für 3,3 V, Leitung dreimal durch den Sensor), MQTT-Themen, NFS-Freigabe.
@@ -64,7 +65,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Die ausführliche Anleitung steht in der Oberfläche unter System → Zubehör.
   - Den Sensor suchen unter System → Zubehör → „Geräte suchen“: 30 s lang erscheinen alle Bluetooth-Geräte mit Namen, Sensoren mit Werten, Akku und Signal. Ein Xiaomi-Sensor mit Werksfirmware wird als solcher markiert. „Übernehmen“ trägt den Sensor ein und macht ihn zum Außensensor, falls noch keiner gewählt ist. Auf der Kommandozeile geht das mit `sudo piager-mi-suchen`.
   - Von Hand: den Namen unter Einstellungen → Sensoren → „MiThermometer“ eintragen (aus der alten Datenbank wird er übernommen), dann bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen.
-  - Der Dienst `piager-mi` empfängt die Werte. Werte älter als 10 Minuten gelten als Sensorausfall.
+  - Der Dienst `piager-mi` empfängt die Werte. Werte älter als 2 Minuten gelten wie im Original als Sensorausfall.
+  - Die Übersicht zeigt neben „Außen“ die Batterie (Spannung und %). Unter 2,3 V (bzw. 10 %) erscheint sie rot, und die Meldung „Batterie Außensensor“ kommt (auch als Benachrichtigung wählbar). Eine neue CR2032 hat etwa 3,0 V; die Firmware zeigt schon ab 2,2 V 0 %.
 
 ## Zubehör
 
@@ -79,6 +81,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Typische Referenzwerte (Original): 10-kg-Zelle 205, 20 kg 102, 20 kg Edelstahl 186, 50 kg Edelstahl 74.
 - **MQTT:** alle 5 s, Themen wie im Original (`<Rechnername>/status/temperature_avg`, `…/status_cooling_compressor`, `…/scale1` usw.).
 - **Sicherung auf NAS (NFS):** täglich zur eingestellten Uhrzeit, optional mit Abbild der SD-Karte, alte Stände werden rotiert. Von Hand: System → „Jetzt auf NAS sichern“ oder `sudo piager-update nfs`.
+  - Der Pi versucht zuerst NFS 4 (nur TCP-Port 2049), dann NFS 3 (zusätzlich Port 111 und mountd). Liegt das NAS hinter einer Firewall, reicht für NFS 4 eine Regel für TCP 2049 vom Pi zum NAS. Bei NFS 4 ist der Pfad relativ zur Wurzel der Freigaben (OpenMediaVault: `server:/freigabe`, bei NFS 3 `server:/export/freigabe`).
+  - Nach einer frischen Installation holt der Pi die Sicherung des Tages nach, wenn die eingestellte Uhrzeit schon vorbei ist.
 - **Webcam:** USB-Kamera über `fswebcam`, Bild auf Übersicht und System.
 - **Nextion-Display:** gleiche Display-Firmware wie das Original. Werte, Schaltzustände, Licht, Start/Stopp und Sollwerte.
   - Die Firmware des Originals für alle sechs Typen ist im Paket enthalten (NX3224K/F/T 024/028).
@@ -98,8 +102,22 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
    - SPI1 für den MCP3204 (`dtoverlay=spi1-1cs,cs0_pin=16`)
    - serielle Schnittstelle für das Display (`enable_uart=1`, `dtoverlay=miniuart-bt`, serielle Konsole aus)
    - Vorher legt es `config.txt.vor-piager-<Datum>` und `cmdline.txt.vor-piager-<Datum>` an. Der Block in `config.txt` ist mit „Pi-Ager“ markiert.
+   - Damit `/dev/i2c-3` entsteht, lädt der Pi beim Start das Modul `i2c-dev` (`/etc/modules-load.d/piager.conf`). Das Pi-Ager-Image erledigt das über raspi-config, ein frisches Raspberry Pi OS nicht.
 4. Danach einmal neu starten (`install.sh` fragt, mit `--neustart` ohne Frage).
 5. Mit `--ohne-boot` lässt `install.sh` die Boot-Konfiguration unangetastet.
+
+### Einstellungen von der alten SD-Karte übernehmen
+
+Wer den Pi-Ager auf einer neuen Karte frisch aufsetzt, kann die Einstellungen der alten Installation trotzdem übernehmen. Dafür vor `install.sh` von der alten Karte (oder ihrer Sicherung) zwei Dateien auf den neuen Pi kopieren:
+
+```bash
+sudo mkdir -p /var/www/config
+sudo cp pi-ager.sqlite3 /var/www/config/pi-ager.sqlite3     # alte Datenbank
+cp system_key.bin /home/pi/system_key.bin                     # Schlüssel für das Mailpasswort (4.0.x/4.1.x)
+chmod 600 /home/pi/system_key.bin
+```
+
+`install.sh` findet die Datenbank dort und übernimmt Einstellungen, Reifetabellen, Kennlinien, Feuchtekorrektur, Zubehör und Benachrichtigungen (mit Mailpasswort, wenn der Schlüssel da ist). Ohne die Dateien startet die Neufassung mit den Standardwerten des Originals. Getestet am 18.12.2026 mit der Datenbank eines Pi-Agers 4.0.1.
 
 ## Installation
 
@@ -118,7 +136,7 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
    - übernimmt die Einstellungen aus der alten Datenbank
    - stoppt den Original-Regeldienst und bei Port 80 auch lighttpd und merkt sich beides für den Rückweg
    - startet die neuen Dienste
-4. `install.sh` fragt nach dem Passwort für die Weboberfläche (mindestens 8 Zeichen). Mit `--ja` fragt es nicht. Dann beim ersten Aufruf von `http://<IP des Pi>/` sofort festlegen, denn bis dahin kann jeder im Netz es setzen.
+4. `install.sh` fragt nach dem Passwort für die Weboberfläche (mindestens 8 Zeichen; das Passwort der alten Oberfläche lässt sich nur weiterverwenden, wenn es so lang ist). Mit `--ja` fragt es nicht. Dann beim ersten Aufruf von `http://<IP des Pi>/` sofort festlegen, denn bis dahin kann jeder im Netz es setzen.
 5. Unter Einstellungen alles prüfen, vor allem Betriebsart, Sollwerte und Sensoren. Die Übernahme-Meldungen zeigt `install.sh` an.
 6. Unter Einstellungen → Betrieb die Regelung starten.
 
@@ -183,6 +201,9 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 |---|---|
 | Weboberfläche nicht erreichbar | `systemctl status piager-web`, Port belegt? (`sudo ss -ltnp`) |
 | „Sensorfehler“ | `sudo i2cdetect -y 3`, Sensortyp unter Einstellungen → Sensoren, Protokoll |
+| „/dev/i2c-3 fehlt“ | `lsmod \| grep i2c_dev`, sonst `sudo modprobe i2c-dev` und `/etc/modules-load.d/piager.conf` mit `i2c-dev`; Overlay in `config.txt`, Neustart |
+| „Fehler“ beim Speichern der Einstellungen | `ls -l /etc/pi-ager/.lock` muss für die Gruppe www-data beschreibbar sein (`sudo chmod 664 /etc/pi-ager/.lock`); ab 1.4 behoben |
+| Batterie Außensensor | Knopfzelle CR2032 im MiThermometer tauschen; die Meldung endet über 2,5 V |
 | MiThermometer ohne Werte | System → Zubehör → „Geräte suchen“ oder `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
 | Relais schalten nicht | Läuft die Regelung? (Einstellungen → Betrieb). Relaistest unter System bei gestoppter Regelung |
 | Update hängt | System → Protokoll → Update, oder `journalctl -u piager-update` |
@@ -190,6 +211,7 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 | Fleischfühler zeigen nichts | `ls /dev/spidev1.0` (fehlt: Boot-Konfiguration, Neustart), Fühlertyp eingestellt? |
 | Waage zeigt Unsinn | Tara, dann Kalibrieren mit bekanntem Gewicht; Verdrahtung Daten/Takt |
 | Display bleibt dunkel | `systemctl status piager-nextion`, `ls -l /dev/serial0`, serielle Konsole aus? Display unter Einstellungen eingeschaltet? |
-| NFS-Sicherung schlägt fehl | Freigabe `server:/pfad`, Rechte auf dem NAS für die IP des Pi, `journalctl -u piager-nfs` |
+| NFS-Sicherung schlägt fehl | Freigabe `server:/pfad`, Rechte auf dem NAS für die IP des Pi, `journalctl -u piager-nfs -u piager-nfs-zeitplan`. „keine Antwort in 45 s (Firewall?)“: Port 2049 vom Pi zum NAS freigeben |
+| Webcam-Bild schwarz | Schrank ohne Licht: „Webcam: Licht beim Bild“ unter Einstellungen → MQTT, Webcam, Display einschalten (Licht etwa 15 s an) |
 
 Protokolle: `journalctl -u piager-regelung -f` (bzw. `piager-web`, `piager-mi`, `piager-update`), oder in der Oberfläche unter System → Protokoll.

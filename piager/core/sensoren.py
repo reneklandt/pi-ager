@@ -48,17 +48,31 @@ I2C_BUS = int(os.environ.get('PIAGER_I2C_BUS', '3'))
 
 class _I2C:
     def __init__(self, adresse, bus=None):
-        from smbus2 import SMBus, i2c_msg
-        bus = I2C_BUS if bus is None else bus
+        from smbus2 import i2c_msg
+        self.nummer = I2C_BUS if bus is None else bus
         self.adresse, self.msg = adresse, i2c_msg
-        self.bus = SMBus(bus)
+        self.bus = None
+        try:
+            self._offen()
+        except (OSError, SensorFehler):
+            pass                    # Bus fehlt (noch): beim Lesen erneut versuchen, Fehler zeigt der Messer
+
+    def _offen(self):
+        # Erst beim Lesen oeffnen: fehlt /dev/i2c-3 (Overlay oder i2c-dev nicht geladen), darf der Regeldienst
+        # nicht abbrechen - er meldet dann „Schranksensor liefert keine Werte“ und geht in den Notbetrieb.
+        if self.bus is None:
+            from smbus2 import SMBus
+            if not os.path.exists(f'/dev/i2c-{self.nummer}'):
+                raise SensorFehler(f'/dev/i2c-{self.nummer} fehlt (Sensorbus in config.txt und Modul i2c-dev prüfen)')
+            self.bus = SMBus(self.nummer)
+        return self.bus
 
     def schreiben(self, daten):
-        self.bus.i2c_rdwr(self.msg.write(self.adresse, daten))
+        self._offen().i2c_rdwr(self.msg.write(self.adresse, daten))
 
     def lesen(self, laenge):
         m = self.msg.read(self.adresse, laenge)
-        self.bus.i2c_rdwr(m)
+        self._offen().i2c_rdwr(m)
         return list(m)
 
 
@@ -142,7 +156,26 @@ class SHT75:
 MI_ZEITGRENZE = 120          # s ohne neue Werbedaten = Sensor ausgefallen (Original Mi_Timeout)
 
 
+# Knopfzelle CR2032: neu etwa 3,0 V, die pvvx-Firmware zeigt ab 2,2 V 0 %. Warnung unter 2,3 V (oder <= 10 %),
+# Ende der Warnung erst ueber 2,5 V, damit sie bei Kaelte/Funklast nicht flattert.
+MI_AKKU_SCHWACH_V, MI_AKKU_GUT_V, MI_AKKU_SCHWACH_PROZENT = 2.3, 2.5, 10
+
+
+def mi_akku_schwach(akku, bisher=False):
+    """True/False fuer die Meldung 'mi_akku', None wenn unbekannt"""
+    if not akku:
+        return None
+    v, p = akku.get('v'), akku.get('prozent')
+    if v:
+        return v < (MI_AKKU_GUT_V if bisher else MI_AKKU_SCHWACH_V)
+    if p is not None:
+        return p <= (MI_AKKU_SCHWACH_PROZENT + 10 if bisher else MI_AKKU_SCHWACH_PROZENT)
+    return None
+
+
 class MiThermometer:
+    akku = None                                  # {'v': 2.95, 'prozent': 87} aus der letzten Werbung
+
     def lesen_werte(self):
         try:
             with open(os.path.join(pfade.run(), 'mithermometer.json')) as f:
@@ -151,6 +184,8 @@ class MiThermometer:
             raise SensorFehler('keine Daten')
         if time.time() - d.get('zeit', 0) > MI_ZEITGRENZE:
             raise SensorFehler('Daten zu alt')
+        if d.get('akku_v') or d.get('akku_prozent') is not None:
+            self.akku = {'v': d.get('akku_v') or None, 'prozent': d.get('akku_prozent')}
         return float(d['temperatur']), float(d['feuchte'])
 
 
@@ -192,6 +227,23 @@ def erzeugen(typ, hw=None, aussen=False):
     if typ == 'mithermometer':
         return MiThermometer()
     raise ValueError(f'unbekannter Sensortyp {typ}')
+
+
+class Fehlt:
+    """Platzhalter, wenn sich ein Sensor nicht anlegen laesst: liefert bei jedem Lesen den Grund als Fehler"""
+
+    def __init__(self, grund):
+        self.grund = grund
+
+    def lesen_werte(self):
+        raise SensorFehler(self.grund)
+
+
+def sicher_erzeugen(typ, hw=None, aussen=False):
+    try:
+        return erzeugen(typ, hw, aussen)
+    except Exception as e:      # fehlende Bibliothek oder Bus - Regeldienst laeuft weiter
+        return Fehlt(f'{typ}: {e}'[:120])
 
 
 class Messer:

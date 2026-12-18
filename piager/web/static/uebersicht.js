@@ -5,7 +5,7 @@ const MODI = {0: T('Kühlen'), 1: T('Kühlen mit Befeuchten'), 2: T('Heizen mit 
 const NAMEN = {kuehler_an: 'Kühlung läuft nicht', kuehler_aus: 'Kompressor läuft', schaltzustand: 'Schaltzustand', sensor: 'Sensor', netz: 'Netzausfall', akku: 'USV-Akku', tuer: 'Tür offen', temp_max: 'Temperatur hoch',
                temp_min: 'Temperatur tief', befeuchter: 'Befeuchter', zu_feucht: 'Feuchte hoch', abtauen: 'Abtauen',
                tabelle_abweichung: 'Abweichung Reifetabelle', reifetabelle_ende: 'Reifetabelle fertig',
-               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', fehler: 'Fehler',
+               wartung: 'Wartung', speicher: 'Speicher voll?', notbetrieb: 'Notbetrieb', sensor_aussen: 'Außensensor', mi_akku: 'Batterie Außensensor', fehler: 'Fehler',
                kalibrierung: 'Kalibrierung', feuchte_pendelt: 'Feuchte pendelt'};
 for (const k in NAMEN) NAMEN[k] = T(NAMEN[k]);
 const WARN = new Set(['abtauen', 'tuer', 'reifetabelle_ende', 'netz', 'wartung']);
@@ -82,6 +82,9 @@ async function laden() {
   setze('abs_innen', zahl(gross(m1.abs, z.abs_innen)));
   setze('t_aussen', zahl(gross(m1.ta, m.t_aussen))); setze('rh_aussen', zahl(gross(m1.rha, m.rh_aussen), 0));
   setze('abs_aussen', zahl(gross(m1.abs_a, z.abs_aussen)));
+  const ak = m.akku_aussen;
+  setze('akku_aussen', ak ? '· ' + T('Batterie') + ' ' + (ak.v ? zahl(ak.v, 2) + ' V' : '') + (ak.prozent != null ? (ak.v ? ' (' : '') + ak.prozent + ' %' + (ak.v ? ')' : '') : '') + (m.akku_aussen_schwach ? ' – ' + T('bitte tauschen') : '') : '');
+  document.querySelectorAll('[data-z="akku_aussen"]').forEach(e => e.classList.toggle('warn-text', !!m.akku_aussen_schwach));
   akt('t_akt', m.t, '°C'); akt('rh_akt', m.rh, '%', 0); akt('abs_innen_akt', z.abs_innen, 'g/m³');
   akt('t_aussen_akt', m.t_aussen, '°C'); akt('rh_aussen_akt', m.rh_aussen, '%', 0); akt('abs_aussen_akt', z.abs_aussen, 'g/m³');
   setze('mittel-hinweis', T(reif ? '· große Werte: Ø letzte Stunde' : '· Stundenmittel ab 10 min Laufzeit'));

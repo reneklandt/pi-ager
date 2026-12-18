@@ -207,13 +207,22 @@ def nfs_sichern(e, datensicherung, reifetabelle_laeuft=False, mount=MOUNT):
     if os.path.ismount(mount):
         subprocess.run(['umount', mount], check=False)
     ergebnis = []
-    r = subprocess.run(['mount', '-t', 'nfs', '-o', f'nfsvers=3,{optionen}', freigabe, mount],
-                       capture_output=True, text=True, timeout=60)
-    if r.returncode != 0:          # manche NAS nur mit NFS 4
-        r = subprocess.run(['mount', '-t', 'nfs', '-o', optionen, freigabe, mount], capture_output=True, text=True,
-                           timeout=60)
-    if r.returncode != 0:
-        raise Fehler(f'NFS-Freigabe nicht einhängbar: {(r.stderr or r.stdout).strip()[:300]}')
+    # Zuerst NFS 4 (nur Port 2049, geht leichter durch eine Firewall), dann NFS 3 (braucht auch 111 und mountd).
+    # Jeder Versuch hat eine eigene Zeitgrenze; eine Zeitueberschreitung beim ersten Versuch verhindert den
+    # zweiten nicht mehr (am echten Pi 18.12.2026: Abbruch nach 60 s ohne zweiten Versuch).
+    meldungen = []
+    for version in ('nfsvers=4', 'nfsvers=3'):
+        try:
+            r = subprocess.run(['mount', '-t', 'nfs', '-o', f'{version},{optionen}', freigabe, mount],
+                               capture_output=True, text=True, timeout=45)
+        except subprocess.TimeoutExpired:
+            meldungen.append(f'{version}: keine Antwort in 45 s (Firewall?)')
+            continue
+        if r.returncode == 0:
+            break
+        meldungen.append(f'{version}: {(r.stderr or r.stdout).strip()[:140]}')
+    else:
+        raise Fehler('NFS-Freigabe nicht einhängbar – ' + '; '.join(meldungen))
     try:
         ziel = os.path.join(mount, name)
         os.makedirs(ziel, exist_ok=True)

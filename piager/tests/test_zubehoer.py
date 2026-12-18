@@ -318,10 +318,30 @@ class OnlineTest(unittest.TestCase):
                             mock.Mock(returncode=0, stdout='', stderr='')):
                 erg = online.nfs_sichern({'nfs_freigabe': 'nas:/backup', 'nfs_anzahl': 3}, lambda: quelle, mount=mnt)
             self.assertEqual(aufrufe[0][:4], ['mount', '-t', 'nfs', '-o'])
-            self.assertIn('nfsvers=3', aufrufe[0][4])
+            self.assertIn('nfsvers=4', aufrufe[0][4])
             self.assertEqual(len(erg), 1)
             self.assertEqual(len(os.listdir(os.path.join(mnt, 'PiAgerBackup'))), 3)
             self.assertIn(['umount', mnt], aufrufe)
+
+    def test_nfs_zeitueberschreitung_dann_version3(self):
+        import subprocess
+        from piager.werkzeuge import online
+        with tempfile.TemporaryDirectory() as t:
+            quelle = os.path.join(t, 'q.tar.gz')
+            open(quelle, 'wb').write(b'daten')
+            aufrufe = []
+
+            def run(a, **k):
+                aufrufe.append(a)
+                if a[0] == 'mount' and 'nfsvers=4' in a[4]:
+                    raise subprocess.TimeoutExpired(a, 45)
+                return mock.Mock(returncode=0, stdout='', stderr='')
+            with mock.patch('subprocess.run', side_effect=run):
+                online.nfs_sichern({'nfs_freigabe': 'nas:/backup'}, lambda: quelle, mount=os.path.join(t, 'm'))
+            self.assertIn('nfsvers=3', [a for a in aufrufe if a[0] == 'mount'][1][4])
+            with mock.patch('subprocess.run', side_effect=subprocess.TimeoutExpired('mount', 45)):
+                with self.assertRaisesRegex(online.Fehler, 'Firewall'):
+                    online.nfs_sichern({'nfs_freigabe': 'nas:/backup'}, lambda: quelle, mount=os.path.join(t, 'n'))
 
 
 class MigrationTest(unittest.TestCase):

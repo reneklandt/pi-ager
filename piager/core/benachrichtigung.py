@@ -32,6 +32,7 @@ EREIGNISSE = (
     ('temp_min', 'Temperatur zu tief', 'Int_Temp_Low_Limit'),
     ('sensor', 'Schranksensor ausgefallen', 'Messfehler (Exception)'),
     ('sensor_aussen', 'Außensensor ausgefallen', 'Mi_Sensor_failed / Mi_Sensor_ok'),
+    ('mi_akku', 'Batterie Außensensor schwach', 'neu'),
     ('notbetrieb', 'Notbetrieb (Kühlung im Takt)', 'neu'),
     ('netz', 'Netzausfall', 'powerfail / powergood'),
     ('akku', 'USV-Akku leer', 'ups_bat_low / ups_bat_ok'),

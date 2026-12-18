@@ -45,7 +45,14 @@ class Fehler(ValueError):
 @contextmanager
 def _sperre():
     os.makedirs(basis(), exist_ok=True)
-    with open(os.path.join(basis(), '.lock'), 'a+') as f:
+    pfad = os.path.join(basis(), '.lock')
+    # flock braucht kein Schreibrecht: legt root die Sperrdatei mit 0644 an (Installer, Uebernahme), muss die
+    # Weboberflaeche (www-data) trotzdem speichern koennen - am echten Pi 18.12.2026 gefunden.
+    try:
+        fd = os.open(pfad, os.O_RDWR | os.O_CREAT, 0o664)
+    except PermissionError:
+        fd = os.open(pfad, os.O_RDONLY)
+    with os.fdopen(fd, 'r+' if os.access(pfad, os.W_OK) else 'r') as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         try:
             yield

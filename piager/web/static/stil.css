@@ -448,3 +448,6 @@ canvas.diagramm.hoch { height: 380px; }
 .protokoll-tabelle td.zahl { white-space: nowrap; }
 .protokoll-tabelle tr.leise td { color: var(--leise); }
 .mehr-link { display: inline-block; margin-top: .5rem; }
+
+/* MiThermometer: Batterie schwach (18.12.2026) */
+.leise.warn-text { color: var(--rot); font-weight: 600; }

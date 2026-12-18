@@ -1,6 +1,32 @@
 # Offen bis zur Inbetriebnahme am echten Pi-Ager
 
-Stand 16.12.2026, Version 4.1.3-mod 1.3 (Modell, Emulator und Testinstallation; Zubehör noch nicht an echter Hardware).
+Stand 18.12.2026, Version 4.1.3-mod 1.4 (am echten Pi-Ager installiert und live getestet, siehe unten; Zubehör teilweise offen).
+
+## Stand 18.12.2026: Neufassung am echten Pi-Ager installiert (4.1.3-mod 1.4)
+
+Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13) im Zero 2 W. Installation mit `install.sh --ja`, Einstellungen aus der Datenbank der alten Karte (Sicherung 16.12.) samt `system_key.bin` übernommen: 90 Einstellungen, 4 Reifetabellen.
+
+**Am Gerät geprüft und in Ordnung:**
+- Boot-Block in `config.txt`, serielle Konsole aus `cmdline.txt` entfernt, `/dev/spidev1.0`, `/dev/serial0`, nach Korrektur `/dev/i2c-3` mit SHT3x an 0x44.
+- Alle 8 Relais aktiv LOW: Heizung, Befeuchter, Entfeuchter, Abluft, Licht je 5 s im Relaistest (GPIO-Pegel mitgelesen), Umluft und UV laufen nach Zeitplan, Kühlung über die Regelung (Start 15:01, Kompressor an bei 5,5 °C, Schwelle 4,5 °C; Feuchte fiel beim Kühlen von 75 auf 65 %, Befeuchter dabei gesperrt). Regelung danach wieder gestoppt (Befeuchter ohne Wasser).
+- MiThermometer `ATC_028A3B` sendet BTHome v2, Werte alle paar Sekunden. **Batterie 2,07–2,27 V (0 %), Knopfzelle tauschen.**
+- Nextion verbunden, MQTT verbunden (Broker im Heimnetz), Webcam (USB, Sunplus Full HD) liefert mit Licht ein gutes Bild.
+- Weboberfläche: alle 65 Seiten 200, keine Skriptfehler, 0,3–1,4 s je Seite. Speicher: 140 MB frei bei laufenden Diensten.
+- Update-Weg `piager-update installieren` dreimal am Gerät benutzt, mit Sicherung und Umschalten.
+
+**Am Gerät gefunden und in 1.4 behoben:**
+- `/dev/i2c-3` fehlte (Modul `i2c-dev` wird auf frischem OS nicht geladen) → `install.sh` legt `/etc/modules-load.d/piager.conf` an.
+- Regeldienst brach ohne Sensorbus in jedem Zyklus ab („NoneType has no attribute lesen“) → Bus wird erst beim Lesen geöffnet, Sensorfehler wird gemeldet.
+- Speichern der Einstellungen schlug fehl (`/etc/pi-ager/.lock` von root mit 0644 angelegt) → Sperre braucht kein Schreibrecht mehr, `install.sh` setzt 0664.
+- Doppeltes `[all]` in `config.txt` → nur noch, wenn der letzte Abschnitt nicht schon `[all]` ist.
+- NFS: erster Versuch (NFS 3) lief 60 s in die Zeitgrenze, ohne den zweiten Versuch → erst NFS 4, dann NFS 3, je 45 s.
+- Neu: Batterie des MiThermometers in der Übersicht und Meldung `mi_akku`.
+
+**Noch offen am echten Gerät:**
+- NFS-Sicherung: Das NAS ist vom Pi aus nicht erreichbar (Firewall). Regel nötig, dann per NFS 4 testen.
+- Das Web-Passwort des Originals ist kürzer als 8 Zeichen; das neue Web-Passwort ist das des SSH-Benutzers.
+- Fleischfühler (keine angesteckt, Anzeige „–“), Waagen (aktiv, zeigen −3/−2 g ohne Last, Startgewicht 8888 g aus der alten DB), Display-Firmware übertragen, Benachrichtigungen je Kanal testen, mehrere Tage Regelbetrieb mit Wasser im Befeuchter.
+- Danach: privates Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS, Blog-Downloads.
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -10,6 +36,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Einstellungen und Reifetabellen der echten Datenbank mit der Übernahme (`piager.settings.migrate_sqlite`) prüfen: Kennlinien, Sensortyp, MiThermometer-Name, Offsets.
    - Hardware prüfen: I²C-Overlay Bus 3 (GPIO 17/27), Relais aktiv LOW, USV-Eingänge, Schalter GPIO 22.
    - Zubehör prüfen, soweit vorhanden: Fleischfühler (`/dev/spidev1.0`, Werte gegen ein Thermometer), Stromsensor (Strom bei laufendem Kompressor > 1 A), Waagen (Waagen-Wizard mit 1 kg, danach muss die Anzeige ohne Tara stimmen), Nextion (mitgelieferte Firmware übertragen – **der eigene Uploader ist nur gegen ein nachgebildetes Display getestet**, Balken muss bis 100 % laufen und das Display neu starten; Seiten, Tasten, Licht), MiThermometer (System → Zubehör → „Geräte suchen“, Übernehmen; Werbeformat custom oder BTHome), MQTT, Webcam.
+   - **16.12.: SD-Karte des Schranks mit Lesefehlern.** Test der Neufassung auf neuer Karte mit Raspberry Pi OS Lite **64 Bit** (Entscheidung René), alte Karte bleibt als Rückweg. Einstellungen aus dem DB-Dump der alten Karte.
    - **Neu in 1.3 (16.12.), nur im Emulator getestet:**
      - MiThermometer unter Einstellungen → Sensoren: „Firmware und Einstellung“ → Prüfen (liest Version, Gerät, Werbeformat per GATT). Am echten `ATC_028A3B` zuerst nur prüfen. Werbeformat umstellen und Firmware-Update (OTA, pvvx 5.9) erst danach und mit Sensor neben dem Pi; während des Auftrags fehlen die Außenwerte einige Minuten. Werksfirmware geht nur über den Browser-Flasher.
      - WLAN unter Einstellungen → WLAN: erst nur Anzeige prüfen (wlan0 Client „pi-ager-wlan“, wlan1 AP „PI_AGER_AP“). Der Zero 2 W hat kein LAN: Verbinden mit einem anderen Netz nur testen, wenn der AP auf wlan1 als Rückweg erreichbar ist. Fehlschlag muss nach etwa 45 s zum alten Netz zurückkehren. Ländercode-Speichern ruft `raspi-config nonint do_wifi_country` auf.

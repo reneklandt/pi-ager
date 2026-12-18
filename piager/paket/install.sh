@@ -110,7 +110,10 @@ dtoverlay=miniuart-bt"
   fi
   if [ -n "$ZEILEN" ]; then
     cp -p $BOOTDIR/config.txt "$BOOTDIR/config.txt.vor-piager-$STEMPEL"
-    printf '\n[all]\n# --- Pi-Ager (install.sh %s) ---%s\n# --- Ende Pi-Ager ---\n' "$VERSION" "$ZEILEN" >> $BOOTDIR/config.txt
+    # [all] nur ergaenzen, wenn der letzte Abschnitt nicht schon [all] ist (frisches Raspberry Pi OS endet so)
+    ABSCHNITT=$(grep -E '^\[' $BOOTDIR/config.txt | tail -1)
+    [ "$ABSCHNITT" = "[all]" ] && KOPF="" || KOPF='\n[all]'
+    printf "$KOPF"'\n# --- Pi-Ager (install.sh %s) ---%s\n# --- Ende Pi-Ager ---\n' "$VERSION" "$ZEILEN" >> $BOOTDIR/config.txt
     echo "    ergänzt, Sicherung: $BOOTDIR/config.txt.vor-piager-$STEMPEL"
     BOOT_GEAENDERT=1
   else
@@ -123,6 +126,13 @@ dtoverlay=miniuart-bt"
     echo "    serielle Konsole aus cmdline.txt entfernt, Sicherung: $BOOTDIR/cmdline.txt.vor-piager-$STEMPEL"
     BOOT_GEAENDERT=1
   fi
+  # /dev/i2c-3 entsteht nur mit dem Modul i2c-dev. Das Pi-Ager-Image laedt es ueber raspi-config, ein frisches
+  # Raspberry Pi OS nicht (am echten Schrank 18.12.2026 gefunden: Overlay da, /dev/i2c-3 fehlte).
+  if [ ! -f /etc/modules-load.d/piager.conf ] && ! grep -qsx 'i2c-dev' /etc/modules /etc/modules-load.d/*.conf; then
+    echo 'i2c-dev' > /etc/modules-load.d/piager.conf
+    echo "    Modul i2c-dev wird beim Start geladen (/etc/modules-load.d/piager.conf)"
+  fi
+  modprobe i2c-dev 2>/dev/null || true
   for g in serial-getty@ttyAMA0.service serial-getty@ttyS0.service serial-getty@serial0.service; do
     systemctl disable --now "$g" >/dev/null 2>&1 || true
   done
@@ -184,6 +194,8 @@ chgrp -R www-data /etc/pi-ager /var/lib/pi-ager
 chmod 2775 /etc/pi-ager /var/lib/pi-ager
 find /etc/pi-ager /var/lib/pi-ager -type d -exec chmod g+rwxs {} + 2>/dev/null || true
 find /etc/pi-ager -type f -name '*.json' ! -name web.json -exec chmod g+rw,o-rwx {} + 2>/dev/null || true
+# Sperrdatei der Einstellungen: von root (Uebernahme) angelegt, muss fuer www-data beschreibbar sein
+[ -f /etc/pi-ager/.lock ] && chmod 664 /etc/pi-ager/.lock
 [ -f /etc/pi-ager/web.json ] && chown www-data:www-data /etc/pi-ager/web.json && chmod 660 /etc/pi-ager/web.json
 # Passwort der Weboberflaeche (nur wenn noch keins gesetzt und interaktiv)
 if [ $JA = 0 ] && ! (cd "$ZIEL" && "$BASIS/venv/bin/python" -c 'import sys; from piager.web import auth; sys.exit(0 if auth.eingerichtet() else 1)'); then

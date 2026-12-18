@@ -259,8 +259,8 @@ class Dienst:
             typen = (self.einst['sensoren']['innen'], self.einst['sensoren']['aussen'])
             if typen != self.sensortypen:
                 self.sensortypen = typen
-                self.innen = sensoren.Messer(sensoren.erzeugen(typen[0], self.hw))
-                self.aussen = sensoren.Messer(sensoren.erzeugen(typen[1], self.hw, aussen=True))
+                self.innen = sensoren.Messer(sensoren.sicher_erzeugen(typen[0], self.hw))
+                self.aussen = sensoren.Messer(sensoren.sicher_erzeugen(typen[1], self.hw, aussen=True))
             log.info('Einstellungen geladen')
         return self.einst
 
@@ -402,6 +402,13 @@ class Dienst:
                     f'Schranksensor liefert keine Werte ({self.innen.letzter_fehler})')
         self.melden('netz', not ein['netz_ok'], 'Netzausfall – Pi-Ager läuft auf USV')
         self.melden('akku', not ein['akku_ok'], 'USV-Akku leer')
+        akku_a = getattr(self.aussen.sensor, 'akku', None) if self.aussen else None
+        schwach = sensoren.mi_akku_schwach(akku_a, bisher='mi_akku' in self._aktiv)
+        if schwach is not None:
+            text = 'Batterie des MiThermometers schwach'
+            if akku_a.get('v'):
+                text += f" ({akku_a['v']:.2f} V)".replace('.', ',')
+            self.melden('mi_akku', schwach, text + ' – Knopfzelle CR2032 tauschen')
         self.melden('sensor_aussen', self.laeuft and self.aussen is not None and self.aussen.sensor is not None
                     and ta is None, f'Außensensor liefert keine Werte ({self.aussen.letzter_fehler if self.aussen else ""})')
         li = e['licht']
@@ -634,7 +641,8 @@ class Dienst:
             subprocess.run(['systemctl', 'poweroff'], check=False)
             self.ende = True
 
-        werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh}
+        werte = {'t': t, 'rh': rh, 't_aussen': ta, 'rh_aussen': rha, 'soll_t': soll_t, 'soll_rh': soll_rh,
+                 'akku_aussen': akku_a, 'akku_aussen_schwach': bool(schwach)}
         werte.update(self.zub.verlaufswerte())
         self._letzter_stand = werte
         m = verlauf.maske(r)
