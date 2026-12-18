@@ -257,5 +257,6 @@ class FeuchteRegler:
         self.info = {'schwellen': s, 'sperre': sperre, 'befeuchten_angefordert': bef, 'feuchte_geregelt': round(rh, 1),
                      'entfeuchtung_vorhanden': not ohne_entfeuchtung,
                      'abluft_taupunkt_gesperrt': self._abluft_gesperrt,
-                     'zu_feucht_min': round((jetzt - self._zu_feucht_seit) / 60) if self._zu_feucht_seit else 0}
+                     'zu_feucht_min': round((jetzt - self._zu_feucht_seit) / 60) if self._zu_feucht_seit else 0,
+                     'gelernt': {'bef_aus': self.gelernt.get(k_bef, 0.0), 'ent_aus': self.gelernt.get(k_ent, 0.0)}}
         return bef_wirksam, abluft, entfeuchter

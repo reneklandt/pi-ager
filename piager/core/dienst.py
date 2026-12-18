@@ -18,7 +18,7 @@ import signal
 import subprocess
 import time
 
-from . import (austausch, hardware, kalibrierung, pfade, reifetabelle, schrankkalibrierung, sensoren, verlauf,
+from . import (anzeige, austausch, hardware, kalibrierung, kompressor_statistik, pfade, reifetabelle, schrankkalibrierung, sensoren, verlauf,
                zeitsteuerung, zubehoer)
 from ..control import kennlinie
 from ..control.abtauen import Abtauen
@@ -119,6 +119,8 @@ class Dienst:
         self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
         self.stunde = collections.deque()          # (zeit, t, rh, t_aussen, rh_aussen) fuer den Anzeige-Durchschnitt
         self._stunde_gefuellt = False
+        self.kompressor = None                     # Statistik der letzten 24 h (alle 5 min neu)
+        self._kompressor_zeit = 0.0
         self._kuehlen_seit = None
         self.kuehl_verlauf = collections.deque()  # (zeit, kuehlen) der letzten 6 h fuer den Notbetrieb
         self._sensor_weg_seit = None
@@ -698,6 +700,13 @@ class Dienst:
             self.melden('speicher', False)
         except (OSError, Exception) as fehler:            # sqlite3.OperationalError, OSError ...
             self.melden('speicher', True, f'Messwerte können nicht gespeichert werden: {fehler}')
+        if jetzt - self._kompressor_zeit >= 300:
+            self._kompressor_zeit = jetzt
+            try:
+                self.kompressor = kompressor_statistik.statistik(self.verlauf.schaltungen(jetzt - 86400, jetzt), jetzt)
+            except Exception as fehler:                   # Verlauf defekt: Statistik fehlt nur
+                log.warning('Kompressor-Statistik: %s', fehler)
+                self.kompressor = None
         mittel_1h = None
         if self.stunde:
             def mittel(werte, stellen):
@@ -724,11 +733,14 @@ class Dienst:
                 'relaistest': self.relaistest[0] if self.relaistest else None,
                 'handbetrieb': {k: v[0] for k, v in self.handbetrieb.items()},
                 'gelernt': {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt},
+                'kompressor': self.kompressor,
                 'betriebsstunden': {k: round(v / 3600, 1) for k, v in self.stunden.items()},
                 'kennlinie': {k: round(pt[k], 2) for k in ('offset_kuehlen', 'offset_heizen')} |
                              {k: round(pf[k], 2) for k in ('befeuchter_verzoegerung', 'versatz_befeuchten',
                                                           'entfeuchten_verzoegerung', 'versatz_entfeuchten')},
                 'stand_einstellungen': self.stand, 'simulation': self.sim, 'zubehoer': self.zub.info()}
+            zustand['abweichung'] = anzeige.abweichung(zustand)
+            zustand['stoerung'] = anzeige.stoerung(zustand)
             self.zub.mqtt.zustand_setzen(zustand)
             austausch.zustand_schreiben(zustand)
         except OSError as fehler:

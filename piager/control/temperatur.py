@@ -17,7 +17,7 @@ Prinzip jetzt:
    Wechselsperre blockiert.
 4. Lernen: Nach jedem Ein- und Ausschalten wird der Nachlauf (wie weit die Temperatur danach
    noch weiterlief) gemessen. Alle lern_intervall Minuten werden die Schaltpunkte um hoechstens
-   0,1 K so verschoben, dass die Temperatur das Band voll nutzt, ohne es zu verlassen - das
+   0,1 K (bei mittlerem Fehler ab 0,5 K: 0,3 K) so verschoben, dass die Temperatur das Band voll nutzt, ohne es zu verlassen - das
    ergibt die laengsten Zyklen. Gelernt wird je Aussentemperatur-Stufe (Abstand innen/aussen
    in 5-K-Schritten), weil der Nachlauf davon abhaengt.
 5. Kompressorschutz: Mindestpause und Mindestlaufzeit.
@@ -31,6 +31,8 @@ from dataclasses import asdict, dataclass, field
 
 KUEHLEN, HEIZEN = 'kuehlen', 'heizen'
 LERN_SCHRITT = 0.1          # K je Intervall
+LERN_SCHRITT_GROSS = 0.3    # K je Intervall, wenn der Fehler gross ist (ab LERN_GROSS_AB)
+LERN_GROSS_AB = 0.5         # K mittlerer Fehler
 LERN_VERSTAERKUNG = 0.5
 RICHTUNG_ABSTAND = 1.0      # K Aussentemperatur um den Sollwert
 
@@ -196,7 +198,10 @@ class TemperaturRegler:
             if not liste:
                 continue
             mittel = sum(liste) / len(liste)
-            schritt = max(-LERN_SCHRITT, min(LERN_SCHRITT, LERN_VERSTAERKUNG * mittel))
+            # Grosser Fehler (Schrank 18.12.2026: 1,3 K Nachlauf nach dem Kuehlen) -> bis 0,3 K je Intervall,
+            # sonst haette das Ausgleichen rund 12 Zyklen gedauert. Kleine Fehler weiter fein in 0,1-K-Schritten.
+            hoechstens = LERN_SCHRITT_GROSS if abs(mittel) >= LERN_GROSS_AB else LERN_SCHRITT
+            schritt = max(-hoechstens, min(hoechstens, LERN_VERSTAERKUNG * mittel))
             wert = self.gelernt.setdefault(st, {}).get(schl, 0.0)
             # negativ = Schaltpunkt nach aussen (wenn der Versatz der Kennlinie mehr ausgleicht als noetig)
             self.gelernt[st][schl] = round(max(-grenze, min(grenze, wert + schritt)), 3)

@@ -43,6 +43,17 @@ def nachrichten(z):
     aus['power_monitor_state'] = 'powergood' if ein.get('netz_ok', True) else 'powerfail'
     aus['UPS_battery_state'] = 'ok' if ein.get('akku_ok', True) else 'low'
     aus['event'] = ', '.join(z.get('aktive_meldungen') or []) or 'none'
+    # neu (18.12.2026): Durchschnitt wie in der Uebersicht und Kompressor-Statistik der letzten 24 h
+    if mi.get('t') is not None:
+        aus['temperature_mean'] = mi.get('t')
+        aus['humidity_mean'] = mi.get('rh')
+        aus['humidity_abs_mean'] = mi.get('abs')
+        aus['mean_hours'] = mi.get('stunden')
+    k = z.get('kompressor') or {}
+    if k:
+        aus['compressor_duty'] = k.get('anteil')
+        aus['compressor_cycles'] = k.get('zyklen')
+        aus['compressor_last_run'] = k.get('letzter_lauf')
     return aus
 
 

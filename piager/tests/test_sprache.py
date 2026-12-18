@@ -60,7 +60,7 @@ class SpracheSeiten(unittest.TestCase):
                 for t in h.texte_aus_html(inhalt):
                     if h.wirkt_deutsch(t):
                         reste.setdefault(t, adr)
-        self.assertEqual(reste, {}, 'nicht übersetzt (i18n/en.json ergänzen)')
+        self.maxDiff = None; self.assertEqual(reste, {}, 'nicht übersetzt (i18n/en.json ergänzen)')
 
     def test_deutsch_unveraendert_und_js(self):
         from piager.tests import sprache_hilfe as h

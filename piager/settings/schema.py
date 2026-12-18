@@ -514,6 +514,20 @@ GRUPPEN = (
                           'System → Zubehör übertragen wird (wie im Original).',
                     auswahl=((1, 'NX3224K028'), (2, 'NX3224F028'), (3, 'NX3224T028'), (4, 'NX3224K024'),
                              (5, 'NX3224F024'), (6, 'NX3224T024'))),
+               Feld('display_werte', 'choice', 'durchschnitt', 'Display: Temperatur und Feuchte',
+                    auswahl=(('durchschnitt', 'Durchschnitt wie in der Übersicht'), ('aktuell', 'aktueller Messwert'))),
+               Feld('display_warnen', 'bool', True, 'Display: Abweichung und Störung anzeigen',
+                    hilfe='Neu: Liegt der Durchschnitt außerhalb der Schaltpunkte oder ist eine Störung aktiv, '
+                          'blinkt der Wert am Display langsam rot – wie in der Übersicht. Reine Hinweise (Abtauen, '
+                          'Tür offen, Batterie des Außensensors) blinken nicht.'),
+               Feld('display_hell', 'int', 100, 'Display: Helligkeit', min=5, max=100, einheit='%'),
+               Feld('display_nacht_hell', 'int', 20, 'Display: Helligkeit nachts', min=5, max=100, einheit='%',
+                    hilfe='Neu: Zwischen „Nacht ab“ und „Nacht bis“ ist das Display dunkler. Ganz dunkel wird es '
+                          'über „aus nach“ (dann weckt Antippen es, ohne etwas auszulösen).'),
+               Feld('display_nacht_von', 'time', '22:00', 'Display: Nacht ab'),
+               Feld('display_nacht_bis', 'time', '06:00', 'Display: Nacht bis'),
+               Feld('display_schlaf', 'int', 60, 'Display: aus nach', min=0, max=3600, einheit='s',
+                    hilfe='Ohne Berührung geht das Display nach dieser Zeit aus (Original 60 s). 0 = bleibt an.'),
                Feld('schaltzustand_melden', 'bool', False, 'Schaltzustände melden', experte=True,
                     hilfe='Bei jedem Schaltwechsel eines Relais eine Meldung „Schaltzustand geändert“ auslösen '
                           '(Original GPIO_status_changed). Kanäle unter Benachrichtigungen. Erzeugt viele Meldungen.'),
@@ -712,7 +726,8 @@ _LAYOUT = {
     ),
     'anbindung': (
         ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_praefix')),
-        ('Nextion-Display', ('display_aktiv', 'display_typ')),
+        ('Nextion-Display', ('display_aktiv', 'display_typ', 'display_werte', 'display_warnen', 'display_hell',
+                             'display_nacht_hell', 'display_nacht_von', 'display_nacht_bis', 'display_schlaf')),
         ('Webcam', ('webcam_aktiv', 'webcam_art', 'webcam_geraet', 'webcam_adresse', 'webcam_aufloesung',
                     'webcam_licht')),
         ('Meldungen', ('schaltzustand_melden',)),
@@ -756,7 +771,10 @@ _WENN = {
                for k in ('startgewicht', 'referenz', 'nullpunkt', 'messungen', 'gain')},
     'anbindung': {**{k: 'mqtt_aktiv' for k in ('mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort',
                                                'mqtt_praefix')},
-                  'display_typ': 'display_aktiv', 'webcam_art': 'webcam_aktiv', 'webcam_geraet': 'webcam_aktiv & webcam_art=usb,picam',
+                  'display_typ': 'display_aktiv', 'display_werte': 'display_aktiv', 'display_warnen': 'display_aktiv',
+                  'display_hell': 'display_aktiv', 'display_nacht_hell': 'display_aktiv',
+                  'display_nacht_von': 'display_aktiv', 'display_nacht_bis': 'display_aktiv',
+                  'display_schlaf': 'display_aktiv', 'webcam_art': 'webcam_aktiv', 'webcam_geraet': 'webcam_aktiv & webcam_art=usb,picam',
                   'webcam_adresse': 'webcam_aktiv & webcam_art=url,rtsp',
                   'webcam_aufloesung': 'webcam_aktiv & webcam_art=usb,picam', 'webcam_licht': 'webcam_aktiv'},
     'sicherung': {k: 'nfs_aktiv' for k in ('nfs_freigabe', 'nfs_optionen', 'nfs_anzahl', 'nfs_name', 'nfs_uhrzeit',

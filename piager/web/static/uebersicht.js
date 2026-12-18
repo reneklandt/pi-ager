@@ -51,6 +51,7 @@ function regeltabelle(z, m, s, fs, fi) {
     f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
     f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' °C');
     const ri = (z.temperatur || {}).richtung;
+    f('gelernt').textContent = gelerntText(k, z, w);
     f('zusatz').textContent = kalLaeuft(z) ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? T('Hauptrichtung') : '';
   });
   const kal = kalLaeuft(z) ? z.schrankkalibrierung : null;
@@ -64,26 +65,40 @@ function regeltabelle(z, m, s, fs, fi) {
   setze('richtung-text', ri ? T(ri === 'kuehlen' ? 'Hauptrichtung Kühlen' : 'Hauptrichtung Heizen') + ': ' + T(m.t_aussen != null ? 'aus der Außentemperatur' : 'aus dem Temperaturverlauf in den Pausen') + '. ' + T('Die Gegenrichtung greift erst an der sekundären Hysterese ein.') : '');
 }
 
-// Durchschnitt außerhalb des Regelbereichs (Schaltpunkte) -> großer Wert blinkt langsam (Wunsch 18.12.2026).
-// Nur geregelte Größen; nicht beim Abtauen, bei offener Tür oder während der Kalibrierung.
-function abweichung(z, m1, reif, s, fs, fi) {
-  const a = z.abtauen || {};
-  const pruefen = reif && z.laeuft && z.alter <= 30 && !kalLaeuft(z) && !z.tuer_offen && !(a.phase && a.phase !== 'aus');
-  const aktiv = new Set(AKTIV[z.modus] || []);
-  let tAb = false, rhAb = false;
-  if (pruefen && m1.t != null) {
-    const g = [];
-    if (aktiv.has('kuehlen') && s.kuehlen_ein != null) g.push(s.kuehlen_ein, s.kuehlen_aus);
-    if (aktiv.has('heizen') && s.heizen_ein != null) g.push(s.heizen_ein, s.heizen_aus);
-    if (g.length) tAb = m1.t > Math.max(...g) || m1.t < Math.min(...g);
-  }
-  if (pruefen && m1.rh != null) {
-    if (aktiv.has('befeuchten') && fs.bef_ein != null && m1.rh < fs.bef_ein) rhAb = true;
-    if (z.modus === 4 && fi.entfeuchtung_vorhanden !== false && fs.ent_ein != null && m1.rh > fs.ent_ein) rhAb = true;
-  }
+// Durchschnitt außerhalb des Regelbereichs -> großer Wert blinkt langsam (Wunsch 18.12.2026).
+// Die Regel (nur geregelte Größen, nicht bei Abtauen, offener Tür, Kalibrierung) steht in core/anzeige.py
+// und gilt genauso für das Display.
+function abweichung(z) {
+  const ab = (z.alter <= 30 && z.abweichung) || {};
   const titel = T('Durchschnitt außerhalb des Regelbereichs');
-  for (const [sel, ab] of [['.sensorreihe.innen .messwert.t', tAb], ['.sensorreihe.innen .messwert.rh', rhAb]])
-    document.querySelectorAll(sel).forEach(e => { e.classList.toggle('abweichung', ab); e.title = ab ? titel : ''; });
+  for (const [sel, an] of [['.sensorreihe.innen .messwert.t', !!ab.t], ['.sensorreihe.innen .messwert.rh', !!ab.rh]])
+    document.querySelectorAll(sel).forEach(e => { e.classList.toggle('abweichung', an); e.title = an ? titel : ''; });
+}
+
+// Gelerntes der aktuellen Stufe (Außentemperatur bzw. Solltemperatur), nur wenn schon etwas gelernt ist
+function gelerntText(k, z, w) {
+  const vz = (x, n) => (x > 0 ? '+' : x < 0 ? '−' : '±') + zahl(Math.abs(x), n);
+  if (k === 'kuehlen' || k === 'heizen') {
+    const st = (z.temperatur || {}).stufe, g = (((z.gelernt || {}).temperatur || {})[st]) || {};
+    const e = g[k + '_ein'] || 0, a = g[k + '_aus'] || 0;
+    return (e || a) ? T('gelernt: Ein {e} · Aus {a} K', {e: vz(e, 2), a: vz(a, 2)}) : '';
+  }
+  const g = (z.feuchte || {}).gelernt || {}, x = g[k === 'befeuchten' ? 'bef_aus' : 'ent_aus'] || 0;
+  return x ? T('gelernt: Aus {a} %', {a: vz(x, 1)}) : '';
+}
+
+function dauer(min) {
+  if (min == null) return '–';
+  return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+}
+
+function kompressorText(k) {
+  if (!k) return '';
+  let t = T('Kompressor, letzte {h} h: {a} % Laufzeit · {n} Zyklen', {h: zahl(k.stunden, 0), a: k.anteil, n: k.zyklen});
+  if (k.laeuft_seit != null) t += ' · ' + T('läuft seit {d}', {d: dauer(k.laeuft_seit)});
+  else if (k.letzter_lauf != null) t += ' · ' + T('letzter Lauf {d}', {d: dauer(k.letzter_lauf)});
+  if (k.letzte_pause != null) t += ' · ' + T('Pause davor {d}', {d: dauer(k.letzte_pause)});
+  return t;
 }
 
 function kalLaeuft(z) { const k = z.schrankkalibrierung || {}; return k.aktiv && !k.pausiert; }
@@ -127,15 +142,18 @@ async function laden() {
   const k = s.kuehlen_ein != null, h = s.heizen_ein != null;
   setze('t_ein', k ? T('Kühlen ein {a} / aus {b} °C', {a: zahl(s.kuehlen_ein, 2), b: zahl(s.kuehlen_aus, 2)}) : '');
   setze('t_aus', h ? T('Heizen ein {a} / aus {b} °C', {a: zahl(s.heizen_ein, 2), b: zahl(s.heizen_aus, 2)}) : '');
-  setze('bef', fs.bef_ein != null ? T('Befeuchten {a}–{b} %', {a: zahl(fs.bef_ein, 0), b: zahl(fs.bef_aus, 0)}) : '');
+  const rhFrei = z.modus === 0;          // Betriebsart Kühlen: Feuchte wird nicht geregelt
+  setze('rh_geregelt', rhFrei ? ' · ' + T('nicht geregelt') : '');
+  setze('bef', rhFrei ? T('Betriebsart Kühlen: Feuchte wird nicht geregelt') : fs.bef_ein != null ? T('Befeuchten {a}–{b} %', {a: zahl(fs.bef_ein, 0), b: zahl(fs.bef_aus, 0)}) : '');
   setze('ent', fs.ent_ein != null && z.modus === 4 && fi.entfeuchtung_vorhanden !== false ? T('Entfeuchten {a}–{b} %', {a: zahl(fs.ent_aus, 0), b: zahl(fs.ent_ein, 0)}) : '');
   if (m.soll_t != null) {
     const lo = k ? s.kuehlen_aus : s.heizen_ein, hi = k ? s.kuehlen_ein : s.heizen_aus;
     band('t', m.t, m.soll_t - 4, m.soll_t + 4, Math.min(lo, hi), Math.max(lo, hi));
-    band('rh', m.rh, m.soll_rh - 15, m.soll_rh + 15, fs.bef_ein, z.modus === 4 ? fs.ent_ein : fs.bef_aus);
+    band('rh', m.rh, m.soll_rh - 15, m.soll_rh + 15, rhFrei ? null : fs.bef_ein, z.modus === 4 ? fs.ent_ein : fs.bef_aus);
   }
   regeltabelle(z, m, s, fs, fi);
-  abweichung(z, m1, reif, s, fs, fi);
+  setze('kompressor', kompressorText(z.kompressor));
+  abweichung(z);
   const zb = z.zubehoer || {}, fl = zb.fleisch || {};
   for (let i = 1; i <= 4; i++) setze('fleisch' + i, zahl(fl['fleisch' + i]));
   setze('strom', zahl(zb.strom, 2));

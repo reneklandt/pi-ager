@@ -16,6 +16,7 @@ import os
 import socket
 import subprocess
 import threading
+import datetime
 import time
 
 from . import austausch
@@ -25,6 +26,8 @@ log = logging.getLogger('piager.nextion')
 ENDE = b'\xff\xff\xff'
 DISPLAYS = {1: 'NX3224K028', 2: 'NX3224F028', 3: 'NX3224T028', 4: 'NX3224K024', 5: 'NX3224F024', 6: 'NX3224T024'}
 LICHT_MINUTEN = 10                                   # Original light_timer: 600 s
+ROT = 63488                                          # Nextion RGB565
+WARN_FELDER = (('txt_temp', 't'), ('txt_humid', 'rh'))
 
 # (Seite, Komponente) -> Aktionen, abgeleitet aus button_waiter des Originals
 TASTEN = {
@@ -52,6 +55,19 @@ LED = (('umluft', 'led_circulate'), ('kuehlen', 'led_compressor'), ('abluft', 'l
 
 def _z(x, fmt='%.1f'):
     return '--.-' if x is None else fmt % x
+
+
+def nacht(jetzt, von, bis):
+    """jetzt (datetime) zwischen von und bis ('hh:mm', auch ueber Mitternacht)"""
+    try:
+        a = tuple(int(x) for x in von.split(':'))
+        b = tuple(int(x) for x in bis.split(':'))
+    except (AttributeError, ValueError):
+        return False
+    j = (jetzt.hour, jetzt.minute)
+    if a == b:
+        return False
+    return a <= j < b if a < b else (j >= a or j < b)
 
 
 class Verbindung:
@@ -138,14 +154,65 @@ class Display:
         self.licht_an = False
         self.licht_bis = 0.0
         self.offline_gezeigt = False
+        self._einst, self._einst_zeit = None, -1e9
+        self._dim = None
+        self._farbe = {}                 # (seite, feld) -> Schriftfarbe der Firmware (vor dem ersten Blinken gelesen)
+        self._rot = set()                # (seite, feld), die gerade rot sind
+        self._takt = False
+
+    def anbindung(self):
+        """Display-Einstellungen, hoechstens alle 30 s neu gelesen"""
+        if self.uhr() - self._einst_zeit > 30 or self._einst is None:
+            try:
+                self._einst = self.einstellungen()['anbindung']
+            except Exception:
+                self._einst = self._einst or {}
+            self._einst_zeit = self.uhr()
+        return self._einst
 
     # ---- Anzeige
     def start(self):
         self.info_werte()
         self.v.setze('sleep', 0)
         self.v.senden('page 1')
-        self.v.setze('thsp', 60)
+        self.v.setze('thsp', int(self.anbindung().get('display_schlaf', 60)))
         self.seite = 1
+        self._dim = None
+        self._farbe, self._rot = {}, set()
+        self.helligkeit()
+
+    def helligkeit(self):
+        """tagsueber/nachts (neu 18.12.2026); dim gilt bis zum Neustart des Displays, dims wuerde Flash schreiben"""
+        a = self.anbindung()
+        wert = a.get('display_hell', 100)
+        if nacht(datetime.datetime.fromtimestamp(self.uhr()), a.get('display_nacht_von', '22:00'),
+                 a.get('display_nacht_bis', '06:00')):
+            wert = a.get('display_nacht_hell', 20)
+        wert = max(0, min(100, int(wert)))
+        if wert != self._dim:
+            self.v.setze('dim', wert)
+            self._dim = wert
+
+    def warnen(self, z):
+        """Abweichung des Durchschnitts / Stoerung: Wert blinkt langsam rot (Takt = Aktualisierung alle 3 s)"""
+        an = self.anbindung().get('display_warnen', True) and z.get('laeuft')
+        ab = z.get('abweichung') or {}
+        self._takt = not self._takt
+        for feld, k in WARN_FELDER:
+            schluessel = (self.seite, feld)
+            warn = an and (ab.get(k) or (k == 't' and z.get('stoerung')))
+            rot = warn and self._takt
+            if rot and schluessel not in self._rot:
+                if schluessel not in self._farbe:
+                    farbe = self.v.hole(f'{feld}.pco', warten=0.5)
+                    if farbe is None:            # Firmware antwortet nicht: Farbe nicht anfassen
+                        continue
+                    self._farbe[schluessel] = farbe
+                self.v.setze(f'{feld}.pco', ROT)
+                self._rot.add(schluessel)
+            elif not rot and schluessel in self._rot:
+                self.v.setze(f'{feld}.pco', self._farbe[schluessel])
+                self._rot.discard(schluessel)
 
     def info_werte(self):
         e = self.einstellungen()
@@ -179,9 +246,16 @@ class Display:
         self.v.setze('txt_temp_set.txt', _z(m.get('soll_t')))
         self.v.setze('txt_humid_set.txt', _z(m.get('soll_rh')))
         an = z.get('laeuft')
-        self.v.setze('txt_temp.txt', _z(m.get('t')) if an else '--.-')
-        self.v.setze('txt_humid.txt', _z(m.get('rh')) if an else '--.-')
-        self.v.setze('txt_humabs.txt', _z(z.get('abs_innen')) if an else '--.-')
+        t, rh, ab = m.get('t'), m.get('rh'), z.get('abs_innen')
+        m1 = z.get('mittel_1h') or {}
+        if self.anbindung().get('display_werte', 'durchschnitt') == 'durchschnitt' and (m1.get('minuten') or 0) >= 10:
+            t = m1['t'] if m1.get('t') is not None else t       # wie die grossen Werte der Uebersicht
+            rh = m1['rh'] if m1.get('rh') is not None else rh
+            ab = m1['abs'] if m1.get('abs') is not None else ab
+        self.v.setze('txt_temp.txt', _z(t) if an else '--.-')
+        self.v.setze('txt_humid.txt', _z(rh) if an else '--.-')
+        self.v.setze('txt_humabs.txt', _z(ab) if an else '--.-')
+        self.warnen(z)
 
     def seite9(self, z):
         self.zustaende(z)
@@ -234,6 +308,8 @@ class Display:
 
     # ---- Bedienung
     def tippen(self, seite, komp):
+        if seite != self.seite:                         # Firmware hat selbst die Seite gewechselt
+            self._rot = {x for x in self._rot if x[0] != seite}
         self.seite = seite
         aktion = TASTEN.get((seite, komp))
         if seite in (0, 8) and not aktion:              # Startbild: weiter zur Hauptseite
@@ -285,6 +361,7 @@ class Display:
     def wechseln(self, seite):
         self.v.senden(f'page {seite}')
         self.seite = seite
+        self._rot = {x for x in self._rot if x[0] != seite}     # Seitenwechsel laedt die Firmware-Farben neu
 
     def aktualisieren(self):
         """alle 3 s wie im Original: Werte der aktuellen Seite"""
@@ -301,6 +378,7 @@ class Display:
         if self.offline_gezeigt:
             self.offline_gezeigt = False
             self.start()
+        self.helligkeit()
         s = self.seite
         if s == 1:
             self.grundwerte(z)

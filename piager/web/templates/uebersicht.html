@@ -10,7 +10,7 @@
         <div class="band" data-band="t" title="Grün: Band, in dem die Regelung die Temperatur hält. Strich: Istwert."><div class="ziel"></div><div class="marke-ist"></div></div>
         <div class="band-text"><span data-z="t_ein"></span><span data-z="t_aus"></span></div></div>
       <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/></svg>
-        <span class="messwert rh"><span data-z="rh">–</span> <small>%</small></span><span class="beschriftung">Luftfeuchte · Soll <b data-z="soll_rh">–</b> %<span class="leise mittel1h" data-z="rh_akt"></span></span>
+        <span class="messwert rh"><span data-z="rh">–</span> <small>%</small></span><span class="beschriftung">Luftfeuchte · Soll <b data-z="soll_rh">–</b> %<span class="leise" data-z="rh_geregelt"></span><span class="leise mittel1h" data-z="rh_akt"></span></span>
         <div class="band" data-band="rh" title="Grün: Bereich zwischen Befeuchten ein und Entfeuchten ein (Totzone). Strich: Istwert."><div class="ziel"></div><div class="marke-ist"></div></div>
         <div class="band-text"><span data-z="bef"></span><span data-z="ent"></span></div></div>
       <div><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11Z"/><path d="M9 15h6"/></svg>
@@ -65,7 +65,7 @@
       <tbody>
         {% for key, name, geraete in (('kuehlen', 'Kühlung', 'kuehlen'), ('heizen', 'Heizung', 'heizung'), ('befeuchten', 'Befeuchter', 'befeuchter'), ('entfeuchten', 'Entfeuchtung', 'entfeuchter abluft')) %}
         <tr data-regel="{{ key }}" data-geraete="{{ geraete }}">
-          <td><b>{{ name }}</b> <small class="leise" data-feld="zusatz"></small></td>
+          <td><b>{{ name }}</b> <small class="leise" data-feld="zusatz"></small><br><small class="leise klein" data-feld="gelernt"></small></td>
           <td><span class="status-punkt" data-feld="punkt"></span> <span data-feld="status">–</span></td>
           <td data-feld="soll">–</td><td data-feld="ein">–</td><td data-feld="ist">–</td><td data-feld="aus">–</td><td data-feld="hyst">–</td>
         </tr>
@@ -74,11 +74,12 @@
     </table>
     </div>
     <p class="leise klein" data-z="richtung-text"></p>
-    {{ hilfe('Wie im Original: Ein- und Ausschaltpunkt je Gerät, dazwischen der aktuelle Messwert. Die Werte sind die aktuell gültigen Schaltpunkte – sie enthalten die Kennlinie nach Solltemperatur und das, was die Regelung über den Nachlauf gelernt hat. Die Hysterese ist der Abstand zwischen Ein und Aus. Geräte, die in der gewählten Betriebsart nicht arbeiten, sind ausgeblendet.', 'Was bedeuten Ein und Aus?') }}
+    {{ hilfe('Wie im Original: Ein- und Ausschaltpunkt je Gerät, dazwischen der aktuelle Messwert. Die Werte sind die aktuell gültigen Schaltpunkte – sie enthalten die Kennlinie nach Solltemperatur und das, was die Regelung über den Nachlauf gelernt hat. Die Hysterese ist der Abstand zwischen Ein und Aus. Unter dem Gerät steht, wie weit die Regelung die Schaltpunkte bei der jetzigen Außentemperatur schon verschoben hat (zurücksetzen unter System → Gelerntes zurücksetzen). Geräte, die in der gewählten Betriebsart nicht arbeiten, sind ausgeblendet.', 'Was bedeuten Ein und Aus?') }}
   </div>
   <div class="karte">
     <h2>Betrieb</h2>
     <p><span class="status-punkt" data-z="laeuft-punkt"></span><b data-z="laeuft">–</b> · <span data-z="modus"></span></p>
+    <p class="leise klein" data-z="kompressor" title="Aus dem Messwertverlauf der letzten 24 Stunden. Steigt der Laufzeitanteil und werden die Läufe länger, deutet das auf Eis am Verdampfer, eine undichte Tür oder hohe Raumtemperatur."></p>
     <div class="chips" id="geraete">
       {% for g, text in GERAETE %}<span class="chip {{ g }}" data-geraet="{{ g }}">{{ text }}</span>{% endfor %}
     </div>
