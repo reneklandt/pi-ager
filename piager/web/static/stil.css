@@ -122,6 +122,9 @@ td input[type=number] { width: 6.5rem; }
 .liste-meldungen { list-style: none; margin: 0; padding: 0; }
 .liste-meldungen li { padding: .4rem 0; border-bottom: 1px solid var(--linie); }
 .liste-meldungen li:last-child { border-bottom: 0; }
+.liste-sicherungen li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.liste-sicherungen form { margin: 0; }
+.liste-sicherungen button { padding: .2rem .6rem; }
 .status-punkt { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; background: var(--leise);
                 margin-right: .4rem; }
 .status-punkt.an { background: var(--gruen); }

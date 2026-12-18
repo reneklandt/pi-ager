@@ -1,5 +1,8 @@
 {
 "texte": {
+"Die letzten fünf Sicherungen bleiben erhalten, ältere werden bei der nächsten Sicherung gelöscht. Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.": "The last five backups are kept, older ones are deleted with the next backup. Contains /etc/pi-ager, /var/lib/pi-ager and – if present – the database of the original. For restoring see INSTALLATION.md.",
+"Sicherung löschen": "Delete backup",
+"Sicherung nicht gefunden.": "Backup not found.",
 "Datensicherung": "Backup",
 "Vor jedem Update, vor dem Zurückkehren zur vorherigen Version, vor Neustart und Herunterfahren werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert.": "Settings, curing tables, learned values and measurement history are backed up automatically before every update, before returning to the previous version and before restart or shutdown.",
 "Zusätzlich auf ein NAS sichern:": "Also back up to a NAS:",
@@ -91,7 +94,7 @@
 "Abbild der SD-Karte fehlgeschlagen.": "SD card image failed.",
 "Abbrechen": "Cancel",
 "Ablauf": "Procedure",
-"Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und zehn Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.": "Procedure: “Check for updates” queries the project's releases on GitHub. “Install” downloads the package directly to the Pi and verifies it with the checksum from SHA256SUMS. Before the update, settings, curing schedules, learned values and reading history are backed up automatically. Then the new version is unpacked, checked and started. If it does not start cleanly, the Pi-Ager switches back to the previous version by itself. The last three versions and ten backups are kept. An update does not change the settings in /etc/pi-ager.",
+"Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und fünf Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.": "Procedure: “Check for updates” queries the project's releases on GitHub. “Install” downloads the package directly to the Pi and verifies it with the checksum from SHA256SUMS. Before the update, settings, curing schedules, learned values and reading history are backed up automatically. Then the new version is unpacked, checked and started. If it does not start cleanly, the Pi-Ager switches back to the previous version by itself. The last three versions and five backups are kept. An update does not change the settings in /etc/pi-ager.",
 "Abluft": "Exhaust air",
 "Abluft Pause": "Exhaust air pause",
 "Abluft ein": "Exhaust air on",
@@ -1231,6 +1234,18 @@
 "„Your User Key“ aus dem Pushover-Konto. Leer lassen = unverändert.": "“Your User Key” from the Pushover account. Leave empty = unchanged."
 },
 "muster": [
+[
+"Sicherung (?P<a>[0-9A-Za-z._-]+) löschen\\?",
+"Delete backup {a}?"
+],
+[
+"Sicherung (?P<a>[0-9A-Za-z._-]+) wird gelöscht\\.",
+"Backup {a} is being deleted."
+],
+[
+"Sicherung gelöscht: (?P<a>.+)",
+"Backup deleted: {a}"
+],
 [
 "Übertragung fehlgeschlagen: (?P<a>.+)\\. Pi-Ager kurz stromlos machen, dann erneut starten\\.",
 "Transfer failed: {a}. Briefly disconnect the Pi-Ager from power, then start again."

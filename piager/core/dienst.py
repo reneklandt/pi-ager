@@ -70,6 +70,7 @@ class Dienst:
         self.uhr = self.hw.jetzt if self.sim else time.time
         self.p_gelernt = pfade.datei(pfade.var(), 'gelernt.json')
         self.p_betrieb = pfade.datei(pfade.var(), 'betrieb.json')
+        self.p_aktiv = pfade.datei(pfade.var(), 'meldungen_aktiv.json')
         g = _json_laden(self.p_gelernt, {})
         self.temp = TemperaturRegler(gelernt=g.get('temperatur', {}))
         self.feuchte = FeuchteRegler(gelernt=g.get('feuchte', {}))
@@ -105,7 +106,10 @@ class Dienst:
         self.webcam_licht_bis = 0.0      # Kurzlicht fuer Webcam-Bilder, getrennt vom Licht-Knopf
         self.relaistest = None           # (geraet, bis)
         self.meldungen = meldungslog.letzte(50)   # [{'zeit', 'art', 'text', 'aktiv'}], dauerhaft in meldungen.jsonl
-        self._aktiv = {}                 # art -> seit
+        # art -> seit; dauerhaft, damit ein Neustart (Update, Stromausfall) bestehende Stoerungen nicht erneut
+        # meldet und verschickt (am echten Pi-Ager 18.12.2026: „Batterie schwach“ nach jedem Update)
+        self._aktiv = {k: float(v) for k, v in _json_laden(self.p_aktiv, {}).items()
+                       if isinstance(k, str) and isinstance(v, (int, float))}
         self._summer_quittiert = set()
         self.bote = benachrichtigung.Bote(uhr=self.uhr)
         self.summer = benachrichtigung.Summer(self.hw)
@@ -161,14 +165,22 @@ class Dienst:
         jetzt = self.uhr()
         if aktiv and art not in self._aktiv:
             self._aktiv[art] = jetzt
+            self._aktiv_speichern()
             self._meldung({'zeit': jetzt, 'art': art, 'text': text, 'aktiv': True})
             log.warning('%s: %s', art, text)
             self.benachrichtigen(art, text)
         elif not aktiv and art in self._aktiv:
             del self._aktiv[art]
+            self._aktiv_speichern()
             self._meldung({'zeit': jetzt, 'art': art, 'text': 'behoben', 'aktiv': False})
             log.info('%s behoben', art)
             self.benachrichtigen(art, '', behoben=True)
+
+    def _aktiv_speichern(self):
+        try:
+            _json_speichern(self.p_aktiv, self._aktiv)
+        except OSError as e:
+            log.warning('Aktive Meldungen nicht speicherbar: %s', e)
 
     def _meldung(self, eintrag):
         """Meldung fuer die Uebersicht (letzte 50) und dauerhaft fuer System -> Protokoll"""

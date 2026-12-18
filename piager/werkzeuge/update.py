@@ -45,7 +45,7 @@ RUN = os.environ.get('PIAGER_RUN', '/run/pi-ager')
 ALTE_DB = os.environ.get('PIAGER_ALTE_DB', '/var/www/config/pi-ager.sqlite3')
 DIENSTE = ('piager-regelung', 'piager-mi', 'piager-nextion', 'piager-web')
 VERSION_MUSTER = re.compile(r'^[0-9][0-9A-Za-z.+-]{0,40}$')
-SICHERUNGEN_BEHALTEN = 10
+SICHERUNGEN_BEHALTEN = 5          # Wunsch René 18.12.2026 (vorher 10)
 RELEASES_BEHALTEN = 3
 
 
@@ -429,6 +429,13 @@ def auftrag():
             wlan.auftrag(a, d)
         elif a.get('aktion') == 'zurueck':
             zurueck()
+        elif a.get('aktion') == 'sicherung_loeschen':
+            name = os.path.basename(str(a.get('name') or ''))
+            pfad = _pfad(VAR, 'sicherungen', name)
+            if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name) or not os.path.isfile(pfad):
+                raise Fehler('Sicherung nicht gefunden.')
+            os.remove(pfad)
+            status('fertig', f'Sicherung gelöscht: {name}', True)
         elif a.get('aktion') == 'sichern':
             z = sichern('manuell')
             status('fertig', f'Datensicherung erstellt: {os.path.basename(z)}', True, sicherung=os.path.basename(z))

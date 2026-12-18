@@ -222,7 +222,7 @@
     {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
       <b>{{ {'pruefen':'Prüfen','laden':'Laden','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
       <span>{{ update_status.text }}</span></div>{% else %}<div id="update-status" hidden></div>{% endif %}
-    {{ hilfe('Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und zehn Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
+    {{ hilfe('Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und fünf Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
     {% if update_bereit %}
     <div class="knopfreihe">
       <form method="post" action="{{ url_for('update_suchen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Nach Updates suchen</button></form>
@@ -256,8 +256,8 @@
     {% if not e.sicherung.nfs_aktiv %}<p class="leise klein">Zusätzlich auf ein NAS sichern: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a></p>{% endif %}
     {% if update.sicherungen %}
     <details><summary>Sicherungen auf dem Pi ({{ update.sicherungen|length }})</summary>
-      <ul class="liste-meldungen">{% for n in update.sicherungen %}<li><a href="{{ url_for('sicherung_laden', name=n) }}">{{ n }}</a></li>{% endfor %}</ul>
-      <p class="leise klein">Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
+      <ul class="liste-meldungen liste-sicherungen">{% for n in update.sicherungen %}<li><a href="{{ url_for('sicherung_laden', name=n) }}">{{ n }}</a>{% if update_bereit %} <form method="post" action="{{ url_for('sicherung_loeschen', name=n) }}" data-bestaetigen="Sicherung {{ n }} löschen?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="klein gefahr" title="Sicherung löschen">Löschen</button></form>{% endif %}</li>{% endfor %}</ul>
+      <p class="leise klein">Die letzten fünf Sicherungen bleiben erhalten, ältere werden bei der nächsten Sicherung gelöscht. Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
     </details>
     {% endif %}
     <details><summary>Einstellungen auf einen anderen Pi übertragen (ZIP)</summary>

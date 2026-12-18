@@ -977,6 +977,19 @@ def erzeugen():
             abort(404)
         return send_file(pfad, as_attachment=True, download_name='pi-ager-sicherung_' + name)
 
+    @app.route('/system/sicherung/<name>/loeschen', methods=['POST'])
+    @login_noetig
+    def sicherung_loeschen(name):
+        try:
+            if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name) or \
+                    not os.path.isfile(os.path.join(store_var(), 'sicherungen', name)):
+                raise ValueError('Sicherung nicht gefunden.')
+            auftrag_ablegen('sicherung_loeschen', name=name)
+            flash(f'Sicherung {name} wird gelöscht.')
+        except ValueError as e:
+            flash(str(e), 'fehler')
+        return redirect(url_for('system') + '#sicherung')
+
     @app.route('/system/protokoll')
     @login_noetig
     def protokoll():

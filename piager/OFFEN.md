@@ -32,6 +32,8 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Das Web-Passwort des Originals ist kürzer als 8 Zeichen; das neue Web-Passwort ist das des SSH-Benutzers.
 - Fleischfühler (keine angesteckt, Anzeige „–“), Waagen (aktiv, zeigen −3/−2 g ohne Last, Startgewicht 8888 g aus der alten DB), Display-Firmware übertragen, Benachrichtigungen je Kanal testen, mehrere Tage Regelbetrieb mit Wasser im Befeuchter.
 - Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS seit 18.12.2026 auf GitHub, das Repo ist öffentlich.
+- Online-Update am echten Gerät getestet: 1.3 aus dem öffentlichen Release installiert, in der Oberfläche „Nach Updates suchen“ → „Version 4.1.3-mod 1.4 installieren“: Laden, SHA256-Prüfung, Sicherung, Umschalten in etwa 1 min, Dienste laufen, Einstellungen erhalten.
+- 1.4.1: Sicherungen auf dem Pi einzeln löschbar, nur noch die letzten 5 bleiben (Wunsch René). Bestehende Störungen werden nach einem Neustart nicht erneut gemeldet und verschickt (vorher „Batterie schwach“ nach jedem Update).
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 

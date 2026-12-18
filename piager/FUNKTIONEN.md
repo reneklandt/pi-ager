@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.4 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.4.1 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -88,6 +88,7 @@ Stand: Version 4.1.3-mod 1.4 (alle Funktionen des Originals, Oberfläche Deutsch
   - **System → Protokoll** mit Auswahl (Meldungen, Dienste) und Zeitspanne wie im Original, Meldungen dauerhaft gespeichert; Übersicht zeigt höchstens 10 Meldungen.
   - Übersicht: Knopf „Licht 20 s“ (höchstens 20 s, zweiter Klick schaltet sofort aus) statt „Licht 10 min“. „Webcam: Licht beim Bild“ wirkt in jedem Lichtmodus, das Kurzlicht der Webcam ist vom Knopf getrennt.
   - Webcam: letztes Bild dauerhaft mit Aufnahmezeit, Großansicht mit „← Zurück“ (auch Esc und Zurück-Taste des Handys). Sicherung: nur noch ein Punkt „Datensicherung“.
+- Seit 4.1.3-mod 1.4.1: Sicherungen auf dem Pi einzeln löschen, nur die letzten 5 bleiben; bestehende Störungen werden nach einem Neustart nicht erneut gemeldet.
   - Frisches Raspberry Pi OS: `i2c-dev` wird geladen, Einstellungen lassen sich nach der Installation speichern, ein fehlender Sensorbus legt die Regelung nicht mehr lahm, NFS erst Version 4.
 - Seit 4.1.3-mod 1.3:
   - **Waagen-Wizard** (`/system/waage`) wie Original scale_wizzard.php: Waage wählen → leer messen → Gewicht eingeben → Ergebnis mit Anzeige und Referenzwert, Schrittanzeige, Seite aktualisiert sich selbst.

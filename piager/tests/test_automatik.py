@@ -159,3 +159,20 @@ class FeuchteBaenderTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MeldungNachNeustart(DienstBasis):
+    """Bestehende Stoerung nach Neustart nicht erneut melden/verschicken (echter Pi-Ager 18.12.2026)"""
+    def test_kein_zweites_melden(self):
+        from piager.core import dienst
+        gesendet = []
+        self.d.benachrichtigen = lambda art, text, behoben=False: gesendet.append((art, behoben))
+        self.d.melden('mi_akku', True, 'schwach')
+        self.assertEqual(gesendet, [('mi_akku', False)])
+        neu = dienst.Dienst(self.hw)                 # Neustart des Regeldienstes
+        neu.benachrichtigen = lambda art, text, behoben=False: gesendet.append((art, behoben))
+        neu.melden('mi_akku', True, 'schwach')
+        self.assertEqual(gesendet, [('mi_akku', False)])
+        neu.melden('mi_akku', False)
+        self.assertEqual(gesendet[-1], ('mi_akku', True))
+        self.assertNotIn('mi_akku', dienst.Dienst(self.hw)._aktiv)

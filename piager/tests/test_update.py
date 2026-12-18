@@ -135,5 +135,30 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(json.load(open(os.path.join(d, 'status.json')))['phase'], 'fertig')
 
 
+    def test_nur_fuenf_sicherungen_und_loeschen(self):
+        import time as _t
+        sd = os.path.join(self.tmp.name, 'var', 'sicherungen')
+        os.makedirs(sd, exist_ok=True)
+        for i in range(7):
+            open(os.path.join(sd, f'2020-01-0{i + 1}_000000_alt.tar.gz'), 'wb').close()
+        self.u.sichern('test')
+        l = self.u.liste()['sicherungen']
+        self.assertEqual(len(l), 5)
+        self.assertTrue(l[0].endswith('_test.tar.gz'))
+        self.assertNotIn('2020-01-01_000000_alt.tar.gz', l)
+        d = self.u.updateverzeichnis()
+        weg = l[-1]
+        with open(os.path.join(d, 'auftrag.json'), 'w') as f:
+            json.dump({'aktion': 'sicherung_loeschen', 'name': weg}, f)
+        self.u.auftrag()
+        self.assertNotIn(weg, self.u.liste()['sicherungen'])
+        self.assertEqual(json.load(open(os.path.join(d, 'status.json')))['phase'], 'fertig')
+        with open(os.path.join(d, 'auftrag.json'), 'w') as f:      # kein Pfad ausserhalb
+            json.dump({'aktion': 'sicherung_loeschen', 'name': '../../etc/passwd'}, f)
+        self.u.auftrag()
+        self.assertEqual(json.load(open(os.path.join(d, 'status.json')))['phase'], 'fehler')
+        self.assertEqual(len(self.u.liste()['sicherungen']), 4)
+
+
 if __name__ == '__main__':
     unittest.main()
