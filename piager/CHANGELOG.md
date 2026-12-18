@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.3 (18.12.2026)
+- Weniger Arbeitsspeicher: Die Weboberfläche läuft in einem Prozess mit 8 Threads statt in zwei Prozessen. Das spart auf dem Pi Zero 2 W rund 40 MB RAM
+
 ## 4.1.3-mod 1.5.2 (18.12.2026)
 - Versionsgeschichte: Hinweis „Neueste Version zuerst“ nicht mehr doppelt und in der englischen Ansicht übersetzt
 - Am Gerät getestet: Update über die Oberfläche während des Kühlens (Kompressorpause eingehalten, Zyklus fortgesetzt) und Rückkehr zur vorherigen Version

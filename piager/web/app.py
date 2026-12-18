@@ -3,7 +3,7 @@
 Weboberflaeche des Pi-Agers (Flask).
 
   python3 -m piager.web.app [--host 0.0.0.0] [--port 8080]      (Entwicklung)
-  gunicorn -w 2 -b 0.0.0.0:80 'piager.web.app:erzeugen()'      (Betrieb, siehe piager/system)
+  gunicorn -w 1 --threads 8 -b 0.0.0.0:80 'piager.web.app:erzeugen()'      (Betrieb, siehe piager/system)
 
 Liest den Zustand aus /run/pi-ager/zustand.json, schickt Befehle ueber /run/pi-ager/befehle und
 schreibt Einstellungen nur ueber settings.store (atomar, geprueft).
