@@ -1,6 +1,7 @@
 """Automatismen des Regeldienstes: Entprellung, Notaus, Wartung, Stundenmittel, Feuchtebaender"""
 import os
 import tempfile
+import json
 import unittest
 
 from piager.control.feuchte import schwellen
@@ -78,6 +79,25 @@ class StundenmittelTest(DienstBasis):
         self.schritte(30)
         m = self.d.stunde
         self.assertTrue(len(m) > 0)
+
+    def test_fenster_drei_stunden_und_ausgeduennt(self):
+        self.schritte(int(4 * 3600 / 5), dt=5)
+        st = list(self.d.stunde)
+        self.assertAlmostEqual(st[-1][0] - st[0][0], 3 * 3600, delta=30)
+        self.assertLessEqual(len(st), 3 * 360 + 2)                     # alle 10 s ein Wert
+
+    def test_nach_neustart_aus_verlauf_vorgefuellt(self):
+        self.schritte(int(2 * 3600 / 30), dt=30)
+        from piager.core import dienst
+        neu = dienst.Dienst(self.hw)
+        neu.laeuft = True
+        self.hw.vorspulen(30); neu.zyklus()
+        st = list(neu.stunde)
+        self.assertGreater(st[-1][0] - st[0][0], 3600)
+        from piager.core import austausch
+        z = austausch.zustand_lesen()
+        self.assertEqual(z['mittel_1h']['stunden'], 3)
+        self.assertGreater(z['mittel_1h']['minuten'], 60)
 
 
 class NotbetriebTest(DienstBasis):

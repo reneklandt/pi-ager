@@ -61,20 +61,20 @@
     <h2>Temperatur- und Feuchteregelung <small class="leise" data-z="modus-kurz"></small></h2>
     <div class="tabelle-scroll">
     <table class="regeltabelle">
-      <thead><tr><th>Gerät</th><th>Status</th><th>Ist</th><th>Soll</th><th>Ein</th><th>Aus</th><th><span class="lang">Hysterese</span><span class="kurz">Hyst.</span></th></tr></thead>
+      <thead><tr><th>Gerät</th><th>Status</th><th>Soll</th><th>Ein</th><th>Aktuell</th><th>Aus</th><th><span class="lang">Hysterese</span><span class="kurz">Hyst.</span></th></tr></thead>
       <tbody>
         {% for key, name, geraete in (('kuehlen', 'Kühlung', 'kuehlen'), ('heizen', 'Heizung', 'heizung'), ('befeuchten', 'Befeuchter', 'befeuchter'), ('entfeuchten', 'Entfeuchtung', 'entfeuchter abluft')) %}
         <tr data-regel="{{ key }}" data-geraete="{{ geraete }}">
           <td><b>{{ name }}</b> <small class="leise" data-feld="zusatz"></small></td>
           <td><span class="status-punkt" data-feld="punkt"></span> <span data-feld="status">–</span></td>
-          <td data-feld="ist">–</td><td data-feld="soll">–</td><td data-feld="ein">–</td><td data-feld="aus">–</td><td data-feld="hyst">–</td>
+          <td data-feld="soll">–</td><td data-feld="ein">–</td><td data-feld="ist">–</td><td data-feld="aus">–</td><td data-feld="hyst">–</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
     </div>
     <p class="leise klein" data-z="richtung-text"></p>
-    {{ hilfe('Wie im Original: Ein- und Ausschaltpunkt je Gerät. Die Werte sind die aktuell gültigen Schaltpunkte – sie enthalten die Kennlinie nach Solltemperatur und das, was die Regelung über den Nachlauf gelernt hat. Die Hysterese ist der Abstand zwischen Ein und Aus. Geräte, die in der gewählten Betriebsart nicht arbeiten, sind ausgeblendet.', 'Was bedeuten Ein und Aus?') }}
+    {{ hilfe('Wie im Original: Ein- und Ausschaltpunkt je Gerät, dazwischen der aktuelle Messwert. Die Werte sind die aktuell gültigen Schaltpunkte – sie enthalten die Kennlinie nach Solltemperatur und das, was die Regelung über den Nachlauf gelernt hat. Die Hysterese ist der Abstand zwischen Ein und Aus. Geräte, die in der gewählten Betriebsart nicht arbeiten, sind ausgeblendet.', 'Was bedeuten Ein und Aus?') }}
   </div>
   <div class="karte">
     <h2>Betrieb</h2>

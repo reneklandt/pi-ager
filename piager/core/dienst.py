@@ -117,7 +117,8 @@ class Dienst:
         self.bef_seit = None
         self._entprell = {'akku_ok': 0, 'netz_ok': 0}   # Original: bat_low_count_max = 3
         self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
-        self.stunde = collections.deque()          # (zeit, t, rh, t_aussen, rh_aussen) der letzten 60 min
+        self.stunde = collections.deque()          # (zeit, t, rh, t_aussen, rh_aussen) fuer den Anzeige-Durchschnitt
+        self._stunde_gefuellt = False
         self._kuehlen_seit = None
         self.kuehl_verlauf = collections.deque()  # (zeit, kuehlen) der letzten 6 h fuer den Notbetrieb
         self._sensor_weg_seit = None
@@ -134,6 +135,14 @@ class Dienst:
     # ------------------------------------------------------------ Hilfen
     def _betrieb_speichern(self):
         _json_speichern(self.p_betrieb, {'laeuft': self.laeuft, 'zeit': self.uhr()})
+
+    def _stunde_vorfuellen(self, jetzt, fenster):
+        try:
+            for z in self.verlauf.lesen(jetzt - fenster, jetzt - 1, punkte=int(fenster / 60)):
+                if z['t'] is not None:
+                    self.stunde.append((z['zeit'], z['t'], z['rh'], z['t_aussen'], z['rh_aussen']))
+        except Exception as fehler:                       # Verlauf fehlt oder defekt: Mittel baut sich neu auf
+            log.warning('Verlauf für den Durchschnitt nicht lesbar: %s', fehler)
 
     def gelerntes_sichern(self):
         _json_speichern(self.p_gelernt, {'temperatur': self.temp.gelernt, 'feuchte': self.feuchte.gelernt,
@@ -447,8 +456,15 @@ class Dienst:
             self.mittel_t = collections.deque(self.mittel_t, maxlen=se['mittelung'])
             self.mittel_rh = collections.deque(self.mittel_rh, maxlen=se['mittelung'])
         if sensor_ok:
-            self.stunde.append((jetzt, t, rh, ta, rha))
-            while self.stunde and self.stunde[0][0] < jetzt - 3600:
+            # Durchschnitt fuer die Anzeige (Standard 3 h = mindestens ein ganzer Kuehlzyklus, Wunsch 18.12.2026);
+            # alle 10 s ein Wert, nach einem Neustart aus dem Verlauf vorgefuellt
+            fenster = se.get('anzeige_mittel', 3) * 3600
+            if not self._stunde_gefuellt:
+                self._stunde_gefuellt = True
+                self._stunde_vorfuellen(jetzt, fenster)
+            if not self.stunde or jetzt - self.stunde[-1][0] >= 10:
+                self.stunde.append((jetzt, t, rh, ta, rha))
+            while self.stunde and self.stunde[0][0] < jetzt - fenster:
                 self.stunde.popleft()
             self.mittel_t.append(t)
             if rh is not None:
@@ -693,7 +709,8 @@ class Dienst:
                          'ta': mittel([x[3] for x in st], 2), 'rha': mittel([x[4] for x in st], 1),
                          'abs_a': mittel([abs_feuchte(x[3], x[4]) if None not in (x[3], x[4]) else None
                                           for x in st], 2),
-                         'minuten': round((jetzt - st[0][0]) / 60)}
+                         'minuten': round((jetzt - st[0][0]) / 60),
+                         'stunden': se.get('anzeige_mittel', 3)}
 
         try:
             zustand = {

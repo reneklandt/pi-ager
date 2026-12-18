@@ -458,3 +458,10 @@ canvas.diagramm.hoch { height: 380px; }
 
 /* MiThermometer: Batterie schwach (18.12.2026) */
 .leise.warn-text { color: var(--rot); font-weight: 600; }
+/* Durchschnitt außerhalb des Regelbereichs: langsam blinken (Wunsch 18.12.2026) */
+.sensorreihe .messwert.abweichung { animation: abweichung-blinken 2.4s ease-in-out infinite; }
+@keyframes abweichung-blinken { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .sensorreihe .messwert.abweichung { animation: none; text-decoration: underline wavy var(--rot); }
+}
+.regeltabelle td[data-feld="ist"] { font-weight: 700; }

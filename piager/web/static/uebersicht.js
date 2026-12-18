@@ -64,6 +64,28 @@ function regeltabelle(z, m, s, fs, fi) {
   setze('richtung-text', ri ? T(ri === 'kuehlen' ? 'Hauptrichtung Kühlen' : 'Hauptrichtung Heizen') + ': ' + T(m.t_aussen != null ? 'aus der Außentemperatur' : 'aus dem Temperaturverlauf in den Pausen') + '. ' + T('Die Gegenrichtung greift erst an der sekundären Hysterese ein.') : '');
 }
 
+// Durchschnitt außerhalb des Regelbereichs (Schaltpunkte) -> großer Wert blinkt langsam (Wunsch 18.12.2026).
+// Nur geregelte Größen; nicht beim Abtauen, bei offener Tür oder während der Kalibrierung.
+function abweichung(z, m1, reif, s, fs, fi) {
+  const a = z.abtauen || {};
+  const pruefen = reif && z.laeuft && z.alter <= 30 && !kalLaeuft(z) && !z.tuer_offen && !(a.phase && a.phase !== 'aus');
+  const aktiv = new Set(AKTIV[z.modus] || []);
+  let tAb = false, rhAb = false;
+  if (pruefen && m1.t != null) {
+    const g = [];
+    if (aktiv.has('kuehlen') && s.kuehlen_ein != null) g.push(s.kuehlen_ein, s.kuehlen_aus);
+    if (aktiv.has('heizen') && s.heizen_ein != null) g.push(s.heizen_ein, s.heizen_aus);
+    if (g.length) tAb = m1.t > Math.max(...g) || m1.t < Math.min(...g);
+  }
+  if (pruefen && m1.rh != null) {
+    if (aktiv.has('befeuchten') && fs.bef_ein != null && m1.rh < fs.bef_ein) rhAb = true;
+    if (z.modus === 4 && fi.entfeuchtung_vorhanden !== false && fs.ent_ein != null && m1.rh > fs.ent_ein) rhAb = true;
+  }
+  const titel = T('Durchschnitt außerhalb des Regelbereichs');
+  for (const [sel, ab] of [['.sensorreihe.innen .messwert.t', tAb], ['.sensorreihe.innen .messwert.rh', rhAb]])
+    document.querySelectorAll(sel).forEach(e => { e.classList.toggle('abweichung', ab); e.title = ab ? titel : ''; });
+}
+
 function kalLaeuft(z) { const k = z.schrankkalibrierung || {}; return k.aktiv && !k.pausiert; }
 
 function zeit(t) { return new Date(t * 1000).toLocaleString(LOKAL, {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}); }
@@ -87,7 +109,7 @@ async function laden() {
   document.querySelectorAll('[data-z="akku_aussen"]').forEach(e => e.classList.toggle('warn-text', !!m.akku_aussen_schwach));
   akt('t_akt', m.t, '°C'); akt('rh_akt', m.rh, '%', 0); akt('abs_innen_akt', z.abs_innen, 'g/m³');
   akt('t_aussen_akt', m.t_aussen, '°C'); akt('rh_aussen_akt', m.rh_aussen, '%', 0); akt('abs_aussen_akt', z.abs_aussen, 'g/m³');
-  setze('mittel-hinweis', T(reif ? '· große Werte: Ø letzte Stunde' : '· Stundenmittel ab 10 min Laufzeit'));
+  setze('mittel-hinweis', reif ? T('· große Werte: Ø der letzten {h} h', {h: m1.stunden || 1}) : T('· Durchschnitt ab 10 min Laufzeit'));
   const alt = z.alter > 30;
   setze('laeuft', T(alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus')));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));
@@ -113,6 +135,7 @@ async function laden() {
     band('rh', m.rh, m.soll_rh - 15, m.soll_rh + 15, fs.bef_ein, z.modus === 4 ? fs.ent_ein : fs.bef_aus);
   }
   regeltabelle(z, m, s, fs, fi);
+  abweichung(z, m1, reif, s, fs, fi);
   const zb = z.zubehoer || {}, fl = zb.fleisch || {};
   for (let i = 1; i <= 4; i++) setze('fleisch' + i, zahl(fl['fleisch' + i]));
   setze('strom', zahl(zb.strom, 2));

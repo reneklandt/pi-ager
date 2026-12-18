@@ -367,6 +367,12 @@ GRUPPEN = (
                     legacy='temp_avg_maxlen', experte=True,
                     hilfe='Gleitender Mittelwert für Grenzwertmeldungen und die Abweichung von der Reifetabelle '
                           '(wie im Original). Die Regelung selbst arbeitet mit dem aktuellen Messwert.'),
+               Feld('anzeige_mittel', 'int', 3, 'Durchschnitt in der Übersicht über', min=1, max=12, einheit='h',
+                    hilfe='Neu: Die großen Werte in der Übersicht sind der Durchschnitt dieses Zeitraums, darunter '
+                          'steht der aktuelle Messwert. Der Zeitraum sollte mindestens einen ganzen Kühl- oder '
+                          'Heizzyklus umfassen (meist 1,5–3 h), sonst schwankt der Durchschnitt mit dem Zyklus. '
+                          'Weicht er vom Regelbereich ab, blinkt er langsam. Die Regelung arbeitet immer mit dem '
+                          'aktuellen Messwert.'),
            )),
     Gruppe('benachrichtigung', 'Benachrichtigungen',
            'Wie im Original: Bei jedem Ereignis lässt sich wählen, ob eine E-Mail, eine Pushover- oder eine '
@@ -682,7 +688,7 @@ _LAYOUT = {
         ('Sensor im Schrank', ('innen', 'feuchte_versatz_innen')),
         ('Sensor außen', ('aussen', 'feuchte_versatz_aussen')),
         ('MiThermometer', ('mithermometer',)),
-        ('Messung', ('mittelung',)),
+        ('Messung', ('mittelung', 'anzeige_mittel')),
     ),
     'benachrichtigung': (
         ('Ereignisse', ('ereignisse', 'behoben_senden')),
