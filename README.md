@@ -1,60 +1,108 @@
-# Pi-Ager
-With a fridge, accessories and the Pi-Ager software you can build a maturity cabinet for meat yourself. The software takes over the control for exhaust air, circulating air, humidification, dehumidification, UV light, light etc.
+# Pi-Ager 4.1.3-mod
 
-The project is a purely private project, by meat lovers for meat lovers.
+**Steuerung für den Reifeschrank auf dem Raspberry Pi.** Aus einem Kühlschrank, ein paar Relais und Sensoren wird ein Reifeschrank für Fleisch und Wurst. Der Pi-Ager hält dort Temperatur und Luftfeuchte und arbeitet Reifeprogramme ab. Bedient wird er im Browser.
 
-It is not allowed to use the software, e.g. in ready-made refrigerators, for sale and commercial use.
+Aktuelle Version: **4.1.3-mod 1.3** (siehe [`piager/VERSION`](piager/VERSION)) · Handbuch und Demo: **[piager.kloudt.de](https://piager.kloudt.de)**
 
-As this project currently has mainly German users, the main documentation is available on the website [pi-ager.org](pi-ager.org) in German.
+> **Stand:** getestet im Emulator, im Schrankmodell und auf einer Testinstallation. Der abschließende Test am echten Schrank steht noch aus. Die Pakete stehen unter [Releases](../../releases).
 
-## Getting Started
-To get startet from Beginning use this tutorial on pi-ager.org see in [standalone installation](http://pi-ager.org/installation/standalone_installation)
+## Das kann der Pi-Ager
 
-## Prerequisites
-See on pi-ager.org [softwarepakages](http://pi-ager.org/installation/standalone_installation#software-packages)
+- ✅ **Hält Temperatur und Feuchte:** Kühlen, Heizen, Befeuchten und Entfeuchten werden automatisch und aufeinander abgestimmt geregelt.
+- ✅ **Reifeprogramme:** Reifetabellen laufen Schritt für Schritt ab und machen nach einem Stromausfall weiter.
+- ✅ **Lernende Regelung:** Sie misst, wie der Schrank nachläuft, und verschiebt die Schaltpunkte. So bleibt die Temperatur ruhig im Band. Mindestpause und Mindestlaufzeit schonen den Kompressor.
+- ✅ **Taut selbst ab:** Eis am Verdampfer erkennt der Pi-Ager an der nachlassenden Kühlleistung und taut nur dann ab, nicht stur nach Zeit.
+- ✅ **Sicher bei Sensorausfall:** Ein Notbetrieb hält den Schrank kühl, Summer und Nachricht melden den Fehler.
+- ✅ **Bedienung im Browser:** Die Oberfläche passt sich an PC, Tablet und Handy an, auf Deutsch und Englisch. Ein Nextion-Display am Schrank ist optional.
+- ✅ **Meldet sich, wenn etwas ist:** über Telegram, E-Mail, Pushover oder Gotify. Für Home Assistant und ioBroker gibt es MQTT.
+- ✅ **Alles im Blick:** Diagramme mit Schaltzuständen, Waagen mit Gewichtsverlust, Fleischfühler, Stromsensor am Kompressor und Webcam.
+- ✅ **Einfach zu pflegen:** Installation als Paket, Online-Update mit automatischem Rückweg, Einstellungen als lesbare Dateien.
 
-## Installation:
-See on pi-ager.org [program installation](http://pi-ager.org/installation/standalone_installation#program-maturity-cabinet-control)
+## Ausprobieren ohne Hardware
 
-## Usage:
-See on [pi-ager.org/bedienung](http://pi-ager.org/bedienung/)
+- **[Demo](https://piager.kloudt.de/demo/):** die Weboberfläche mit Beispieldaten, inklusive Simulation zum Ausprobieren eigener Sollwerte.
+- **Emulator:** `emulator/` bildet GPIO, I²C und SPI nach. Die Regelung läuft dort gegen ein Schrankmodell.
+- **Schrankmodell auf der Kommandozeile:** `python3 -m piager.sim.vergleich [stunden] [außen] [soll_t] [soll_rh] [modus]`
 
-## Contributing:
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduct, and the process for submitting pull requests to us.
+## Voraussetzungen
 
-## Versioning
-We use [SemVer](http://semver.org/) for versioning. For the versions available, see the [tags on this repository](https://github.com/Tronje-the-Falconer/Pi-Ager/tags). 
+- Raspberry Pi mit **Raspberry Pi OS Lite 64 Bit** (Bookworm oder Trixie)
+- Pi-Ager-Platine oder dieselbe Belegung. Pins, Relais und Sensorbus bleiben wie beim Original-Pi-Ager, an der Verdrahtung muss nichts geändert werden.
+- Klimasensor innen, optional außen: SHT3x/SHT85/SHT4x, AHT10/20/30, DHT11/DHT22, SHT75 oder Xiaomi MiThermometer (BLE)
 
-## Credits:
+> Arbeiten an der 230-V-Seite (Relais, Kompressor, Heizung) gehören in die Hände einer Elektrofachkraft.
 
- **Tronje the Falconer**  - *Front & Backend* - [Tronje the Falconer](https://github.com/Tronje-the-Falconer)
- 
- **Flatmike** - *Backend* - [Flatmike](https://github.com/Flatmike)
- 
- **GSV-Ha-Ma** - *Hardware & Testing* - [GSV-Ha-Ma](https://github.com/GSV-Ha-Ma)
- 
- **GSV-DerBurgermeister** - *Backend* - [GSV-DerBurgermeister](https://github.com/GSV-DerBurgermeister)
- 
- **phylax2020** - *Front & Backend* - [phylax2020](https://github.com/phylax2020)
- 
- **Marfinho** - *Frontend* - [Marfinho](https://github.com/Marfinho)
- 
- **GSV-Steinbacher** - *Frontend* - [GSV-Steinbacher](https://github.com/GSV-Steinbacher)
- 
- **Tommy_J** - *Initial work* - [Tommy_J](https://www.grillsportverein.de/forum/members/tommy_j.54659/)
+## Installation
 
- **René Klandt** - *Neufassung „MOD“: Regelung, Weboberfläche, Installation/Update (Branch `neu`)* - [reneklandt](https://github.com/reneklandt)
+1. Raspberry Pi OS Lite (64 Bit) mit dem Raspberry Pi Imager schreiben. Benutzer, WLAN und SSH gleich im Imager einstellen.
+2. `pi-ager-<version>.tar.gz` und `SHA256SUMS` aus den [Releases](../../releases) auf den Pi kopieren.
+3. Auf dem Pi:
+   ```bash
+   sha256sum -c SHA256SUMS          # muss „OK“ melden
+   tar xzf pi-ager-<version>.tar.gz
+   cd pi-ager-<version>
+   sudo ./install.sh
+   ```
+4. Nach dem Neustart `http://<pi>/` im Browser öffnen und ein Passwort festlegen.
 
-See also the list of [contributors](https://github.com/Tronje-the-Falconer/Pi-Ager/contributors) who participated in this project.
+Was `install.sh` macht:
+- installiert die Pakete
+- richtet die Boot-Konfiguration ein (Sensorbus, SPI, Display) und sichert vorher die alten Dateien
+- startet die Dienste
+- übernimmt Einstellungen und Reifetabellen aus einer vorhandenen Pi-Ager-4.x-Datenbank, die alte Datenbank wird dabei nur gelesen
+- startet bei einer Neuinstallation die automatische Schrank-Kalibrierung
 
-## License:
+Alle Optionen, Hardware-Belegung und Fehlersuche stehen in [`piager/paket/INSTALLATION.md`](piager/paket/INSTALLATION.md).
+
+## Update und Rückweg
+
+- **Online-Update:** Unter System → „Update und Datensicherung“ auf „Nach Updates suchen“ tippen. Der Pi prüft das Paket gegen `SHA256SUMS`, sichert die Daten und testet die neue Version. Startet sie nicht sauber, geht er automatisch zur vorigen Version zurück.
+- **Ohne Internet:** Das Paket herunterladen und unter „Update von Hand“ hochladen.
+- **Von Hand zurück:** `sudo piager-update zurueck`
+- **Deinstallieren:** `sudo /opt/piager/aktuell/deinstallieren.sh` entfernt die Dienste und löscht keine Daten.
+
+## Wo was liegt
+
+| Pfad | Inhalt |
+|---|---|
+| `/etc/pi-ager/settings.json` | alle Einstellungen, lesbar und gegen das Schema geprüft |
+| `/etc/pi-ager/reifetabellen/` | eine Reifetabelle je Datei |
+| `/var/lib/pi-ager/` | Messwerte, Gelerntes, Sicherungen |
+| `/opt/piager/aktuell` | die laufende Version (frühere bleiben für den Rückweg) |
+
+Dienste: `piager-regelung`, `piager-web`, `piager-mi`, `piager-nextion`, `piager-update.path`
+
+## Für Entwickler
+
+| Verzeichnis | Inhalt |
+|---|---|
+| [`piager/control/`](piager/control) | Regelung ohne Hardware (Temperatur, Feuchte, Abtauen) |
+| [`piager/core/`](piager/core) | Regeldienst: Hardware, Sensoren, Reifetabellen, Befehle |
+| [`piager/web/`](piager/web) | Weboberfläche (Flask, läuft offline, Deutsch/Englisch) |
+| [`piager/settings/`](piager/settings) | Einstellungsschema mit Standardwerten, Grenzen und Hilfetexten |
+| [`piager/sim/`](piager/sim) | Schrankmodell mit Vereisung |
+| [`piager/paket/`](piager/paket) | Installer, Update, Deinstallation |
+| [`emulator/`](emulator), [`demo/`](demo) | Emulator und Demo |
+
+```bash
+python3 -m unittest discover -s piager/tests -t .     # Tests
+python3 -m piager.werkzeuge.paket_bauen                # Paket bauen
+```
+
+Technische Details zur Regelung: [`piager/LIESMICH.md`](piager/LIESMICH.md) · Funktionsabgleich mit dem Original: [`piager/FUNKTIONEN.md`](piager/FUNKTIONEN.md)
+
+## Lizenz
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-This project is licensed under the GPL v3.0 License - see the [LICENSE](LICENSE) file for details
+GPL v3.0, siehe [LICENSE](LICENSE). Wie beim Original gilt: **Die Software darf nicht gewerblich genutzt werden, z. B. in Fertig-Kühlschränken zum Verkauf.**
 
-**!!Special note!!: It is not allowed to use the software, e.g. in ready-made refrigerators, for sale and commercial use.**
+Neufassung 4.1.3-mod: René Klandt ([reneklandt](https://github.com/reneklandt))
 
-## Acknowledgments
+---
 
-* The foundation stone of the project comes from the [forum of the Grillsportverein](https://www.grillsportverein.de/forum/threads/reifeschranksteuerung-per-raspberry-pi-tutorial.231649/) and from the pen of Tommy_J. (Thank you very much for the idea, the work you've done and the permission to post and develop it on GitHub.)
+## Original
+
+Der Pi-Ager 4.1.3-mod ist eine Neufassung von Regelung, Weboberfläche und Installation. Sie beruht auf dem **Pi-Ager 4.1.3** des Pi-Ager-Teams: **[Tronje-the-Falconer/Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager)**. Hardware, Platine, Pinbelegung und die Funktionen des Originals wurden übernommen.
+
+Ersteller des Originals: [Tronje the Falconer](https://github.com/Tronje-the-Falconer), [Flatmike](https://github.com/Flatmike), [GSV-Ha-Ma](https://github.com/GSV-Ha-Ma), [GSV-DerBurgermeister](https://github.com/GSV-DerBurgermeister), [phylax2020](https://github.com/phylax2020), [Marfinho](https://github.com/Marfinho), [GSV-Steinbacher](https://github.com/GSV-Steinbacher), [Tommy_J](https://www.grillsportverein.de/forum/members/tommy_j.54659/) (Idee und erste Fassung im [Forum des Grillsportvereins](https://www.grillsportverein.de/forum/threads/reifeschranksteuerung-per-raspberry-pi-tutorial.231649/)). Vielen Dank für die Vorarbeit!
