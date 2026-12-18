@@ -23,7 +23,7 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Neu: Batterie des MiThermometers in der Übersicht und Meldung `mi_akku`.
 
 **Noch offen am echten Gerät:**
-- NFS-Sicherung: Das NAS ist vom Pi aus nicht erreichbar (Firewall). Regel nötig, dann per NFS 4 testen.
+- ~~NFS-Sicherung~~ erledigt 18.12. 15:37: Firewall-Regel Pi → NAS TCP 2049, Zielordner `PiAgerBackup` auf dem NAS angelegt (root_squash → nobody), Sicherung per NFS 4 erfolgreich.
 - Das Web-Passwort des Originals ist kürzer als 8 Zeichen; das neue Web-Passwort ist das des SSH-Benutzers.
 - Fleischfühler (keine angesteckt, Anzeige „–“), Waagen (aktiv, zeigen −3/−2 g ohne Last, Startgewicht 8888 g aus der alten DB), Display-Firmware übertragen, Benachrichtigungen je Kanal testen, mehrere Tage Regelbetrieb mit Wasser im Befeuchter.
 - Danach: privates Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS, Blog-Downloads.
