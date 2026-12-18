@@ -1,5 +1,15 @@
 {
 "texte": {
+"Datensicherung": "Backup",
+"Vor jedem Update, vor dem Zurückkehren zur vorherigen Version, vor Neustart und Herunterfahren werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert.": "Settings, curing tables, learned values and measurement history are backed up automatically before every update, before returning to the previous version and before restart or shutdown.",
+"Zusätzlich auf ein NAS sichern:": "Also back up to a NAS:",
+"Einstellungen auf einen anderen Pi übertragen (ZIP)": "Transfer settings to another Pi (ZIP)",
+"ZIP herunterladen": "Download ZIP",
+"Antippen zum Vergrößern": "Tap to enlarge",
+"Aufgenommen": "Taken",
+"Neues Bild wird aufgenommen …": "Taking a new picture …",
+"Kein neues Bild": "No new picture",
+"NAS:": "NAS:",
 "Alle Meldungen im Protokoll →": "All messages in the log →",
 "„Meldungen“ sind die Ereignisse der Übersicht (Störungen, Abtauen, Tür, Kalibrierung …), dauerhaft gespeichert. Die übrigen Einträge sind die Systemprotokolle der Dienste (journalctl), zum Weitergeben bei Fragen herunterladen; sie enthalten keine Passwörter. Angezeigt werden höchstens die neuesten 2000 Einträge des Zeitraums.": "“Messages” are the events from the overview (faults, defrosting, door, calibration …), stored permanently. The other entries are the system logs of the services (journalctl); download them to pass on with questions, they contain no passwords. At most the newest 2000 entries of the period are shown.",
 "Zeitspanne": "Period",
@@ -1222,6 +1232,10 @@
 },
 "muster": [
 [
+"Sicherungen auf dem Pi \\((?P<a>\\d+)\\)",
+"Backups on the Pi ({a})"
+],
+[
 "Übertragung bei (?P<a>\\d+) % abgebrochen: keine Bestätigung vom Display\\. Erneut starten, das Display wartet im Update-Modus\\.",
 "Transfer aborted at {a} %: no acknowledgement from the display. Start again, the display waits in update mode."
 ],
@@ -1719,6 +1733,12 @@
 ]
 ],
 "js": {
+"Zurück": "Back",
+"Licht 20 s": "Light 20 s",
+"Licht aus": "Light off",
+"Aufgenommen": "Taken",
+"Neues Bild wird aufgenommen …": "Taking a new picture …",
+"Kein neues Bild": "No new picture",
 "Abluft": "Exhaust air",
 " · Abluft gesperrt (Taupunkt)": " · exhaust air locked (dew point)",
 "aktuell {wert} {einheit}": "current {wert} {einheit}",

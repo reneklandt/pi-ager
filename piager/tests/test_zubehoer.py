@@ -439,6 +439,10 @@ class WebZubehoerTest(unittest.TestCase):
         self.assertIn('Nach Updates suchen', s) if os.access(os.path.join(os.environ['PIAGER_VAR'], 'update'), os.W_OK) \
             else self.assertIn('Zubehör', s)
         self.assertIn('nas:/x', s)
+        # nur ein Sicherungspunkt (Wunsch 18.12.2026)
+        self.assertLessEqual(s.count('Jetzt sichern'), 1)
+        self.assertNotIn('Einstellungen sichern', s)
+        self.assertNotIn('Jetzt auf NAS sichern', s)
         from piager.web.app import VERSION
         from piager.werkzeuge import online
         self.assertIn(online.anzeige(VERSION), s)

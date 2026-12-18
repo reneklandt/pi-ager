@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 Webcam (Original webcam.php mit fswebcam): Bild nur beim Aufruf, hoechstens alle 5 s neu.
+Seit 1.4 (Wunsch 18.12.2026) bleibt das letzte Bild dauerhaft stehen: /webcam.jpg zeigt das gespeicherte Bild,
+neu aufgenommen wird nur mit ?neu=1 (Knopf „Neues Bild“) oder wenn es noch keines gibt. Schlaegt eine neue
+Aufnahme fehl, bleibt das alte Bild; der Grund steht im Kopf X-Webcam-Fehler.
 
 Neu gegenueber dem Original:
   usb    USB-Kamera mit fswebcam (wie im Original)
@@ -37,7 +40,8 @@ def _platzhalter(z1, z2=''):
         z1, z2 = sprache.text(z1, sp), sprache.text(z2, sp)
     except Exception:
         pass
-    return Response(PLATZHALTER.format(html.escape(z1), html.escape(z2)), mimetype='image/svg+xml', headers={'Cache-Control': 'no-store'})
+    return Response(PLATZHALTER.format(html.escape(z1), html.escape(z2)), mimetype='image/svg+xml',
+                    headers={'Cache-Control': 'no-store', 'X-Webcam-Fehler': urllib.parse.quote(f'{z1}: {z2}' if z2 else z1)})
 
 
 def ohne_zugangsdaten(adresse):
@@ -137,19 +141,35 @@ def _rtsp(einst, ziel):
 ARTEN = {'usb': _usb, 'picam': _picam, 'url': _url, 'rtsp': _rtsp}
 
 
-def bild(einst, ziel, licht=None):
-    """einst: Einstellungen „anbindung“; licht: Funktion ohne Argumente, die bei Bedarf das Licht einschaltet"""
+def _senden(ziel, fehler=None):
+    antwort = send_file(ziel, mimetype='image/jpeg', max_age=0)
+    antwort.headers['Cache-Control'] = 'no-store'
+    if fehler:
+        antwort.headers['X-Webcam-Fehler'] = urllib.parse.quote(': '.join(x for x in fehler if x))
+    return antwort
+
+
+def bild_zeit(ziel):
+    """Aufnahmezeit des gespeicherten Bildes (Unix-Zeit) oder None"""
+    try:
+        return os.path.getmtime(ziel)
+    except OSError:
+        return None
+
+
+def bild(einst, ziel, licht=None, neu=False):
+    """einst: Einstellungen „anbindung“; licht: Funktion ohne Argumente, die bei Bedarf das Licht einschaltet;
+    neu: neues Bild aufnehmen (sonst das zuletzt gespeicherte zeigen)"""
     if os.environ.get('PIAGER_HARDWARE') == 'sim':
         return _platzhalter('Simulation', 'hier erscheint das Bild der Webcam')
     art = einst.get('webcam_art') or 'usb'
     if art not in ARTEN:
         return _platzhalter('Art unbekannt', art[:40])
     with _lock:
-        try:
-            frisch = time.time() - os.path.getmtime(ziel) < 5
-        except OSError:
-            frisch = False
-        if not frisch:
+        alt = bild_zeit(ziel)
+        if alt and not neu:
+            return _senden(ziel)              # letztes Bild bleibt stehen
+        if not alt or time.time() - alt >= 5:
             if licht:
                 try:
                     licht()
@@ -163,11 +183,11 @@ def bild(einst, ziel, licht=None):
             except subprocess.TimeoutExpired:
                 fehler = ('Kamera antwortet nicht', 'Zeitüberschreitung')
             if fehler:
+                if alt:
+                    return _senden(ziel, fehler)   # altes Bild weiter zeigen, Grund im Kopf
                 return _platzhalter(*fehler)
             os.replace(tmp, ziel)
-    antwort = send_file(ziel, mimetype='image/jpeg', max_age=0)
-    antwort.headers['Cache-Control'] = 'no-store'
-    return antwort
+    return _senden(ziel)
 
 
 def kameras_suchen(ausfuehren=subprocess.run):

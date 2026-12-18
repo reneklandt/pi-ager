@@ -52,7 +52,7 @@
     }
   }
   const fwLaeuft = document.getElementById('display-fortschritt') && !document.getElementById('display-fortschritt').hidden;
-  if (box.dataset.laeuft === '1' || fwLaeuft || ['#update', '#zubehoer', '#display'].includes(location.hash)) abfragen();
+  if (box.dataset.laeuft === '1' || fwLaeuft || ['#update', '#sicherung', '#zubehoer', '#display'].includes(location.hash)) abfragen();
 })();
 
 // Schrank-Kalibrierung: Protokoll und Status live, bei neuer Stufe/Pause/Ende Seite neu laden

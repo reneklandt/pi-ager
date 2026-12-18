@@ -23,12 +23,14 @@ Neue SD-Karte mit Raspberry Pi OS Lite 64 Bit (Trixie, Kernel 6.18, Python 3.13)
 - Neu: Batterie des MiThermometers in der Übersicht und Meldung `mi_akku`.
 - Webcam-Bild schwarz: Das Licht für das Bild ging nur im Lichtmodus „Automatik“ an (übernommen war „aus“) → „Webcam: Licht beim Bild“ wirkt jetzt in jedem Modus. Das Webcam-Kurzlicht ist vom Licht-Knopf getrennt.
 - Übersicht (Wunsch René): „Licht 10 min“ ersetzt durch „Licht 20 s“. Ein zweiter Klick („Licht aus“) schaltet sofort aus, danach gilt wieder die Lichteinstellung.
+- Webcam (Wunsch René): Das letzte Bild bleibt dauerhaft stehen (mit Aufnahmezeit), neu aufgenommen wird nur mit „Neues Bild“; schlägt die Aufnahme fehl, bleibt das alte Bild und der Grund steht darunter. Antippen vergrößert das Bild, „← Zurück“, Esc oder die Zurück-Taste des Handys schließen es.
+- System → Update und Sicherung (Wunsch René): statt dreimal „Jetzt sichern“, „Datensicherungen“ und „Einstellungen sichern“ nur noch eine Karte „Datensicherung“ mit einem Knopf (bei eingerichtetem NAS sichert er auf Pi und NAS). Vor jedem Update werden Einstellungen und Daten automatisch gesichert.
 
 **Noch offen am echten Gerät:**
 - ~~NFS-Sicherung~~ erledigt 18.12. 15:37: Firewall-Regel Pi → NAS TCP 2049, Zielordner `PiAgerBackup` auf dem NAS angelegt (root_squash → nobody), Sicherung per NFS 4 erfolgreich.
 - Das Web-Passwort des Originals ist kürzer als 8 Zeichen; das neue Web-Passwort ist das des SSH-Benutzers.
 - Fleischfühler (keine angesteckt, Anzeige „–“), Waagen (aktiv, zeigen −3/−2 g ohne Last, Startgewicht 8888 g aus der alten DB), Display-Firmware übertragen, Benachrichtigungen je Kanal testen, mehrere Tage Regelbetrieb mit Wasser im Befeuchter.
-- Danach: privates Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS, Blog-Downloads.
+- Release v4.1.3-mod-1.4 mit Paket und SHA256SUMS seit 18.12.2026 auf GitHub, das Repo ist öffentlich.
 
 Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Monaten ein. Dann:
 
@@ -46,7 +48,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
      - Webcam-Arten Pi-Kamera (rpicam-still), Bild-Adresse und RTSP (ffmpeg von Hand installieren); „Kameras suchen“.
    - Frischer Raspi: Boot-Block in `config.txt` und serielle Konsole aus `cmdline.txt` – nur am echten Pi testbar.
 2. **Paket für die Neuinstallation bauen**
-   - Version anheben (4.1.3-mod-1.x), `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, privates Release mit tar.gz und SHA256SUMS. Auf dem Pi Lese-Token eintragen, dann geht das Update online.
+   - Version anheben (4.1.3-mod-1.x), `python3 -m piager.werkzeuge.paket_bauen`, Tests grün, Release mit tar.gz und SHA256SUMS. Der Pi findet es über „Nach Updates suchen“.
    - Installation neben dem Original (`--port 8080`). Die Sicherung macht der Installer.
 3. **Erste Tage am echten Schrank**
    - Stundenmittel von Temperatur und Feuchte gegen den Sollwert prüfen.
@@ -57,12 +59,7 @@ Der echte Pi-Ager bleibt vorerst aus. René schaltet ihn in einigen Tagen bis Mo
    - Kalibrierung: Bei Neuinstallation ohne Übernahme startet sie beim ersten Start automatisch (mit der Kennlinie 26–34 h, Schrank leer!). Unterbrechen ist jederzeit möglich, Bericht danach aufheben. Bei Übernahme aus dem Original von Hand unter System starten, wenn der Schrank leer ist; Stufenliste ggf. kürzen. Ergebnis prüfen (Nachlauf, Schwankung), dann übernehmen.
    - Gotify und Monitor64 einrichten (Freigabe René): Gotify-App „Pi-Ager“ anlegen, Monitor64-Prüfung Typ Push (Periode 10 min, Gruppe nach Wahl), Adresse/Token nur in den Pi-Ager-Einstellungen. Netzweg vom Pi zu Gotify und Monitor64 prüfen.
 
-4. **Repo öffentlich machen (Entscheidung René 12.12.2026: erst nach dem finalen Live-Test)**
-   - Vorher den Verlauf bereinigen: 7 Commits auf `neu` tragen als Autor oder Committer `root@<interner Rechnername>` (7387bb8b, 7605814b, 763d9fba, 90436997, c0dc3eb0, cc4813e4, f9474ac0). Mit `git filter-repo --mailmap` auf `reneklandt <141825760+reneklandt@users.noreply.github.com>` umschreiben, danach Force-Push auf `privat/neu` (Freigabe René, Sicherung des alten Stands als Bundle vorher). Danach ändern sich alle Commit-Kennungen ab dem ersten betroffenen Commit, der Release-Tag muss neu gesetzt werden.
-   - Interne Notizen entfernen oder neutral fassen: dieser Abschnitt 3 (Gotify/Monitor64 mit Netzweg im Heimnetz), `LOKAL.md` („Dieses Repository ist privat“), Emulator-README (Pfade).
-   - Code, Hilfetexte, Demo und Verlauf sind sonst geprüft (12.12.2026): keine internen Adressen, keine Zugangsdaten. Beispieladressen sind 192.168.x.y.
-   - Danach braucht das Online-Update keinen Lese-Token mehr. Hilfetext „Zugangsschlüssel (Token)“ und INSTALLATION.md entsprechend kürzen.
-   - Im Blog den Hinweis „privates Projekt“ durch den Link aufs Repo ersetzen.
+4. **Repo öffentlich (18.12.2026):** Verlauf bereinigt (Autor der frühen Commits, interne Notizen), seitdem braucht das Online-Update keinen Token.
 
 ## Abgleich mit dem laufenden Original (16.12.2026)
 - Auf dem echten Pi läuft **4.0.1 build 211224**, nicht 4.1.3. Die Übernahme der Datenbank (`migrate_sqlite`) ist auf 4.1.3 ausgelegt und muss gegen das Schema von 4.0.1 geprüft werden.

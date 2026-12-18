@@ -153,7 +153,30 @@ async function laden() {
 }
 laden(); setInterval(laden, 3000);
 const wc = document.getElementById('webcam'), wcn = document.getElementById('webcam-neu');
-if (wc && wcn) wcn.addEventListener('click', () => { wc.src = wc.src.split('?')[0] + '?t=' + Date.now(); });
+// Das letzte Bild bleibt stehen (Wunsch 18.12.2026); „Neues Bild“ nimmt auf, bei Fehler bleibt das alte Bild.
+const wci = document.getElementById('webcam-info');
+function webcamZeit(sek) {
+  if (!wci || !sek) return;
+  const d = new Date(sek * 1000);
+  wci.textContent = T('Aufgenommen') + ' ' + d.toLocaleString(LOKAL, {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  wci.classList.remove('warn-text');
+}
+if (wci) webcamZeit(parseFloat(wci.dataset.zeit));
+if (wc && wcn) wcn.addEventListener('click', async () => {
+  wcn.disabled = true;
+  if (wci) { wci.textContent = T('Neues Bild wird aufgenommen …'); wci.classList.remove('warn-text'); }
+  try {
+    const r = await fetch(wc.src.split('?')[0] + '?neu=1&t=' + Date.now(), {cache: 'no-store'});
+    const fehler = r.headers.get('X-Webcam-Fehler');
+    // gespeichertes Bild neu laden (blob:-Adressen verbietet die CSP); ohne ?neu=1 wird nichts aufgenommen
+    if (r.ok && !fehler) { wc.src = wc.src.split('?')[0] + '?t=' + Date.now(); webcamZeit(Date.now() / 1000); }
+    if (fehler && wci) { wci.textContent = T('Kein neues Bild') + ': ' + decodeURIComponent(fehler); wci.classList.add('warn-text'); }
+    else if (!r.ok && wci) { wci.textContent = T('Kein neues Bild'); wci.classList.add('warn-text'); }
+  } catch (e) {
+    if (wci) { wci.textContent = T('Kein neues Bild'); wci.classList.add('warn-text'); }
+  }
+  wcn.disabled = false;
+});
 
 // Licht-Knopf (Wunsch 18.12.2026): höchstens 20 s an, ein zweiter Klick schaltet sofort wieder aus.
 // „aus“ hebt nur den Handbetrieb auf - danach gilt wieder die Lichteinstellung (Zeitplan, Schalter).

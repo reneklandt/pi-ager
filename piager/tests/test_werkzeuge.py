@@ -67,6 +67,69 @@ class MiFlash(unittest.TestCase):
             mi_flash.firmware_fuer(99)
 
 
+class WebcamLetztesBild(unittest.TestCase):
+    """Wunsch 18.12.2026: das letzte Bild bleibt stehen, neu nur auf Knopfdruck, Fehler behalten das alte Bild"""
+    def setUp(self):
+        import flask
+        import tempfile
+        from piager.web import webcam
+        self.webcam, self.tmp = webcam, tempfile.TemporaryDirectory()
+        self.ziel = os.path.join(self.tmp.name, 'webcam.jpg')
+        self.app = flask.Flask(__name__)
+        self.aufnahmen = []
+        self.env = mock.patch.dict(os.environ, {'PIAGER_HARDWARE': 'pi'})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def _art(self, fehler=None):
+        def aufnehmen(einst, ziel):
+            self.aufnahmen.append(ziel)
+            if fehler:
+                return fehler
+            with open(ziel, 'wb') as f:
+                f.write(b'\xff\xd8neu')
+        return aufnehmen
+
+    def _bild(self, art, neu=False, licht=None):
+        with mock.patch.dict(self.webcam.ARTEN, {'usb': art}), self.app.test_request_context():
+            r = self.webcam.bild({'webcam_art': 'usb'}, self.ziel, licht=licht, neu=neu)
+            r.direct_passthrough = False
+            return r, r.get_data()
+
+    def test_ohne_bild_wird_aufgenommen(self):
+        r, d = self._bild(self._art())
+        self.assertEqual(d, b'\xff\xd8neu')
+        self.assertEqual(len(self.aufnahmen), 1)
+
+    def test_letztes_bild_ohne_aufnahme_und_licht(self):
+        with open(self.ziel, 'wb') as f:
+            f.write(b'\xff\xd8alt')
+        licht = mock.Mock()
+        r, d = self._bild(self._art(), licht=licht)
+        self.assertEqual(d, b'\xff\xd8alt')
+        self.assertEqual(self.aufnahmen, [])
+        licht.assert_not_called()
+
+    def test_neu_und_fehler_behaelt_altes_bild(self):
+        with open(self.ziel, 'wb') as f:
+            f.write(b'\xff\xd8alt')
+        os.utime(self.ziel, (1, 1))
+        r, d = self._bild(self._art(('Keine Kamera', 'weg')), neu=True)
+        self.assertEqual(d, b'\xff\xd8alt')
+        self.assertIn('Keine%20Kamera', r.headers['X-Webcam-Fehler'])
+        r, d = self._bild(self._art(), neu=True)
+        self.assertEqual(d, b'\xff\xd8neu')
+        self.assertNotIn('X-Webcam-Fehler', r.headers)
+
+    def test_ohne_altes_bild_platzhalter(self):
+        r, d = self._bild(self._art(('Keine Kamera', '')), neu=True)
+        self.assertIn('svg', r.mimetype)
+        self.assertIn('X-Webcam-Fehler', r.headers)
+
+
 class WebcamLicht(unittest.TestCase):
     def setUp(self):
         from piager.web import webcam

@@ -151,7 +151,7 @@ Weitere Optionen von `install.sh`:
 
 **Über die Weboberfläche (online):**
 1. Unter System → „Update und Datensicherung“ auf **„Nach Updates suchen“** tippen. Der Pi fragt die Releases des GitHub-Projekts ab (Einstellungen → System → „Updates: GitHub-Projekt“).
-2. Ist das Projekt privat, braucht der Pi einen Zugangsschlüssel: auf GitHub unter Settings → Developer settings → Fine-grained tokens einen Token nur für dieses Projekt mit „Contents: Read-only“ anlegen und unter Einstellungen → System → „Updates: Zugangsschlüssel“ eintragen. Er wird nie angezeigt.
+2. Nur bei einem eigenen, privaten Fork braucht der Pi einen Zugangsschlüssel: auf GitHub unter Settings → Developer settings → Fine-grained tokens einen Token nur für dieses Projekt mit „Contents: Read-only“ anlegen und unter Einstellungen → System → „Updates: Zugangsschlüssel“ eintragen. Er wird nie angezeigt.
 3. Gibt es eine neuere Version, erscheint **„Version … installieren“**. Der Pi lädt das Paket, prüft es gegen `SHA256SUMS` aus demselben Release und installiert es nur, wenn die Prüfsumme stimmt.
 
 **Über die Weboberfläche (Datei):** Ohne Internet am Pi das Paket herunterladen und unter „Update von Hand“ hochladen.

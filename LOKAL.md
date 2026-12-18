@@ -1,6 +1,6 @@
 # Lokale Weiterentwicklung
 
-Basis ist [Tronje-the-Falconer/Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager) 4.1.3 (Commit 9caf2931, GPL). Dieses Repository ist privat. Änderungen gegenüber dem Original:
+Basis ist [Tronje-the-Falconer/Pi-Ager](https://github.com/Tronje-the-Falconer/Pi-Ager) 4.1.3 (Commit 9caf2931, GPL). Änderungen gegenüber dem Original:
 
 - **Korrekturen:**
   - Tippfehler korrigiert.

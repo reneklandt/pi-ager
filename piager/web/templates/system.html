@@ -203,16 +203,6 @@
     <p><img class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
   </div>
   {% endif %}
-  {% if e.sicherung.nfs_aktiv or nfs %}
-  <div class="karte">
-    <h2>Sicherung auf NAS (NFS)</h2>
-    {% if e.sicherung.nfs_aktiv %}
-    <p>Täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr nach <code>{{ e.sicherung.nfs_freigabe }}</code>, {{ e.sicherung.nfs_anzahl }} Stände{% if e.sicherung.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>
-    {% else %}<p class="leise">Aus – einrichten unter <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a></p>{% endif %}
-    {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }}">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
-    {% if update_bereit and e.sicherung.nfs_freigabe %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt auf NAS sichern</button></form></div>{% endif %}
-  </div>
-  {% endif %}
   <details class="karte breit einklappbar-karte" id="display"{{ ' open' if update_status and update_status.fortschritt is defined }}>
     <summary><h2>Nextion-Display: Firmware übertragen</h2><span class="marke-zustand {{ 'an' if an.display_aktiv }}">{{ 'Display an' if an.display_aktiv else 'Display aus' }}</span></summary>
     {% include 'teil_display.html' %}
@@ -240,7 +230,6 @@
     </div>
     {% if online %}<p class="leise klein">Neueste Version: <b>{{ online.anzeige }}</b>{% if online.datum %} vom {{ online.datum[8:10] }}.{{ online.datum[5:7] }}.{{ online.datum[:4] }}{% endif %}{% if not online.neu %} – installiert ist bereits der neueste Stand.{% endif %}</p>
     {% if online.notiz and online.neu %}<details><summary>Was ist neu?</summary><pre class="notiz">{{ online.notiz }}</pre></details>{% endif %}{% endif %}
-    {% if not e.system.update_token %}<p class="leise klein">Privates GitHub-Projekt: Lese-Token unter <a href="{{ url_for('einstellungen', gruppe='system') }}">Einstellungen → System</a></p>{% endif %}
     <details><summary>Update von Hand (Datei hochladen)</summary>
     <p class="leise">Ohne Internet am Pi: Paket <code>pi-ager-VERSION.tar.gz</code>{% if update_seite %} von <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% endif %} herunterladen und hier einspielen.</p>
     {% endif %}
@@ -250,30 +239,35 @@
       <input type="file" name="paket" accept=".tar.gz,.tgz,application/gzip" required><button>Update einspielen</button>
     </form>
     </details>
-    <div class="knopfreihe">
-      <form method="post" action="{{ url_for('system_auftrag', aktion='sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Jetzt sichern</button></form>
-      {% if update.versionen|length > 1 %}<form method="post" action="{{ url_for('system_auftrag', aktion='zurueck') }}" data-bestaetigen="Zur vorherigen Version zurückkehren? Die Daten werden vorher gesichert."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Vorherige Version wiederherstellen</button></form>{% endif %}
-    </div>
+    {% if update.versionen|length > 1 %}<div class="knopfreihe">
+      <form method="post" action="{{ url_for('system_auftrag', aktion='zurueck') }}" data-bestaetigen="Zur vorherigen Version zurückkehren? Die Daten werden vorher gesichert."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Vorherige Version wiederherstellen</button></form>
+    </div>{% endif %}
     {% else %}
     <div class="hinweis">Update aus der Oberfläche ist hier nicht eingerichtet (Entwicklung/Emulator). Auf dem Pi: <code>sudo piager-update installieren PAKET</code>.</div>
     {% endif %}
     {% if update.versionen %}<p class="leise klein">Versionen auf dem Pi: {% for v in update.versionen %}{{ v.version or v.ordner }}{% if v.aktiv %} (aktiv){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+  <div class="karte breit" id="sicherung">
+    <h2>Datensicherung</h2>
+    <p>Vor jedem Update, vor dem Zurückkehren zur vorherigen Version, vor Neustart und Herunterfahren werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert.</p>
+    {% if e.sicherung.nfs_aktiv and e.sicherung.nfs_freigabe %}<p class="leise klein"><b>NAS:</b> Täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr nach <code>{{ e.sicherung.nfs_freigabe }}</code>, {{ e.sicherung.nfs_anzahl }} Stände{% if e.sicherung.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>{% endif %}
+    {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }} klein">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
+    {% if update_bereit %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs' if e.sicherung.nfs_aktiv and e.sicherung.nfs_freigabe else 'sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Jetzt sichern</button></form></div>{% endif %}
+    {% if not e.sicherung.nfs_aktiv %}<p class="leise klein">Zusätzlich auf ein NAS sichern: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}">Einstellungen → Sicherung auf NAS</a></p>{% endif %}
     {% if update.sicherungen %}
-    <details><summary>Datensicherungen ({{ update.sicherungen|length }})</summary>
+    <details><summary>Sicherungen auf dem Pi ({{ update.sicherungen|length }})</summary>
       <ul class="liste-meldungen">{% for n in update.sicherungen %}<li><a href="{{ url_for('sicherung_laden', name=n) }}">{{ n }}</a></li>{% endfor %}</ul>
       <p class="leise klein">Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
     </details>
     {% endif %}
-  </div>
-  <div class="karte">
-    <h2>Einstellungen sichern</h2>
-    <p>Alle Einstellungen und Reifetabellen als ZIP – nach einem Update oder auf einem neuen Pi wieder einspielen.</p>
+    <details><summary>Einstellungen auf einen anderen Pi übertragen (ZIP)</summary>
     {{ hilfe('Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält kein Passwort.') }}
-    <div class="knopfreihe"><a class="knopf haupt" href="{{ url_for('export') }}">Herunterladen</a></div>
+    <div class="knopfreihe"><a class="knopf" href="{{ url_for('export') }}">ZIP herunterladen</a></div>
     <form method="post" action="{{ url_for('import_') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Aktuelle Einstellungen durch das Archiv ersetzen?">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="file" name="datei" accept=".zip" required><button>Einspielen</button>
     </form>
+    </details>
   </div>
   </div>
   </section>

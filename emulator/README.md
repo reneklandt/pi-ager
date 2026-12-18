@@ -20,8 +20,8 @@ Läuft als Docker-Container, zum Beispiel in `/opt/piager-dev` mit Port 8081. Di
 
 ## Code aktualisieren
 ```
-tar czf - -C ~/homelab/pi-ager/opt/pi-ager . | ssh <dockerhost> 'sudo tar xzf - -C <zielordner>/opt'
-tar czf - -C ~/homelab/pi-ager/var/www --exclude=config --exclude=logs . | ssh <dockerhost> 'sudo tar xzf - -C <zielordner>/www && sudo chown -R 33:33 <zielordner>/www'
+tar czf - -C <repo>/opt/pi-ager . | ssh <dockerhost> 'sudo tar xzf - -C <zielordner>/opt'
+tar czf - -C <repo>/var/www --exclude=config --exclude=logs . | ssh <dockerhost> 'sudo tar xzf - -C <zielordner>/www && sudo chown -R 33:33 <zielordner>/www'
 ssh <dockerhost> 'sudo docker restart piager-dev'   # Apache wegen gettext-Cache, main.py startet mit
 ```
 

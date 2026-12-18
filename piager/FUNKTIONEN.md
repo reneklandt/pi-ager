@@ -46,10 +46,10 @@ Stand: Version 4.1.3-mod 1.4 (alle Funktionen des Originals, Oberfläche Deutsch
 | Messenger: E-Mail, Pushover, Telegram, Alarmmuster am Summer; Ereignisse und Ausnahmen einzeln schaltbar | Einstellungen → Benachrichtigungen: je Ereignis E-Mail/Pushover/Telegram und Summer (aus, kurz, lang wie im Original, neu „bis quittiert“), auch beim Ende eines Ereignisses; Testknopf je Kanal; Versand im Hintergrund; Übernahme aus der alten DB inkl. Mailpasswort (Fernet-Schlüssel des Originals). Kühler-Ausfall (`cooler_turned_*_failure`) und `GPIO_status_changed` („Schaltzustand geändert“, Standard aus) seit 4.1.3-mod 1.0 | ✔ |
 | MQTT | alle 5 s, Themen und Werte wie im Original, Broker/Port/Benutzer/Passwort übernommen | ✔ |
 | NFS-Sicherung | täglich zur Uhrzeit (Timer), Datensicherung und optional SD-Abbild wie das Original, Rotation, „Jetzt sichern“; nicht während einer Reifetabelle (Abbild) | ✔ |
-| Webcam | `fswebcam`, Bild beim Aufruf auf Übersicht und System | ✔ |
+| Webcam | `fswebcam`, Bild beim Aufruf auf Übersicht und System; neu: letztes Bild bleibt stehen, „Neues Bild“ nimmt auf, Antippen vergrößert (mit Zurück) | ✔ |
 | Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. Netzwerk/WLAN/AP-Einrichtung bleibt beim Betriebssystem bzw. Image | ✔ (Netzwerk –) |
 | Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |
-| Update, Datensicherung | neu: **Online-Update** aus den GitHub-Releases (Suchen, Installieren, SHA256-Prüfung, Token für private Projekte), Datei-Upload oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg | ✔ |
+| Update, Datensicherung | neu: **Online-Update** aus den GitHub-Releases (Suchen, Installieren, SHA256-Prüfung, Token für private Projekte), Datei-Upload oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg; eine Karte „Datensicherung“ mit einem Knopf (Pi und ggf. NAS) | ✔ |
 | Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |
 | phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
 | Sprachen | Deutsch jetzt, Englisch folgt | ◐ |
@@ -87,6 +87,7 @@ Stand: Version 4.1.3-mod 1.4 (alle Funktionen des Originals, Oberfläche Deutsch
   - **Batterie des MiThermometers** neben „Außen“ in der Übersicht (Spannung und %), rot und Meldung „Batterie Außensensor“ unter 2,3 V bzw. 10 % (neu, im Original nicht angezeigt).
   - **System → Protokoll** mit Auswahl (Meldungen, Dienste) und Zeitspanne wie im Original, Meldungen dauerhaft gespeichert; Übersicht zeigt höchstens 10 Meldungen.
   - Übersicht: Knopf „Licht 20 s“ (höchstens 20 s, zweiter Klick schaltet sofort aus) statt „Licht 10 min“. „Webcam: Licht beim Bild“ wirkt in jedem Lichtmodus, das Kurzlicht der Webcam ist vom Knopf getrennt.
+  - Webcam: letztes Bild dauerhaft mit Aufnahmezeit, Großansicht mit „← Zurück“ (auch Esc und Zurück-Taste des Handys). Sicherung: nur noch ein Punkt „Datensicherung“.
   - Frisches Raspberry Pi OS: `i2c-dev` wird geladen, Einstellungen lassen sich nach der Installation speichern, ein fehlender Sensorbus legt die Regelung nicht mehr lahm, NFS erst Version 4.
 - Seit 4.1.3-mod 1.3:
   - **Waagen-Wizard** (`/system/waage`) wie Original scale_wizzard.php: Waage wählen → leer messen → Gewicht eingeben → Ergebnis mit Anzeige und Referenzwert, Schrittanzeige, Seite aktualisiert sich selbst.

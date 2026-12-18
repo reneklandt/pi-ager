@@ -392,7 +392,8 @@ def erzeugen():
         return render_template('uebersicht.html', seite='uebersicht', e=e, tabellen=store.tabellen(),
                                sensor_innen=namen.get(e['sensoren']['innen'], e['sensoren']['innen']),
                                sensor_aussen=(namen.get(e['sensoren']['aussen'], e['sensoren']['aussen'])
-                                              if e['sensoren']['aussen'] != 'aus' else None))
+                                              if e['sensoren']['aussen'] != 'aus' else None),
+                               webcam_zeit=webcam.bild_zeit(os.path.join(store_var(), 'webcam.jpg')))
 
     @app.route('/ueber')
     @lesen_noetig
@@ -933,7 +934,7 @@ def erzeugen():
         sprache_waehlen()
         e = store.laden()
         licht = lambda: webcam.licht_fuer_bild(e['licht'], an, austausch.zustand_lesen, austausch.befehl_senden)
-        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'), licht=licht)
+        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'), licht=licht, neu=request.args.get('neu') == '1')
 
     @app.route('/api/kameras')
     @login_noetig
@@ -952,13 +953,13 @@ def erzeugen():
             auftrag_ablegen(aktion)
             flash({'zurueck': 'Die vorherige Version wird wiederhergestellt (vorher Datensicherung).',
                    'sichern': 'Datensicherung wird erstellt.',
-                   'nfs': 'Sicherung auf die NFS-Freigabe läuft. Das Ergebnis steht unter „Sicherung auf NAS“.',
+                   'nfs': 'Datensicherung läuft (auf dem Pi und auf dem NAS). Das Ergebnis steht unter „Datensicherung“.',
                    'neustart': 'Daten werden gesichert, dann startet der Pi neu. Die Seite ist etwa eine Minute weg.',
                    'herunterfahren': 'Daten werden gesichert, dann fährt der Pi herunter. Danach erst den Strom trennen.'}[aktion])
         except ValueError as e:
             flash(str(e), 'fehler')
         return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else
-                                             '#zubehoer' if aktion == 'nfs' else ''))
+                                             '#sicherung' if aktion == 'nfs' else ''))
 
     @app.route('/system/update/status')
     @login_noetig

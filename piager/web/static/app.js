@@ -152,3 +152,37 @@ if (bedingtForm) {
   bedingtForm.addEventListener('input', ev => { if (ev.target.matches('select, input[type=checkbox]')) aktualisieren(); });
   aktualisieren();
 }
+
+// Webcam-Bild groß anzeigen (Wunsch 18.12.2026): Klick aufs Bild öffnet es bildschirmfüllend,
+// „Zurück“, Esc, Klick daneben oder die Zurück-Taste von Browser/Handy schließen es wieder.
+(() => {
+  let ebene = null;
+  function zu(ausVerlauf) {
+    if (!ebene) return;
+    ebene.remove(); ebene = null;
+    document.body.classList.remove('gross-offen');
+    if (!ausVerlauf && history.state && history.state.webcamGross) history.back();
+  }
+  function auf(bild) {
+    if (ebene) return;
+    ebene = document.createElement('div');
+    ebene.className = 'bild-gross';
+    const knopf = document.createElement('button');
+    knopf.type = 'button'; knopf.className = 'bild-gross-zurueck'; knopf.textContent = '← ' + T('Zurück');
+    const img = document.createElement('img');
+    img.alt = bild.alt || '';
+    img.src = bild.src;                                       // dasselbe (letzte) Bild, nur groß
+    ebene.append(knopf, img);
+    ebene.addEventListener('click', ev => { if (ev.target !== img) zu(false); });
+    document.body.append(ebene);
+    document.body.classList.add('gross-offen');
+    history.pushState({webcamGross: true}, '');
+    knopf.focus();
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('img.webcam');
+    if (b && !ebene) auf(b);
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') zu(false); });
+  window.addEventListener('popstate', () => zu(true));
+})();

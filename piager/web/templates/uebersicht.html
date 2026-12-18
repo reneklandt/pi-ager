@@ -52,7 +52,8 @@
   {% if e.anbindung.webcam_aktiv %}
   <div class="karte">
     <h2>Webcam</h2>
-    <p><img id="webcam" class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+    <p><img id="webcam" class="webcam" alt="Bild der Webcam" title="Antippen zum Vergrößern" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+    <p class="leise klein" id="webcam-info" data-zeit="{{ webcam_zeit or '' }}"></p>
     <button type="button" id="webcam-neu">Neues Bild</button>
   </div>
   {% endif %}
