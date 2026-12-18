@@ -25,7 +25,7 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, r
                    url_for)
 
 from . import auth, sprache, webcam
-from ..core import austausch, benachrichtigung, mithermometer, schrankkalibrierung, verlauf
+from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
 
@@ -55,22 +55,82 @@ VERSION = _version()
 PROTOKOLL_DIENSTE = (('piager-regelung', 'Regelung'), ('piager-web', 'Weboberfläche'), ('piager-mi', 'MiThermometer'),
                      ('piager-update', 'Update'))
 PROTOKOLL_DIENSTE = dict(PROTOKOLL_DIENSTE)
+PROTOKOLL_QUELLEN = dict([('meldungen', 'Meldungen')] + list(PROTOKOLL_DIENSTE.items()))
+PROTOKOLL_SPANNEN = (('1h', 'Letzte Stunde', 3600), ('24h', 'Letzte 24 Stunden', 86400),
+                     ('7t', 'Letzte 7 Tage', 7 * 86400), ('30t', 'Letzte 30 Tage', 30 * 86400),
+                     ('alles', 'Alles', None), ('eigen', 'Eigener Zeitraum', None))
+PROTOKOLL_ZEILEN_MAX = 2000
 
 
 def store_var():
     return os.environ.get('PIAGER_VAR', '/var/lib/pi-ager')
 
 
-def journal(dienst, zeilen):
-    """letzte Zeilen aus dem systemd-Journal (Weboberflaeche ist dafuer in der Gruppe systemd-journal)"""
+def journal(dienst, zeilen, von=None, bis=None):
+    """letzte Zeilen aus dem systemd-Journal (Weboberflaeche ist dafuer in der Gruppe systemd-journal),
+    optional nur im Zeitraum [von, bis] (Unix-Sekunden)"""
     if not shutil.which('journalctl'):
-        return 'journalctl nicht vorhanden.'
+        return _logdatei(dienst, zeilen, von, bis)
+    befehl = ['journalctl', '-u', dienst, '-n', str(zeilen), '--no-pager', '-o', 'short-iso']
+    if von is not None:
+        befehl += ['--since', f'@{int(von)}']
+    if bis is not None:
+        befehl += ['--until', f'@{int(bis)}']
     try:
-        r = subprocess.run(['journalctl', '-u', dienst, '-n', str(zeilen), '--no-pager', '-o', 'short-iso'],
-                           capture_output=True, text=True, timeout=10)
+        r = subprocess.run(befehl, capture_output=True, text=True, timeout=15)
         return (r.stdout or r.stderr or 'leer').strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return f'Protokoll nicht lesbar: {e}'
+
+
+def _logdatei(dienst, zeilen, von, bis):
+    """ohne systemd (Emulator, Container): Logdatei <var>/<dienst>.log, die der Dienst dann selbst schreibt"""
+    p = os.path.join(store_var(), dienst + '.log')
+    try:
+        with open(p, encoding='utf-8', errors='replace') as f:
+            alle = f.read().splitlines()
+    except OSError:
+        return 'Auf diesem Gerät gibt es kein Systemprotokoll (journalctl) für diesen Dienst.'
+    if von is not None or bis is not None:
+        aus = []
+        for z in alle:
+            try:
+                t = time.mktime(time.strptime(z[:19], '%Y-%m-%d %H:%M:%S'))
+            except ValueError:
+                if aus:
+                    aus.append(z)              # Folgezeile (Traceback) zur vorigen Meldung
+                continue
+            if (von is None or t >= von) and (bis is None or t <= bis):
+                aus.append(z)
+        alle = aus
+    return '\n'.join(alle[-zeilen:]) or 'leer'
+
+
+def protokoll_zeitraum(args, jetzt):
+    """(von, bis, spanne, von_text, bis_text) aus den Formularfeldern, Zeiten in Unix-Sekunden.
+    Eigener Zeitraum kommt als datetime-local (JJJJ-MM-TTThh:mm); leere Felder = offen."""
+    spanne = args.get('spanne', '24h')
+    sekunden = {k: s for k, _, s in PROTOKOLL_SPANNEN}
+    if spanne not in sekunden:
+        spanne = '24h'
+    fmt = '%Y-%m-%dT%H:%M'
+    if spanne != 'eigen':
+        von = jetzt - sekunden[spanne] if sekunden[spanne] else None
+        von_t = time.strftime(fmt, time.localtime(von if von is not None else jetzt - 86400))
+        return von, None, spanne, von_t, time.strftime(fmt, time.localtime(jetzt))
+    werte = {}
+    for feld in ('von', 'bis'):
+        t = args.get(feld, '').strip()
+        try:
+            werte[feld] = time.mktime(time.strptime(t[:16], fmt)) if t else None
+        except ValueError:
+            raise ValueError(f'Zeitangabe „{t}“ nicht lesbar.')
+    von, bis = werte['von'], werte['bis']
+    if bis is not None:
+        bis += 59                                   # ganze Minute einschliessen
+    if von is not None and bis is not None and von > bis:
+        raise ValueError('„Von“ liegt nach „Bis“.')
+    return von, bis, spanne, args.get('von', ''), args.get('bis', '')
 
 
 def systeminfo():
@@ -180,6 +240,10 @@ def erzeugen():
     @app.template_filter('zeit')
     def zeit_filter(sekunden):
         return time.strftime('%d.%m. %H:%M', time.localtime(sekunden))
+
+    @app.template_filter('zeit_lang')
+    def zeit_lang_filter(sekunden):
+        return time.strftime('%d.%m.%Y %H:%M:%S', time.localtime(sekunden))
 
     def _zahl(x, stellen):
         return f'{x:.{stellen}f}'.replace('.', ',')
@@ -915,14 +979,35 @@ def erzeugen():
     @app.route('/system/protokoll')
     @login_noetig
     def protokoll():
-        dienst = request.args.get('dienst', 'piager-regelung')
-        if dienst not in PROTOKOLL_DIENSTE:
+        quelle = request.args.get('quelle') or request.args.get('dienst') or 'meldungen'
+        if quelle not in PROTOKOLL_QUELLEN:
             abort(404)
-        text = journal(dienst, 400)
+        meldungen_quelle = quelle == 'meldungen'
+        # Meldungen tragen die Zeit des Regeldienstes (im Emulator Zeitraffer), das Journal die echte Uhrzeit
+        jetzt = ((austausch.zustand_lesen() or {}).get('zeit') or time.time()) if meldungen_quelle else time.time()
+        fehler = None
+        try:
+            von, bis, spanne, von_t, bis_t = protokoll_zeitraum(request.args, jetzt)
+        except ValueError as e:
+            fehler, von, bis, spanne, von_t, bis_t = str(e), jetzt - 86400, None, 'eigen', '', ''
+        eintraege, text, gekuerzt = [], '', False
+        if meldungen_quelle:
+            alle = meldungslog.lesen(von, bis)
+            gekuerzt = len(alle) > PROTOKOLL_ZEILEN_MAX
+            eintraege = alle[-PROTOKOLL_ZEILEN_MAX:][::-1]            # neueste oben
+            for e in eintraege:
+                e['name'] = benachrichtigung.NAMEN.get(e.get('art'), e.get('art') or '')
+        else:
+            text = journal(quelle, PROTOKOLL_ZEILEN_MAX, von, bis)
         if request.args.get('laden'):
+            if meldungen_quelle:
+                text = '\n'.join(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(e['zeit']))}\t{e['name']}\t"
+                                 f"{e.get('text', '')}" for e in reversed(eintraege))
             return send_file(io.BytesIO(text.encode()), mimetype='text/plain', as_attachment=True,
-                             download_name=time.strftime(f'{dienst}-%Y-%m-%d.log'))
-        return render_template('protokoll.html', seite='system', dienst=dienst, text=text, DIENSTE=PROTOKOLL_DIENSTE)
+                             download_name=time.strftime(f'pi-ager-{quelle}-%Y-%m-%d.log'))
+        return render_template('protokoll.html', seite='system', quelle=quelle, QUELLEN=PROTOKOLL_QUELLEN,
+                               SPANNEN=PROTOKOLL_SPANNEN, spanne=spanne, von=von_t, bis=bis_t, fehler=fehler,
+                               eintraege=eintraege, text=text, gekuerzt=gekuerzt, max_zeilen=PROTOKOLL_ZEILEN_MAX)
 
     @app.route('/system/passwort', methods=['POST'])
     @login_noetig

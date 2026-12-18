@@ -437,3 +437,14 @@ form.einstellungen { margin-top: .9rem; }
 .zeitraum-eigen label { display: inline-flex; gap: .3rem; align-items: center; }
 .zeitraum-eigen input.kurz { width: 4.5rem; }
 canvas.diagramm.hoch { height: 380px; }
+
+/* System -> Protokoll */
+.protokoll-auswahl { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: flex-end; margin-bottom: .6rem; }
+.protokoll-auswahl label { display: flex; flex-direction: column; gap: .2rem; font-size: .9rem; color: var(--leise); }
+.protokoll-auswahl label[hidden] { display: none; }
+.protokoll-auswahl .knopfreihe { margin-top: 0; }
+.tabelle-scroll.protokoll { max-height: 70vh; overflow: auto; }
+.protokoll-tabelle td { vertical-align: top; }
+.protokoll-tabelle td.zahl { white-space: nowrap; }
+.protokoll-tabelle tr.leise td { color: var(--leise); }
+.mehr-link { display: inline-block; margin-top: .5rem; }

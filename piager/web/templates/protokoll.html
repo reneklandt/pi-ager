@@ -1,11 +1,41 @@
 {% extends 'basis.html' %}
 {% from 'makros.html' import hilfe %}
+{% block titel %}Protokoll – Pi-Ager{% endblock %}
 {% block inhalt %}
 <div class="karte">
   <h1>Protokoll</h1>
-  <nav class="chips">{% for d, t in DIENSTE.items() %}<a class="chip {{ 'an' if d == dienst }}" href="{{ url_for('protokoll', dienst=d) }}">{{ t }}</a>{% endfor %}</nav>
-  {{ hilfe('Die letzten 400 Zeilen aus dem Systemprotokoll (journalctl -u ' ~ dienst ~ '). Zum Weitergeben bei Fragen herunterladen; das Protokoll enthält keine Passwörter.') }}
+  <form method="get" action="{{ url_for('protokoll') }}" class="protokoll-auswahl">
+    <label>Protokoll
+      <select name="quelle">{% for q, t in QUELLEN.items() %}<option value="{{ q }}" {{ 'selected' if q == quelle }}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label>Zeitspanne
+      <select name="spanne" id="protokoll-spanne">{% for k, t, _ in SPANNEN %}<option value="{{ k }}" {{ 'selected' if k == spanne }}>{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label class="protokoll-eigen">Von <input type="datetime-local" name="von" value="{{ von }}"></label>
+    <label class="protokoll-eigen">Bis <input type="datetime-local" name="bis" value="{{ bis }}"></label>
+    <div class="knopfreihe">
+      <button>Anzeigen</button>
+      <button name="laden" value="1">Herunterladen</button>
+    </div>
+  </form>
+  {{ hilfe('„Meldungen“ sind die Ereignisse der Übersicht (Störungen, Abtauen, Tür, Kalibrierung …), dauerhaft gespeichert. Die übrigen Einträge sind die Systemprotokolle der Dienste (journalctl), zum Weitergeben bei Fragen herunterladen; sie enthalten keine Passwörter. Angezeigt werden höchstens die neuesten ' ~ max_zeilen ~ ' Einträge des Zeitraums.') }}
+  {% if fehler %}<p class="hinweis fehler">{{ fehler }}</p>{% endif %}
+  {% if quelle == 'meldungen' %}
+    {% if eintraege %}
+    <div class="tabelle-scroll protokoll">
+    <table class="protokoll-tabelle">
+      <thead><tr><th>Zeit</th><th>Art</th><th>Meldung</th></tr></thead>
+      <tbody>{% for e in eintraege %}<tr class="{{ '' if e.aktiv else 'leise' }}"><td class="zahl">{{ e.zeit|zeit_lang }}</td><td>{{ e.name }}</td><td>{{ e.text }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    {% if gekuerzt %}<p class="leise">Es gibt mehr Einträge, gezeigt werden die neuesten {{ max_zeilen }}. Zeitraum verkleinern oder herunterladen.</p>{% endif %}
+    {% else %}
+    <p class="leise">Keine Meldungen in diesem Zeitraum.</p>
+    {% endif %}
+  {% else %}
   <pre class="protokoll">{{ text }}</pre>
-  <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll', dienst=dienst, laden=1) }}">Herunterladen</a><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
+  {% endif %}
+  <div class="knopfreihe"><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
 </div>
 {% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='protokoll.js') }}"></script>{% endblock %}

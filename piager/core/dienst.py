@@ -23,7 +23,7 @@ from . import (austausch, hardware, kalibrierung, pfade, reifetabelle, schrankka
 from ..control import kennlinie
 from ..control.abtauen import Abtauen
 from ..control.feuchte import FeuchteRegler, abs_feuchte
-from . import benachrichtigung
+from . import benachrichtigung, meldungslog
 from ..control.temperatur import TemperaturRegler
 from ..settings import store
 
@@ -103,7 +103,7 @@ class Dienst:
         self.relais = {g: False for g in GERAETE}
         self.handbetrieb = {}            # {'licht': (an, bis)}
         self.relaistest = None           # (geraet, bis)
-        self.meldungen = []              # [{'zeit', 'art', 'text', 'aktiv'}]
+        self.meldungen = meldungslog.letzte(50)   # [{'zeit', 'art', 'text', 'aktiv'}], dauerhaft in meldungen.jsonl
         self._aktiv = {}                 # art -> seit
         self._summer_quittiert = set()
         self.bote = benachrichtigung.Bote(uhr=self.uhr)
@@ -160,15 +160,23 @@ class Dienst:
         jetzt = self.uhr()
         if aktiv and art not in self._aktiv:
             self._aktiv[art] = jetzt
-            self.meldungen.append({'zeit': jetzt, 'art': art, 'text': text, 'aktiv': True})
+            self._meldung({'zeit': jetzt, 'art': art, 'text': text, 'aktiv': True})
             log.warning('%s: %s', art, text)
             self.benachrichtigen(art, text)
         elif not aktiv and art in self._aktiv:
             del self._aktiv[art]
-            self.meldungen.append({'zeit': jetzt, 'art': art, 'text': 'behoben', 'aktiv': False})
+            self._meldung({'zeit': jetzt, 'art': art, 'text': 'behoben', 'aktiv': False})
             log.info('%s behoben', art)
             self.benachrichtigen(art, '', behoben=True)
+
+    def _meldung(self, eintrag):
+        """Meldung fuer die Uebersicht (letzte 50) und dauerhaft fuer System -> Protokoll"""
+        self.meldungen.append(eintrag)
         self.meldungen = self.meldungen[-50:]
+        try:
+            meldungslog.anhaengen(eintrag)
+        except OSError as e:
+            log.warning('Meldungsprotokoll nicht schreibbar: %s', e)
 
     def benachrichtigen(self, art, text, behoben=False):
         """E-Mail/Pushover/Telegram und Summermuster je Ereignis (Original: handle_event)"""
@@ -206,18 +214,18 @@ class Dienst:
                 p['stufen'] = schrankkalibrierung.stufen_aus_kennlinie(e['temperatur']['kennlinie'])
             self.skal.starten(jetzt, p, t, ausloeser=ausloeser)
         except ValueError as fehler:
-            self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
+            self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
                                    'text': f'Kalibrierung nicht gestartet: {fehler}'})
             return
         self.kalib.abbrechen(jetzt, 'Schrank-Kalibrierung gestartet')
         self.laeuft = True
         self._betrieb_speichern()
         text = f"Kalibrierung gestartet ({ausloeser}): {', '.join(f'{z:g}' for z in self.skal.stufen)} °C"
-        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         log.info(text)
 
     def _skal_meldung(self, jetzt, text):
-        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         log.info(text)
 
     def _skal_pause(self, jetzt, grund):
@@ -240,7 +248,7 @@ class Dienst:
                     + (' – Startwerte übernommen' if erg.get('uebernommen') else ' – Ergebnis unter System übernehmen'))
         else:
             text = f"Kalibrierung abgebrochen: {erg.get('grund', '')}"
-        self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
+        self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         self.benachrichtigen('kalibrierung', text)
 
     def _einstellungen(self):
@@ -287,7 +295,7 @@ class Dienst:
             elif n == 'schrankkalibrierung_start':
                 t = (self._letzter_stand or {}).get('t')
                 if t is None:
-                    self.meldungen.append({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
+                    self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
                                            'text': 'Kalibrierung nicht gestartet: keine Temperatur vom Schranksensor'})
                 else:
                     self._skal_starten(jetzt, t, 'Knopf')
@@ -403,7 +411,7 @@ class Dienst:
         self.melden('tuer', tuer_offen and (li['schalter_uv'] or li['schalter_licht']), 'Tür offen')
         if self.schalter_zu is not None and ein['schalter_zu'] != self.schalter_zu:
             text = 'Schalter ein' if ein['schalter_zu'] else 'Schalter aus'
-            self.meldungen.append({'zeit': jetzt, 'art': 'schalter', 'aktiv': False, 'text': text})  # switch_on/off
+            self._meldung({'zeit': jetzt, 'art': 'schalter', 'aktiv': False, 'text': text})  # switch_on/off
             self.benachrichtigen('schalter', text)
         self.schalter_zu = ein['schalter_zu']
 
@@ -744,8 +752,25 @@ class Dienst:
             log.info('Regeldienst beendet')
 
 
+def _logdatei_ohne_journal(name):
+    """Ohne systemd-Journal (Emulator, Container) zusaetzlich nach <var>/<name>.log schreiben,
+    damit System -> Protokoll auch dort etwas zeigt (rotiert, 3 x 1 MB)"""
+    import shutil
+    from logging.handlers import RotatingFileHandler
+    if shutil.which('journalctl'):
+        return
+    try:
+        h = RotatingFileHandler(pfade.datei(pfade.var(), name + '.log'), maxBytes=1024 * 1024, backupCount=2,
+                                encoding='utf-8')
+    except OSError:
+        return
+    h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s', '%Y-%m-%d %H:%M:%S'))
+    logging.getLogger().addHandler(h)
+
+
 def main():
     logging.basicConfig(level=os.environ.get('PIAGER_LOG', 'INFO'), format='%(asctime)s %(levelname)s %(message)s')
+    _logdatei_ohne_journal('piager-regelung')
     Dienst().laufen()
 
 

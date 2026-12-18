@@ -141,7 +141,7 @@ async function laden() {
   }
   const ml = document.getElementById('meldungen');
   if (ml) {
-    const liste = (z.meldungen || []).slice().reverse();
+    const liste = (z.meldungen || []).slice(-10).reverse();   // höchstens 10, alle unter System → Protokoll
     ml.replaceChildren(...liste.map(x => { const li = document.createElement('li');
       li.textContent = `${zeit(x.zeit)} · ${NAMEN[x.art] || x.art}: ${x.text}`; if (!x.aktiv) li.className = 'leise'; return li; }));
     if (!liste.length) { const li = document.createElement('li'); li.className = 'leise'; li.textContent = T('keine'); ml.append(li); }
