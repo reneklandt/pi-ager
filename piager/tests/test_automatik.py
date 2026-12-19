@@ -196,3 +196,71 @@ class MeldungNachNeustart(DienstBasis):
         neu.melden('mi_akku', False)
         self.assertEqual(gesendet[-1], ('mi_akku', True))
         self.assertNotIn('mi_akku', dienst.Dienst(self.hw)._aktiv)
+
+
+class NetzausfallTest(DienstBasis):
+    """Neu 19.12.2026: bei Netzausfall alle Relais aus, Kompressorpause ab Netzwiederkehr"""
+    def setUp(self):
+        super().setUp()
+        from piager.settings import store
+        store.aendern({'betrieb': {'modus': 0, 'soll_temperatur': 3}})   # Schrank 12 °C -> Kompressor laeuft
+
+    def kuehlt(self):
+        return bool(self.d.relais.get('kuehlen'))
+
+    def test_alles_aus_und_pause_ab_wiederkehr(self):
+        self.schritte(3)
+        self.assertTrue(self.kuehlt(), 'Ausgangslage: Schrank zu warm, Kompressor laeuft')
+        self.hw.ueberschreiben['netz_ok'] = False
+        self.schritte(3)
+        self.assertTrue(self.aktiv('netz'))
+        self.assertFalse(any(self.d.relais.values()), self.d.relais)
+        self.assertFalse(self.d.temp.kuehlen)
+        self.schritte(60)                                   # 5 min Ausfall
+        self.assertFalse(any(self.d.relais.values()))
+        self.hw.ueberschreiben['netz_ok'] = True
+        self.schritte(3)
+        self.assertNotIn('netz', self.d._aktiv)
+        self.assertFalse(self.kuehlt(), 'Kompressorpause gilt ab Netzwiederkehr')
+        self.schritte(80)                                   # > Kompressorpause
+        self.assertTrue(self.kuehlt())
+
+    def test_ohne_gutes_signal_seit_start_kein_abschalten(self):
+        self.hw.ueberschreiben['netz_ok'] = False         # z. B. Eingang nicht angeschlossen
+        self.schritte(6)
+        self.assertTrue(self.aktiv('netz'))
+        self.assertTrue(self.kuehlt(), 'ohne je gemeldetes Netz kein Abschalten')
+
+    def test_hoechstens_sechs_stunden(self):
+        from piager.core import dienst
+        self.schritte(3)
+        self.hw.ueberschreiben['netz_ok'] = False
+        self.schritte(3)
+        self.assertFalse(self.kuehlt())
+        self.hw.vorspulen(dienst.NETZ_MAX)
+        self.schritte(3)
+        self.assertTrue(self.kuehlt(), 'nach 6 h gilt das Signal als unplausibel')
+
+    def test_einstellung_aus(self):
+        from piager.settings import store
+        store.aendern({'grenzen': {'netzausfall_aus': False}})
+        self.schritte(3)
+        self.hw.ueberschreiben['netz_ok'] = False
+        self.schritte(4)
+        self.assertTrue(self.aktiv('netz'))
+        self.assertTrue(self.kuehlt())
+
+    def test_kalibrierung_pausiert_einmal_und_geht_weiter(self):
+        self.schritte(3)
+        self.d._skal_starten(self.d.uhr(), self.d._letzter_stand['t'], 'Test')
+        self.schritte(2)
+        self.hw.ueberschreiben['netz_ok'] = False
+        self.schritte(20)
+        self.assertTrue(self.d.skal.pausiert)
+        self.assertEqual(self.d.skal.pause_grund, 'Netzausfall')
+        unterbrochen = [m for m in self.d.meldungen if m['text'] == 'Kalibrierung unterbrochen: Netzausfall']
+        self.assertEqual(len(unterbrochen), 1, 'nicht in jedem Zyklus neu unterbrechen')
+        self.assertFalse(any(self.d.relais.values()))
+        self.hw.ueberschreiben['netz_ok'] = True
+        self.schritte(4)
+        self.assertFalse(self.d.skal.pausiert)

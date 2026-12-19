@@ -46,7 +46,7 @@ ANFAHR_TREND = 1800   # s: Rate fuers Verlaengern des Anfahrens (bis 2 x Hoechst
 
 
 PROTOKOLL_MAX = 400
-AUTO_WEITER = ('Sensor ausgefallen', 'Neustart')    # Pausen, nach denen es von selbst weitergeht
+AUTO_WEITER = ('Sensor ausgefallen', 'Neustart', 'Netzausfall')    # Pausen, nach denen es von selbst weitergeht
 
 
 def stufen_aus_kennlinie(kennlinie):

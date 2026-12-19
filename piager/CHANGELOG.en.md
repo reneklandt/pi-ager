@@ -2,6 +2,11 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.6 (2026-12-19)
+- UPS: on a power failure all relays are released (new setting “Switch off all devices on power failure”, on by default). This saves the UPS battery, since the relay coils are powered by the PowerBoost with at most 1 A. When power returns, the compressor and devices no longer all start at once; the compressor pause counts from the return of power. Before, the relay stayed on and the compressor restarted immediately after short outages
+- Protection against false signals: switching off only applies if the power signal has reported “power ok” at least once since start (not with an unconnected input), and for at most 6 hours in a row
+- During the power failure, learning, defrost detection and calibration pause; a cabinet calibration continues by itself afterwards
+
 ## 4.1.3-mod 1.5.5 (2026-12-19)
 - Overview, humidity in the “Cooling” mode: the note “not controlled” is shown only once in the label; below it now reads “humidifier stays off”
 

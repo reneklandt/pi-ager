@@ -324,6 +324,12 @@ GRUPPEN = (
                     legacy='delay_monitoring_humidifier'),
                Feld('akku_abschalten', 'bool', False, 'Bei leerem USV-Akku herunterfahren',
                     legacy='shutdown_on_batlow'),
+               Feld('netzausfall_aus', 'bool', True, 'Bei Netzausfall alle Geräte ausschalten',
+                    hilfe='Neu. Während eines Netzausfalls (Pi-Ager läuft auf USV) fallen alle Relais ab. Das schont den '
+                          'USV-Akku (Relaisspulen) und verhindert, dass Kompressor und Geräte bei Netzwiederkehr '
+                          'gleichzeitig anlaufen; die Kompressorpause zählt ab Netzwiederkehr. Greift nur, wenn das '
+                          'Netzsignal seit dem Start schon einmal „Netz ok“ gemeldet hat, und höchstens 6 Stunden am '
+                          'Stück (danach gilt das Signal als unplausibel und die Regelung läuft normal weiter).'),
                Feld('notbetrieb', 'bool', True, 'Notbetrieb bei Ausfall des Schranksensors',
                     hilfe='Neu. Liefert der Schranksensor länger als 2 min keine Werte, kühlt der Pi-Ager im 20-min-Takt '
                           'mit dem Laufzeitanteil der letzten 6 Stunden weiter (10–60 %), damit das Fleisch nicht warm '
@@ -695,7 +701,7 @@ _LAYOUT = {
         ('Temperaturgrenzen', ('temp_min', 'temp_max', 'grenzen_hysterese')),
         ('Abweichung von der Reifetabelle', ('tabelle_abweichung_t', 'tabelle_abweichung_rh')),
         ('Befeuchter überwachen', ('befeuchter_ueberwachung', 'befeuchter_toleranz', 'befeuchter_wartezeit')),
-        ('Sensorausfall und Strom', ('notbetrieb', 'akku_abschalten')),
+        ('Sensorausfall und Strom', ('notbetrieb', 'akku_abschalten', 'netzausfall_aus')),
         ('Wartung und Verlauf', ('uv_wartung_stunden', 'verlauf_tage')),
     ),
     'sensoren': (

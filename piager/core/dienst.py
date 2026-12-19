@@ -31,6 +31,7 @@ log = logging.getLogger('piager')
 PENDEL_GRENZE = 24        # Be-/Entfeuchten-Wechsel in 24 h, ab denen der Hinweis kommt (Modell Winter: ~35/24 h)
 GERAETE = tuple(hardware.RELAIS)
 NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
+NETZ_MAX = 6 * 3600              # laengster Netzausfall, danach gilt das Signal als unplausibel
 NOTBETRIEB_TAKT = 20 * 60         # s
 
 
@@ -117,6 +118,8 @@ class Dienst:
         self.bef_seit = None
         self._entprell = {'akku_ok': 0, 'netz_ok': 0}   # Original: bat_low_count_max = 3
         self._ein_stabil = {'akku_ok': True, 'netz_ok': True}
+        self._netz_gesehen = False      # Netzsignal seit dem Start schon einmal ok (sonst kein Abschalten)
+        self._netz_weg_seit = None
         self.stunde = collections.deque()          # (zeit, t, rh, t_aussen, rh_aussen) fuer den Anzeige-Durchschnitt
         self._stunde_gefuellt = False
         self.kompressor = None                     # Statistik der letzten 24 h (alle 5 min neu)
@@ -416,6 +419,8 @@ class Dienst:
         if rha is not None:
             rha = round(min(100.0, max(0.0, rha + se['feuchte_versatz_aussen'])), 1)
         ein = self.hw.eingaenge()
+        if ein['netz_ok']:
+            self._netz_gesehen = True    # roh gemessen; der entprellte Wert startet mit "ok"
         # USV-Signale wie im Original erst nach 3 gleichen Messungen uebernehmen (Stoerimpulse)
         for k in ('akku_ok', 'netz_ok'):
             if ein[k] != self._ein_stabil[k]:
@@ -431,7 +436,16 @@ class Dienst:
         sensor_ok = t is not None
         self.melden('sensor', self.laeuft and not sensor_ok,
                     f'Schranksensor liefert keine Werte ({self.innen.letzter_fehler})')
-        self.melden('netz', not ein['netz_ok'], 'Netzausfall – Pi-Ager läuft auf USV')
+        # Netzausfall (neu 19.12.2026): alle Relais aus - schont den USV-Akku, kein gleichzeitiger Anlauf und
+        # Kompressorpause ab Netzwiederkehr. Nur wenn das Signal schon einmal ok war, hoechstens NETZ_MAX am Stueck.
+        if ein['netz_ok']:
+            self._netz_weg_seit = None
+        elif self._netz_weg_seit is None:
+            self._netz_weg_seit = jetzt
+        netzausfall = (bool(g.get('netzausfall_aus', True)) and self._netz_gesehen and not ein['netz_ok']
+                       and jetzt - self._netz_weg_seit < NETZ_MAX)
+        self.melden('netz', not ein['netz_ok'], 'Netzausfall – Pi-Ager läuft auf USV'
+                    + (', alle Geräte aus bis zur Netzwiederkehr' if netzausfall else ''))
         self.melden('akku', not ein['akku_ok'], 'USV-Akku leer')
         akku_a = getattr(self.aussen.sensor, 'akku', None) if self.aussen else None
         schwach = sensoren.mi_akku_schwach(akku_a, bisher='mi_akku' in self._aktiv)
@@ -498,7 +512,7 @@ class Dienst:
             self._sensor_weg_seit = None
         elif self._sensor_weg_seit is None:
             self._sensor_weg_seit = jetzt
-        if (self.laeuft and sensor_ok and not self.relaistest and self.skal.pausiert
+        if (self.laeuft and sensor_ok and not self.relaistest and not netzausfall and self.skal.pausiert
                 and self.skal.pause_grund in schrankkalibrierung.AUTO_WEITER):
             self._skal_weiter(jetzt, t)          # nach Sensorausfall oder Neustart von selbst weiter
         if self.relaistest:
@@ -507,6 +521,17 @@ class Dienst:
                 r[geraet] = True
             else:
                 self.relaistest = None
+        elif self.laeuft and netzausfall:
+            # Geraete haben ohnehin keinen Strom: alles aus, nichts lernen, Pausen ab Netzwiederkehr
+            self.temp.schritt(jetzt, t if t is not None else soll_t, ta, soll_t, pt, modus, gesperrt=True)
+            self.temp._aus_seit['kuehlen'] = jetzt
+            self.feuchte.befeuchten = self.feuchte.entfeuchten = False
+            self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], False)
+            if self.kalib.aktiv:
+                self.kalib.abbrechen(jetzt, 'Netzausfall')
+            if self.skal.laeuft:
+                self._skal_pause(jetzt, 'Netzausfall')
+            info_t = dict(self.temp.info, netzausfall=True)
         elif self.laeuft and sensor_ok and self.skal.laeuft:
             # Schrank-Kalibrierung: eigene Zweipunktregelung je Stufe, Abtauen und Lernen ruhen
             k, h, bef = self.skal.schritt(jetzt, t, rh, ta, pt, pf['saettigung'], tuer_offen)
@@ -618,7 +643,7 @@ class Dienst:
         self.melden('abtauen', abt_aktiv, f'Abtauen ({self.abtau.grund})')
         self.melden('notbetrieb', notbetrieb, f'Notbetrieb: Schranksensor ausgefallen, Kühlung im Takt '
                     f'({self._notbetrieb_anteil:.0%} Laufzeit wie zuletzt beobachtet). Sensor prüfen!')
-        if self.laeuft and sensor_ok and not self.relaistest:
+        if self.laeuft and sensor_ok and not self.relaistest and not netzausfall:
             self.kuehl_verlauf.append((jetzt, bool(r['kuehlen'])))
             while self.kuehl_verlauf and self.kuehl_verlauf[0][0] < jetzt - NOTBETRIEB_FENSTER:
                 self.kuehl_verlauf.popleft()
@@ -646,8 +671,11 @@ class Dienst:
             if r['uv'] and wirksam['luft']['uv_umluft'] and not abt_aktiv:
                 r['umluft'] = True               # Original uv_check
 
+        if netzausfall and not self.relaistest:
+            r = {x: False for x in r}            # auch Licht, UV und Handbetrieb: ohne Netz ohnehin stromlos
+
         # Abtauerkennung: jeden Kuehlvorgang auswerten (Stoerungen: Tuer, Abluft, Heizung)
-        if self.laeuft and sensor_ok:
+        if self.laeuft and sensor_ok and not netzausfall:
             self.abtau.beobachten(jetzt, t, r['kuehlen'], tuer_offen or r['abluft'] or r['heizung'] or self.skal.laeuft)
 
         r = verriegeln(r)

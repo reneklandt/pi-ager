@@ -2,6 +2,11 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.6 (19.12.2026)
+- USV: Bei einem Netzausfall schalten alle Relais ab (neue Einstellung „Bei Netzausfall alle Geräte ausschalten“, Standard an). Das schont den USV-Akku, denn die Relaisspulen hängen am PowerBoost mit höchstens 1 A. Bei Netzwiederkehr laufen Kompressor und Geräte nicht mehr alle gleichzeitig an; die Kompressorpause zählt ab Netzwiederkehr. Bisher blieb das Relais angezogen, und der Kompressor lief nach kurzen Ausfällen sofort wieder an
+- Schutz gegen Fehlsignale: Das Abschalten greift nur, wenn das Netzsignal seit dem Start schon einmal „Netz ok“ gemeldet hat (nicht bei unbeschaltetem Eingang), und höchstens 6 Stunden am Stück
+- Während des Netzausfalls ruhen Lernen, Abtauerkennung und Kalibrierung; eine Schrank-Kalibrierung geht danach von selbst weiter
+
 ## 4.1.3-mod 1.5.5 (19.12.2026)
 - Übersicht, Luftfeuchte in der Betriebsart „Kühlen“: Der Hinweis „nicht geregelt“ steht nur noch einmal in der Beschriftung. Darunter steht jetzt „Befeuchter bleibt aus“
 

@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.5.5 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.5.6 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -28,7 +28,7 @@ Stand: Version 4.1.3-mod 1.5.5 (alle Funktionen des Originals, Oberfläche Deuts
 | Meldung bei Abweichung von der Reifetabelle | `failure_temperature_delta`, `failure_humidity_delta` | `grenzen.tabelle_abweichung_*` | ✔ |
 | Grenzwerte innen mit Hysterese, gleitender Mittelwert | `internal_temperature_*`, `temp_avg_maxlen` | `grenzen.*`, `sensoren.mittelung` | ✔ |
 | Befeuchterüberwachung | `*_monitoring_humidifier` | `grenzen.befeuchter_*` | ✔ |
-| USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow`, `bat_low_count_max` | Meldungen, `grenzen.akku_abschalten`; wie im Original erst nach 3 gleichen Messungen | ✔ |
+| USV: Netzausfall, Akku leer, Herunterfahren | GPIO 26/11, `shutdown_on_batlow`, `bat_low_count_max` | Meldungen, `grenzen.akku_abschalten`; wie im Original erst nach 3 gleichen Messungen. Neu: `grenzen.netzausfall_aus` (Standard an) schaltet bei Netzausfall alle Relais ab, Kompressorpause ab Netzwiederkehr; nur wenn das Netzsignal seit dem Start schon einmal ok war, höchstens 6 h | ✔ |
 | Sensoren: DHT11/22, SHT75, SHT85, SHT3x(-mod), AHT1x(-mod), AHT2x, AHT30, SHT4x A/B/C, MiThermometer | `sensortype`, `secondsensortype` | `sensoren.innen/aussen`; I²C wie im Original auf Bus 3 (GPIO 17/27); MiThermometer über eigenen Dienst `piager-mi` (bleak, pvvx/ATC1441), Name aus `atc_device_name` | ✔ |
 | Feuchtekorrektur je Sensor | `humidity_offset` | `sensoren.feuchte_versatz_innen/aussen` | ✔ |
 | Betriebsstundenzähler UV und Pi-Ager | `time_meter` | `/var/lib/pi-ager/betriebsstunden.json`, neu für alle Relais, Zurücksetzen unter System, Wartungsmeldung UV (`grenzen.uv_wartung_stunden`, Standard 5000 h) | ✔ |
