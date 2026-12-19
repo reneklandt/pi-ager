@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.4 (19.12.2026)
+- Der Durchschnitt blinkt nicht mehr, wenn er auf dem Sollwert liegt: Verglichen wird jetzt mit den Schaltpunkten ohne das Gelernte. Die gelernte Verschiebung soll gerade den Nachlauf ausgleichen; mit den verschobenen Punkten galt etwa ein Mittel von 3,0 °C bei Soll 3 °C als Abweichung. Gilt auch für das Display
+- Regeltabelle auf dem Handy: Der aktuelle Wert steht jetzt auch dort zwischen Ein und Aus. Vorher fehlte die Spalte, und die Überschriften waren verschoben. Die Einheiten entfallen in den Zellen, damit die Tabelle ohne Scrollen passt
+
 ## 4.1.3-mod 1.5.3 (18.12.2026)
 - Weniger Arbeitsspeicher: Die Weboberfläche läuft in einem Prozess mit 8 Threads statt in zwei Prozessen. Das spart auf dem Pi Zero 2 W rund 40 MB RAM
 

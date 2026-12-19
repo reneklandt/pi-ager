@@ -23,6 +23,20 @@ class AbweichungTest(unittest.TestCase):
         z = zustand(mittel_1h={'t': 3.5, 'rh': 50, 'minuten': 60})
         self.assertEqual(anzeige.abweichung(z), {'t': False, 'rh': False})             # Feuchte nicht geregelt
 
+    def test_gelerntes_zaehlt_nicht(self):
+        # Am Schrank 19.12.2026: Mittel 3,0 °C bei Soll 3, Schaltpunkte 4,13/3,53 inkl. gelernt +0,40/+0,60 K.
+        # Ohne Gelerntes 3,73/2,93 -> 3,0 liegt im Bereich, kein Blinken
+        z = zustand(temperatur={'stufe': 'ohne', 'schwellen': {'kuehlen_ein': 4.125, 'kuehlen_aus': 3.525}},
+                    gelernt={'temperatur': {'ohne': {'kuehlen_ein': 0.4, 'kuehlen_aus': 0.6}}})
+        self.assertFalse(anzeige.abweichung(z)['t'])
+        z['mittel_1h'] = {'t': 2.7, 'minuten': 180}
+        self.assertTrue(anzeige.abweichung(z)['t'])                                     # wirklich zu kalt
+        z['mittel_1h'] = {'t': 3.9, 'minuten': 180}
+        self.assertTrue(anzeige.abweichung(z)['t'])                                     # zu warm
+        z['gelernt'] = {'temperatur': {'5': {'kuehlen_ein': 0.4, 'kuehlen_aus': 0.6}}}  # andere Stufe zaehlt nicht
+        z['mittel_1h'] = {'t': 3.0, 'minuten': 180}
+        self.assertTrue(anzeige.abweichung(z)['t'])
+
     def test_befeuchten_und_entfeuchten(self):
         self.assertTrue(anzeige.abweichung(zustand(modus=1, mittel_1h={'t': 3.5, 'rh': 60, 'minuten': 60}))['rh'])
         self.assertFalse(anzeige.abweichung(zustand(modus=1, mittel_1h={'t': 3.5, 'rh': 80, 'minuten': 60}))['rh'])

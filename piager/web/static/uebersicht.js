@@ -46,10 +46,14 @@ function regeltabelle(z, m, s, fs, fi) {
     if (abtauen && k === 'heizen' && an) status = T('ein (Abtauen)');
     if (k === 'entfeuchten' && fi.abluft_taupunkt_gesperrt) status += T(' · Abluft gesperrt (Taupunkt)');
     f('status').textContent = status;
-    const mit = (v, n) => v == null ? '–' : zahl(v, n) + ' ' + w.e;
-    f('ist').textContent = mit(w.ist, 1); f('soll').textContent = mit(w.soll, w.e === '%' ? 0 : 1);
-    f('ein').textContent = mit(w.ein, w.n); f('aus').textContent = mit(w.aus, w.n);
-    f('hyst').textContent = (w.ein == null || w.aus == null) ? '–' : zahl(Math.abs(w.ein - w.aus), w.n) + (w.e === '%' ? ' %' : ' °C');
+    // Zahl und Einheit getrennt: auf dem Handy entfällt die Einheit in den Zellen (steht in der Überschrift)
+    const mit = (feld, v, n) => {
+      const el = f(feld); el.textContent = v == null ? '–' : zahl(v, n);
+      if (v != null) { const e = document.createElement('span'); e.className = 'einheit'; e.textContent = ' ' + w.e; el.append(e); }
+    };
+    mit('ist', w.ist, 1); mit('soll', w.soll, w.e === '%' ? 0 : 1);
+    mit('ein', w.ein, w.n); mit('aus', w.aus, w.n);
+    mit('hyst', (w.ein == null || w.aus == null) ? null : Math.abs(w.ein - w.aus), w.n);
     const ri = (z.temperatur || {}).richtung;
     f('gelernt').textContent = gelerntText(k, z, w);
     f('zusatz').textContent = kalLaeuft(z) ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? T('Hauptrichtung') : '';

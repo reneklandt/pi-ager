@@ -212,9 +212,11 @@ canvas.diagramm.spuren { height: 270px; }
 @media (max-width: 560px) { .sensorreihe .messwert { font-size: 1.7rem; } .sensorreihe.aussen .messwert { font-size: 1.25rem; } }
 .regeltabelle .status-punkt.aus { background: transparent; border: 2px solid var(--leise); box-sizing: border-box; }
 @media (max-width: 560px) {
-  .regeltabelle th, .regeltabelle td { padding: .45rem .3rem; font-size: .9rem; }
-  .regeltabelle [data-feld="status"], .regeltabelle [data-feld="zusatz"], .regeltabelle [data-feld="ist"],
-  .regeltabelle th:nth-child(3), .regeltabelle [data-feld="soll"], .regeltabelle th:nth-child(4) { display: none; }
+  .regeltabelle th, .regeltabelle td { padding: .45rem .22rem; font-size: .84rem; }
+  .regeltabelle td:first-child { min-width: 6.5rem; }
+  .regeltabelle .einheit { display: none; }
+  .regeltabelle [data-feld="status"], .regeltabelle [data-feld="zusatz"],
+  .regeltabelle th:nth-child(3), .regeltabelle [data-feld="soll"] { display: none; }
   .regeltabelle th:nth-child(2) { font-size: 0; }
 }
 .regeltabelle .kurz { display: none; }

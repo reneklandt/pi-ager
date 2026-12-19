@@ -23,10 +23,15 @@ def abweichung(z):
     fi = z.get('feuchte') or {}
     fs = fi.get('schwellen') or {}
     if m1.get('t') is not None:
+        # Verglichen wird mit den Schaltpunkten OHNE das Gelernte: Die Regelung verschiebt die Punkte gerade so,
+        # dass der Schrank trotz Nachlauf im urspruenglichen Bereich um den Sollwert bleibt. Mit den verschobenen
+        # Punkten wuerde ein Mittel genau auf dem Sollwert als Abweichung gelten (Fehler bis 1.5.3).
+        gel = ((z.get('gelernt') or {}).get('temperatur') or {}).get((z.get('temperatur') or {}).get('stufe')) or {}
         g = []
         for richtung in ('kuehlen', 'heizen'):
             if richtung in aktiv and s.get(f'{richtung}_ein') is not None and s.get(f'{richtung}_aus') is not None:
-                g += [s[f'{richtung}_ein'], s[f'{richtung}_aus']]
+                g += [s[f'{richtung}_ein'] - (gel.get(f'{richtung}_ein') or 0),
+                      s[f'{richtung}_aus'] - (gel.get(f'{richtung}_aus') or 0)]
         erg['t'] = bool(g) and not (min(g) <= m1['t'] <= max(g))
     rh = m1.get('rh')
     if rh is not None:
