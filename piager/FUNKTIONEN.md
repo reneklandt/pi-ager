@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.5.6 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.5.7 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 

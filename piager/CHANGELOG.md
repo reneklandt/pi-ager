@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.7 (19.12.2026)
+- USV: Hinweis in der Hilfe zu „Bei leerem USV-Akku herunterfahren“ und in der Installationsanleitung: Beim Adafruit PowerBoost 1000C müssen vor dem Einbau R16 (1 kΩ → 10 kΩ, Ladestrom 100 mA) und R2 (→ 300 kΩ, „Akku schwach“ bei ca. 3,6 V) getauscht werden. Sonst kann der Laderegler bei Netzwiederkehr mit leerem Akku überhitzen, und der Pi-Ager fällt aus
+
 ## 4.1.3-mod 1.5.6 (19.12.2026)
 - USV: Bei einem Netzausfall schalten alle Relais ab (neue Einstellung „Bei Netzausfall alle Geräte ausschalten“, Standard an). Das schont den USV-Akku, denn die Relaisspulen hängen am PowerBoost mit höchstens 1 A. Bei Netzwiederkehr laufen Kompressor und Geräte nicht mehr alle gleichzeitig an; die Kompressorpause zählt ab Netzwiederkehr. Bisher blieb das Relais angezogen, und der Kompressor lief nach kurzen Ausfällen sofort wieder an
 - Schutz gegen Fehlsignale: Das Abschalten greift nur, wenn das Netzsignal seit dem Start schon einmal „Netz ok“ gemeldet hat (nicht bei unbeschaltetem Eingang), und höchstens 6 Stunden am Stück

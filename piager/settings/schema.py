@@ -323,7 +323,8 @@ GRUPPEN = (
                Feld('befeuchter_wartezeit', 'int', 10, 'Wartezeit', min=1, max=120, einheit='min',
                     legacy='delay_monitoring_humidifier'),
                Feld('akku_abschalten', 'bool', False, 'Bei leerem USV-Akku herunterfahren',
-                    legacy='shutdown_on_batlow'),
+                    legacy='shutdown_on_batlow',
+                    hilfe='Wie im Original: Meldet die USV „Akku schwach“ (drei gleiche Messungen), fährt der Pi geordnet herunter, damit die SD-Karte keinen Schaden nimmt; kommt der Strom zurück, startet er von selbst. Wichtig beim Adafruit PowerBoost 1000C: vor dem Einbau zwei Widerstände tauschen – R16 von 1 kΩ auf 10 kΩ (Ladestrom 100 statt 1000 mA, sonst kann der Laderegler bei Netzwiederkehr mit leerem Akku überhitzen und der Pi-Ager ausfallen) und R2 auf 300 kΩ („Akku schwach“ bei ca. 3,6 statt 3,2 V, schützt den LiPo-Akku). Das Modul reicht nur für den Pi Zero 2 W.'),
                Feld('netzausfall_aus', 'bool', True, 'Bei Netzausfall alle Geräte ausschalten',
                     hilfe='Neu. Während eines Netzausfalls (Pi-Ager läuft auf USV) fallen alle Relais ab. Das schont den '
                           'USV-Akku (Relaisspulen) und verhindert, dass Kompressor und Geräte bei Netzwiederkehr '

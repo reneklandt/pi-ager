@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.7 (2026-12-19)
+- UPS: note in the help for “Shut down when UPS battery is low” and in the installation guide: with the Adafruit PowerBoost 1000C, R16 (1 kΩ → 10 kΩ, charging current 100 mA) and R2 (→ 300 kΩ, “battery low” at about 3.6 V) must be replaced before installing it. Otherwise the charger can overheat when power returns with an empty battery and the Pi-Ager fails
+
 ## 4.1.3-mod 1.5.6 (2026-12-19)
 - UPS: on a power failure all relays are released (new setting “Switch off all devices on power failure”, on by default). This saves the UPS battery, since the relay coils are powered by the PowerBoost with at most 1 A. When power returns, the compressor and devices no longer all start at once; the compressor pause counts from the return of power. Before, the relay stayed on and the compressor restarted immediately after short outages
 - Protection against false signals: switching off only applies if the power signal has reported “power ok” at least once since start (not with an unconnected input), and for at most 6 hours in a row

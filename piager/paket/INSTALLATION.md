@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.5.6** (technisch `4.1.3-mod-1.5.6`)
+> **Versionsstand: 4.1.3-mod 1.5.7** (technisch `4.1.3-mod-1.5.7`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -37,6 +37,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 | Sensor SDA / SCL | 17 / 27 | | Display TX / RX | 14 / 15 |
 | Waage 1 Daten / Takt | 5 / 6 | | Waage 2 Daten / Takt | 10 / 9 |
 | MCP3204 (SPI1) MISO / MOSI / SCLK / CS | 19 / 20 / 21 / 16 | | | |
+
+> **USV (Adafruit PowerBoost 1000C):** Vor dem Einbau zwei Widerstände tauschen: **R16 von 1 kΩ auf 10 kΩ** (Ladestrom 100 statt 1000 mA; sonst kann der Laderegler bei Netzwiederkehr mit leerem Akku überhitzen, und der Pi-Ager fällt aus) und **R2 auf 300 kΩ** („Akku schwach“ bei ca. 3,6 statt 3,2 V, schützt den LiPo-Akku). Anleitung: Original-Repo, Branch `resources`, `module/USV`. Das Modul liefert höchstens 1 A und reicht nur für den Pi Zero 2 W. Unter Einstellungen → Grenzen „Bei leerem USV-Akku herunterfahren“ einschalten.
 
 - Die Relais sind aktiv LOW wie im Original: Beim Start sind alle aus, und beim Beenden schaltet der Dienst alle ab.
 - **Arbeiten an der 230-V-Seite (Relais, Kompressor, Heizung) nur durch eine Elektrofachkraft.** Für die Neufassung muss an der Verdrahtung nichts geändert werden.
