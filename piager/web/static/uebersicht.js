@@ -146,9 +146,9 @@ async function laden() {
   const k = s.kuehlen_ein != null, h = s.heizen_ein != null;
   setze('t_ein', k ? T('Kühlen ein {a} / aus {b} °C', {a: zahl(s.kuehlen_ein, 2), b: zahl(s.kuehlen_aus, 2)}) : '');
   setze('t_aus', h ? T('Heizen ein {a} / aus {b} °C', {a: zahl(s.heizen_ein, 2), b: zahl(s.heizen_aus, 2)}) : '');
-  const rhFrei = z.modus === 0;          // Betriebsart Kühlen: Feuchte wird nicht geregelt
+  const rhFrei = z.modus === 0;          // Betriebsart Kühlen: Feuchte wird nicht geregelt (Hinweis steht in der Beschriftung)
   setze('rh_geregelt', rhFrei ? ' · ' + T('nicht geregelt') : '');
-  setze('bef', rhFrei ? T('Betriebsart Kühlen: Feuchte wird nicht geregelt') : fs.bef_ein != null ? T('Befeuchten {a}–{b} %', {a: zahl(fs.bef_ein, 0), b: zahl(fs.bef_aus, 0)}) : '');
+  setze('bef', rhFrei ? T('Befeuchter bleibt aus') : fs.bef_ein != null ? T('Befeuchten {a}–{b} %', {a: zahl(fs.bef_ein, 0), b: zahl(fs.bef_aus, 0)}) : '');
   setze('ent', fs.ent_ein != null && z.modus === 4 && fi.entfeuchtung_vorhanden !== false ? T('Entfeuchten {a}–{b} %', {a: zahl(fs.ent_aus, 0), b: zahl(fs.ent_ein, 0)}) : '');
   if (m.soll_t != null) {
     const lo = k ? s.kuehlen_aus : s.heizen_ein, hi = k ? s.kuehlen_ein : s.heizen_aus;

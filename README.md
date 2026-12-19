@@ -2,7 +2,7 @@
 
 **Steuerung für den Reifeschrank auf dem Raspberry Pi.** Aus einem Kühlschrank, ein paar Relais und Sensoren wird ein Reifeschrank für Fleisch und Wurst. Der Pi-Ager hält dort Temperatur und Luftfeuchte und arbeitet Reifeprogramme ab. Bedient wird er im Browser.
 
-Aktuelle Version: **4.1.3-mod 1.5.4** (siehe [`piager/VERSION`](piager/VERSION)) · Handbuch und Demo: **[piager.kloudt.de](https://piager.kloudt.de)**
+Aktuelle Version: **4.1.3-mod 1.5.5** (siehe [`piager/VERSION`](piager/VERSION)) · Handbuch und Demo: **[piager.kloudt.de](https://piager.kloudt.de)**
 
 Was sich je Version geändert hat: [`piager/CHANGELOG.md`](piager/CHANGELOG.md) (englisch: [`CHANGELOG.en.md`](piager/CHANGELOG.en.md)), in der Software unter System → Update → Versionsgeschichte.
 

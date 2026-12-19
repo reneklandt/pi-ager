@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.5 (2026-12-19)
+- Overview, humidity in the “Cooling” mode: the note “not controlled” is shown only once in the label; below it now reads “humidifier stays off”
+
 ## 4.1.3-mod 1.5.4 (2026-12-19)
 - The average no longer blinks when it is on the setpoint: it is now compared with the switching points without the learned shift. The learned shift is meant to compensate the overrun; with the shifted points, e.g. an average of 3.0 °C at a setpoint of 3 °C counted as a deviation. Also applies to the display
 - Control table on phones: the current value is now shown between On and Off there as well. Before, the column was missing and the headings were shifted. Units are left out in the cells so the table fits without scrolling
