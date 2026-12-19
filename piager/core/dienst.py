@@ -31,6 +31,8 @@ log = logging.getLogger('piager')
 PENDEL_GRENZE = 24        # Be-/Entfeuchten-Wechsel in 24 h, ab denen der Hinweis kommt (Modell Winter: ~35/24 h)
 GERAETE = tuple(hardware.RELAIS)
 NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
+BEFEHL_PRUEFEN = 0.15                 # s: so oft wird zwischen zwei Zyklen nach Befehlen gesehen
+BEFEHL_MIN_ABSTAND = 0.5              # s: mindestens so lange liegt zwischen zwei Zyklen
 NETZ_MAX = 6 * 3600              # laengster Netzausfall, danach gilt das Signal als unplausibel
 NOTBETRIEB_TAKT = 20 * 60         # s
 
@@ -803,6 +805,17 @@ class Dienst:
         self.temp.kuehlen = self.temp.heizen = False
         self.feuchte.befeuchten = self.feuchte.entfeuchten = False
 
+    def _warten(self, beginn, intervall):
+        """Bis zum naechsten Regelzyklus warten - kommt vorher ein Befehl (Licht am Display oder in der
+        Weboberflaeche), sofort einen Zyklus ausfuehren statt bis zu ein Intervall spaeter (neu 19.12.2026)."""
+        ende = beginn + intervall
+        frueh = beginn + BEFEHL_MIN_ABSTAND
+        while not self.ende:
+            jetzt = time.monotonic()
+            if jetzt >= ende or (jetzt >= frueh and austausch.befehle_offen()):
+                return
+            time.sleep(min(BEFEHL_PRUEFEN, max(0.01, ende - jetzt)))
+
     def laufen(self):
         def stop(*_):
             self.ende = True
@@ -829,7 +842,7 @@ class Dienst:
                 intervall = (self.einst or store.laden())['system']['messintervall']
                 if self.sim:
                     intervall /= max(1.0, self.hw.tempo)
-                time.sleep(max(0.05, intervall - (time.monotonic() - beginn)))
+                self._warten(beginn, intervall)
         finally:
             self.gelerntes_sichern()
             self.zub.beenden()

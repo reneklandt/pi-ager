@@ -264,3 +264,29 @@ class NetzausfallTest(DienstBasis):
         self.hw.ueberschreiben['netz_ok'] = True
         self.schritte(4)
         self.assertFalse(self.d.skal.pausiert)
+
+
+class BefehlSofortTest(DienstBasis):
+    """Neu 19.12.2026: ein Befehl (Licht am Display) wartet nicht bis zum naechsten Regelzyklus"""
+    def test_befehl_beendet_wartezeit(self):
+        import threading
+        import time
+        from piager.core import austausch
+        threading.Timer(0.3, lambda: austausch.befehl_senden('licht', an=True, minuten=10)).start()
+        beginn = time.monotonic()
+        self.d._warten(beginn, 5)
+        self.assertLess(time.monotonic() - beginn, 1.2, 'Befehl muss den Zyklus vorziehen')
+        self.d.zyklus()
+        self.assertTrue(self.d.relais['licht'])
+        self.assertFalse(austausch.befehle_offen())
+
+    def test_ohne_befehl_volles_intervall_und_mindestabstand(self):
+        import time
+        from piager.core import austausch
+        beginn = time.monotonic()
+        self.d._warten(beginn, 0.6)
+        self.assertGreaterEqual(time.monotonic() - beginn, 0.59)
+        austausch.befehl_senden('licht', an=True, minuten=10)        # wartet schon: trotzdem Mindestabstand
+        beginn = time.monotonic()
+        self.d._warten(beginn, 5)
+        self.assertGreaterEqual(time.monotonic() - beginn, 0.49)

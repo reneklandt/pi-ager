@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.8 (2026-12-19)
+- Light and other commands from the display or the web interface take effect immediately: between two control cycles the control service checks for new commands every 0.15 s and runs them right away. Before, they only arrived with the next cycle, up to 5 s later
+
 ## 4.1.3-mod 1.5.7 (2026-12-19)
 - UPS: note in the help for “Shut down when UPS battery is low” and in the installation guide: with the Adafruit PowerBoost 1000C, R16 (1 kΩ → 10 kΩ, charging current 100 mA) and R2 (→ 300 kΩ, “battery low” at about 3.6 V) must be replaced before installing it. Otherwise the charger can overheat when power returns with an empty battery and the Pi-Ager fails
 

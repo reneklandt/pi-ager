@@ -51,6 +51,14 @@ def befehl_senden(name, **werte):
     os.replace(tmp, pfad)
 
 
+def befehle_offen():
+    """True, wenn ein Befehl wartet (billig: nur Verzeichnis lesen, /run liegt im RAM)"""
+    try:
+        return any(n.endswith('.json') for n in os.listdir(_ordner()))
+    except OSError:
+        return False
+
+
 def befehle_holen():
     """alle offenen Befehle in Eingangsreihenfolge; aelter als 10 min wird verworfen"""
     ergebnis = []

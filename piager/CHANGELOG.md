@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.5.8 (19.12.2026)
+- Licht und andere Befehle vom Display oder aus der Weboberfläche wirken sofort: Der Regeldienst sieht zwischen zwei Regelzyklen alle 0,15 s nach neuen Befehlen und führt sie gleich aus. Bisher kamen sie erst mit dem nächsten Zyklus an, also bis zu 5 s später
+
 ## 4.1.3-mod 1.5.7 (19.12.2026)
 - USV: Hinweis in der Hilfe zu „Bei leerem USV-Akku herunterfahren“ und in der Installationsanleitung: Beim Adafruit PowerBoost 1000C müssen vor dem Einbau R16 (1 kΩ → 10 kΩ, Ladestrom 100 mA) und R2 (→ 300 kΩ, „Akku schwach“ bei ca. 3,6 V) getauscht werden. Sonst kann der Laderegler bei Netzwiederkehr mit leerem Akku überhitzen, und der Pi-Ager fällt aus
 
