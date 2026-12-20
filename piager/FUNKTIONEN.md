@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.5.9 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.6.0 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -47,7 +47,7 @@ Stand: Version 4.1.3-mod 1.5.9 (alle Funktionen des Originals, Oberfläche Deuts
 | MQTT | alle 5 s, Themen und Werte wie im Original, Broker/Port/Benutzer/Passwort übernommen | ✔ |
 | NFS-Sicherung | täglich zur Uhrzeit (Timer), Datensicherung und optional SD-Abbild wie das Original, Rotation, „Jetzt sichern“; nicht während einer Reifetabelle (Abbild) | ✔ |
 | Webcam | `fswebcam`, Bild beim Aufruf auf Übersicht und System; neu: letztes Bild bleibt stehen, „Neues Bild“ nimmt auf, Antippen vergrößert (mit Zurück) | ✔ |
-| Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. Netzwerk/WLAN/AP-Einrichtung bleibt beim Betriebssystem bzw. Image | ✔ (Netzwerk –) |
+| Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails. WLAN-Einrichtung (Einstellungen → WLAN) und Hotspot „pi-ager“ (aus / nur ohne WLAN / dauerhaft, Kanal folgt dem Heimnetz); übrige Netzwerkeinstellungen beim Betriebssystem | ✔ |
 | Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |
 | Update, Datensicherung | neu: **Online-Update** aus den GitHub-Releases (Suchen, Installieren, SHA256-Prüfung, Token für private Projekte), Datei-Upload oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg; eine Karte „Datensicherung“ mit einem Knopf (Pi und ggf. NAS) | ✔ |
 | Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |

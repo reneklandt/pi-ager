@@ -271,8 +271,23 @@
     }
     $('#wlan-netze').hidden = !netze.length;
     $('#wlan-netz-hand').hidden = !(e.nmcli || z);
+    hotspot(e.hotspot);
     nachricht(e);
     box.querySelectorAll('button').forEach(b => { b.disabled = !!e.laeuft; });
+  }
+  function hotspot(h) {
+    const el = $('#wlan-hotspot');
+    el.hidden = !(h && h.modus); if (el.hidden) return;
+    const modus = {aus: T('aus'), ersatz: T('Ersatz (nur ohne WLAN)'), dauerhaft: T('dauerhaft')}[h.modus] || h.modus;
+    let s = T('Hotspot: {m}', {m: modus}) + ' · ';
+    s += h.aktiv ? T('aktiv als „{n}“ auf {d}, Kanal {k}, Adresse http://{a}', {n: h.name, d: h.schnittstelle, k: h.kanal || '?', a: h.adresse})
+                   + (h.gaeste ? ' · ' + T('{g} Gerät(e) verbunden', {g: h.gaeste}) : '')
+                 : T('derzeit nicht aktiv');
+    if (h.zeit && Date.now() / 1000 - h.zeit > 120) s += ' · ' + T('Hotspot-Dienst antwortet nicht');
+    if (h.fehler) s += ' · ' + h.fehler;
+    el.textContent = s;
+    el.className = 'hinweis' + (h.fehler || h.standardkennwort && h.modus !== 'aus' ? ' fehler' : '');
+    if (h.standardkennwort && h.modus !== 'aus') el.textContent += ' · ' + T('Bitte das Standard-Kennwort 1234567890 ändern!');
   }
   function oeffnen(x) {
     form.hidden = false; form.dataset.sae = x && /WPA3/.test(x.sicherheit) && !/WPA2/.test(x.sicherheit) ? '1' : '';

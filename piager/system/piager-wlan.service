@@ -1,0 +1,21 @@
+[Unit]
+Description=Pi-Ager WLAN-Hotspot (Ersatz oder dauerhaft) und WLAN-Stromsparmodus
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.hotspot
+Restart=always
+RestartSec=10
+# root: NetworkManager-Profile, iw, Weiterleitung
+Group=www-data
+UMask=0002
+RuntimeDirectory=pi-ager
+RuntimeDirectoryMode=2775
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=multi-user.target

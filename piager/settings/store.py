@@ -148,6 +148,12 @@ def _zusatzpruefung(daten):
     t = daten.get('temperatur', {})
     if t.get('hysterese_sekundaer', 99) < t.get('hysterese_primaer', 0):
         fehler['temperatur.hysterese_sekundaer'] = 'muss mindestens so groß sein wie die Hysterese der Hauptrichtung'
+    w = daten.get('wlan', {})
+    name, kw = str(w.get('hotspot_name', 'pi-ager')), str(w.get('hotspot_kennwort', '1234567890'))
+    if not name.strip() or len(name.encode()) > 32 or any(c in name for c in '\r\n\0'):
+        fehler['wlan.hotspot_name'] = '1 bis 32 Zeichen'
+    if not 8 <= len(kw) <= 63 or any(c in kw for c in '\r\n\0'):
+        fehler['wlan.hotspot_kennwort'] = '8 bis 63 Zeichen'
     g = daten.get('grenzen', {})
     if g.get('temp_min', -99) >= g.get('temp_max', 99):
         fehler['grenzen.temp_max'] = 'muss über der unteren Grenze liegen'

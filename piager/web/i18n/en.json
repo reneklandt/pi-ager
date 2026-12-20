@@ -1258,7 +1258,26 @@
 "„Nextion-Display“ einschalten, den Display-Typ wählen und speichern.": "switch on “Nextion display”, select the display type and save.",
 "„Waage 1 messen“ oder „Waage 2 messen“ einschalten und speichern.": "switch on “Measure scale 1” or “Measure scale 2” and save.",
 "„Waagen-Wizard starten“ (oder in der Tabelle „Kalibrieren“) drücken und „Waage ist leer – weiter“ wählen. Die Waage misst einige Sekunden ohne Gewicht.": "Press “Start scale wizard” (or “Calibrate” in the table) and choose “Scale is empty – next”. The scale measures for a few seconds without weight.",
-"„Your User Key“ aus dem Pushover-Konto. Leer lassen = unverändert.": "“Your User Key” from the Pushover account. Leave empty = unchanged."
+"„Your User Key“ aus dem Pushover-Konto. Leer lassen = unverändert.": "“Your User Key” from the Pushover account. Leave empty = unchanged.",
+"Hotspot": "Hotspot",
+"nur ohne WLAN (Ersatz)": "only without Wi-Fi (fallback)",
+"dauerhaft (zusätzlich zum WLAN)": "always on (in addition to Wi-Fi)",
+"Hotspot: Name (SSID)": "Hotspot: name (SSID)",
+"Hotspot: Kennwort": "Hotspot: password",
+"Hotspot: Heimnetz und Internet weitergeben": "Hotspot: share home network and internet",
+"Wie im Original „pi-ager“.": "As in the original: “pi-ager”.",
+"Mindestens 8, höchstens 63 Zeichen. Das Original-Kennwort 1234567890 kennt jeder - bitte ändern.": "At least 8, at most 63 characters. Everyone knows the original password 1234567890 – please change it.",
+"Aus (empfohlen): Geräte am Hotspot erreichen nur den Pi-Ager. An: wie im Original auch das Heimnetz und das Internet über den Pi-Ager.": "Off (recommended): devices on the hotspot only reach the Pi-Ager. On: as in the original, they also reach the home network and the internet through the Pi-Ager.",
+"Eigenes Funknetz des Pi-Ager, Adresse der Weboberfläche dann http://10.0.0.1. „Nur ohne WLAN“: startet, wenn kein WLAN eingerichtet ist oder es 2 Minuten weg ist, und versucht alle 5 Minuten zurück ins WLAN (nicht, solange jemand am Hotspot hängt und das WLAN nicht in Reichweite ist). „Dauerhaft“: wie im Original immer an, zusätzlich zum WLAN; er läuft dann auf dem Kanal des Heimnetzes, weil der WLAN-Chip des Pi nur einen Kanal gleichzeitig kann.": "The Pi-Ager's own wireless network; the web interface is then at http://10.0.0.1. “Only without Wi-Fi”: starts when no Wi-Fi is set up or it has been gone for 2 minutes, and tries to return to the Wi-Fi every 5 minutes (not while someone is connected to the hotspot and the Wi-Fi is out of range). “Always on”: always on as in the original, in addition to the Wi-Fi; it then uses the home network's channel, because the Pi's Wi-Fi chip can only use one channel at a time.",
+"ist das eingebaute WLAN des Pi, darüber verbindet sich der Pi-Ager mit dem Heimnetz.": "is the Pi's built-in Wi-Fi; the Pi-Ager uses it to connect to the home network.",
+"Der Pi-Ager spannt einen eigenen Zugangspunkt auf (Standard „pi-ager“, Adresse": "The Pi-Ager opens its own access point (default “pi-ager”, address",
+"). In der Betriebsart „Ersatz“ nur, wenn kein WLAN eingerichtet ist oder das bekannte WLAN länger als zwei Minuten weg ist; alle fünf Minuten versucht er dann, zurück ins WLAN zu kommen (nicht, solange jemand am Hotspot angemeldet ist und das Netz nicht in Reichweite ist). „Dauerhaft“ hält den Hotspot zusätzlich zum WLAN offen – der WLAN-Chip des Pi kann beides nur auf": "). In “fallback” mode only when no Wi-Fi is set up or the known Wi-Fi has been gone for more than two minutes; it then tries to return to the Wi-Fi every five minutes (not while someone is connected to the hotspot and the network is out of range). “Always on” keeps the hotspot open in addition to the Wi-Fi – the Pi's Wi-Fi chip can only do both on",
+"Kanal, der Hotspot folgt deshalb dem Kanal des Heimnetzes. Das Kennwort 1234567890 aus dem Original unbedingt ändern. Über den Hotspot erreicht man nur den Pi-Ager, außer „Heimnetz und Internet weitergeben“ ist eingeschaltet.": "channel, so the hotspot follows the home network's channel. Be sure to change the original password 1234567890. Through the hotspot you only reach the Pi-Ager, unless “share home network and internet” is switched on.",
+") mit eigenem Zugangspunkt wie im Original wird hier nur angezeigt und nicht verändert.": ") with its own access point as in the original is only shown here and not changed.",
+"Ein zweiter USB-WLAN-Stick (": "A second USB Wi-Fi stick (",
+"gespeichert – leer lassen = unverändert": "saved – leave empty to keep",
+"1 bis 32 Zeichen": "1 to 32 characters",
+"8 bis 63 Zeichen": "8 to 63 characters"
 },
 "muster": [
 ["Was ist neu in (?P<a>.+)\\?", "What is new in {a}?"],
@@ -1941,6 +1960,14 @@
 "Prüfung fertig": "Check finished",
 "Einstellung übernommen": "Setting applied",
 "Firmware aktualisiert": "Firmware updated",
-"Auftrag angenommen, Bluetooth wird frei …": "Job accepted, freeing Bluetooth …"
+"Auftrag angenommen, Bluetooth wird frei …": "Job accepted, freeing Bluetooth …",
+"Ersatz (nur ohne WLAN)": "fallback (only without Wi-Fi)",
+"dauerhaft": "always on",
+"Hotspot: {m}": "Hotspot: {m}",
+"aktiv als „{n}“ auf {d}, Kanal {k}, Adresse http://{a}": "active as “{n}” on {d}, channel {k}, address http://{a}",
+"{g} Gerät(e) verbunden": "{g} device(s) connected",
+"derzeit nicht aktiv": "currently not active",
+"Hotspot-Dienst antwortet nicht": "hotspot service not responding",
+"Bitte das Standard-Kennwort 1234567890 ändern!": "Please change the default password 1234567890!"
 }
 }

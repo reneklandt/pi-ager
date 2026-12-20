@@ -2,6 +2,12 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.0 (20.12.2026)
+- WLAN-Hotspot wie im Original, aber einstellbar (Einstellungen → WLAN → „Hotspot“): „nur ohne WLAN“ (Standard) spannt das Funknetz „pi-ager“ auf, wenn kein WLAN eingerichtet ist oder das bekannte WLAN 2 Minuten weg ist. Die Weboberfläche ist dann unter http://10.0.0.1 erreichbar. Alle 5 Minuten versucht der Pi-Ager, zurück ins WLAN zu kommen, aber nicht, solange jemand am Hotspot hängt und das WLAN außer Reichweite ist. „Dauerhaft“ hält den Hotspot zusätzlich zum WLAN offen; er läuft dann auf dem Kanal des Heimnetzes, weil der WLAN-Chip des Pi nur einen Kanal gleichzeitig kann. Das Original blieb fest auf Kanal 6 und störte so die WLAN-Verbindung
+- Name, Kennwort (Standard 1234567890 wie im Original, die Seite mahnt eine Änderung an) und „Heimnetz und Internet weitergeben“ (Standard aus: Geräte am Hotspot erreichen nur den Pi-Ager) sind einstellbar. Der Zustand des Hotspots steht in Einstellungen → WLAN
+- WLAN-Stromsparmodus aus: Der Pi Zero antwortet damit schneller und verliert seltener die Verbindung
+- Neuer Dienst piager-wlan (wird beim Update eingerichtet)
+
 ## 4.1.3-mod 1.5.9 (20.12.2026)
 - Display: Der QR-Code auf der Info-Seite zeigt auf eine einstellbare Adresse statt fest auf pi-ager.org (Einstellungen → MQTT, Webcam, Display → „Display: QR-Code“, Standard https://piager.kloudt.de, höchstens 30 Zeichen)
 

@@ -4,6 +4,7 @@
       <h3>Verbindungen</h3>
       <div class="tabelle-scroll"><table id="wlan-geraete"><thead><tr><th>Schnittstelle</th><th>Netz</th><th>Adresse</th><th>Signal</th></tr></thead><tbody><tr><td colspan="4" class="leise">Wird gelesen …</td></tr></tbody></table></div>
       <div class="hinweis" id="wlan-text" hidden></div>
+      <p id="wlan-hotspot" hidden></p>
       <h3>Netze in der Nähe</h3>
       <div class="knopfreihe"><button type="button" id="wlan-suchen">Netze suchen</button></div>
       <div class="tabelle-scroll"><table id="wlan-netze" hidden><thead><tr><th>Netz</th><th>Signal</th><th>Sicherheit</th><th>Kanal</th><th></th></tr></thead><tbody></tbody></table></div>
@@ -22,7 +23,9 @@
     </div>
     {% call anleitung('Hinweise zum WLAN') %}
     <ul>
-      <li><b>wlan0</b> ist das eingebaute WLAN des Pi, darüber verbindet sich der Pi-Ager mit dem Heimnetz. Ein zweiter USB-WLAN-Stick (<b>wlan1</b>) kann wie im Original einen eigenen Zugangspunkt aufspannen (z. B. „PI_AGER_AP“); der wird hier nur angezeigt und nicht verändert.</li>
+      <li><b>wlan0</b> ist das eingebaute WLAN des Pi, darüber verbindet sich der Pi-Ager mit dem Heimnetz.</li>
+      <li><b>Hotspot:</b> Der Pi-Ager spannt einen eigenen Zugangspunkt auf (Standard „pi-ager“, Adresse <b>http://10.0.0.1</b>). In der Betriebsart „Ersatz“ nur, wenn kein WLAN eingerichtet ist oder das bekannte WLAN länger als zwei Minuten weg ist; alle fünf Minuten versucht er dann, zurück ins WLAN zu kommen (nicht, solange jemand am Hotspot angemeldet ist und das Netz nicht in Reichweite ist). „Dauerhaft“ hält den Hotspot zusätzlich zum WLAN offen – der WLAN-Chip des Pi kann beides nur auf <i>einem</i> Kanal, der Hotspot folgt deshalb dem Kanal des Heimnetzes. Das Kennwort 1234567890 aus dem Original unbedingt ändern. Über den Hotspot erreicht man nur den Pi-Ager, außer „Heimnetz und Internet weitergeben“ ist eingeschaltet.</li>
+      <li>Ein zweiter USB-WLAN-Stick (<b>wlan1</b>) mit eigenem Zugangspunkt wie im Original wird hier nur angezeigt und nicht verändert.</li>
       <li>Mehrere Netze lassen sich speichern; der Pi verbindet sich automatisch mit dem stärksten bekannten. Neu eingerichtete Netze haben Vorrang vor älteren Profilen desselben Namens, die alten bleiben erhalten.</li>
       <li>Der Pi-Ager unterstützt WPA2 und WPA3 (Personal) sowie offene Netze, kein WPA-Enterprise (Firmennetz mit Benutzername).</li>
       <li>Das 5-GHz-Band können Pi 3B+, 4 und 5, der Pi Zero 2 W nur 2,4 GHz. Bei schlechtem Signal (unter 30 %) besser einen Repeater oder ein LAN-Kabel verwenden; im Metallschrank schirmt das Gehäuse stark ab.</li>

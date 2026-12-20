@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.5.9** (technisch `4.1.3-mod-1.5.9`)
+> **Versionsstand: 4.1.3-mod 1.6.0** (technisch `4.1.3-mod-1.6.0`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -18,7 +18,7 @@ Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team,
 | Programm | `/opt/pi-ager` (bleibt unangetastet) | `/opt/piager/releases/<version>`, aktiv ist `/opt/piager/aktuell` |
 | Einstellungen | `/var/www/config/pi-ager.sqlite3` (bleibt unangetastet) | `/etc/pi-ager/settings.json` und `reifetabellen/`, beim ersten Start aus der alten Datenbank übernommen |
 | Laufzeitdaten | dieselbe Datenbank | `/var/lib/pi-ager` (Verlauf, Gelerntes, Sicherungen) |
-| Dienste | `pi-ager_main`, `lighttpd` | `piager-regelung`, `piager-web`, `piager-mi`, `piager-nextion`, `piager-update.path`, `piager-nfs-zeitplan.timer` |
+| Dienste | `pi-ager_main`, `lighttpd` | `piager-regelung`, `piager-web`, `piager-mi`, `piager-nextion`, `piager-wlan`, `piager-update.path`, `piager-nfs-zeitplan.timer` |
 
 Original und Neufassung laufen nie gleichzeitig: `piager-regelung` hat `Conflicts=pi-ager_main.service`. Beide steuern dieselben Relais.
 
@@ -107,6 +107,7 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
    - Damit `/dev/i2c-3` entsteht, lädt der Pi beim Start das Modul `i2c-dev` (`/etc/modules-load.d/piager.conf`). Das Pi-Ager-Image erledigt das über raspi-config, ein frisches Raspberry Pi OS nicht.
 4. Danach einmal neu starten (`install.sh` fragt, mit `--neustart` ohne Frage).
 5. Mit `--ohne-boot` lässt `install.sh` die Boot-Konfiguration unangetastet.
+6. WLAN und Hotspot: Der Dienst `piager-wlan` schaltet den WLAN-Stromsparmodus aus und öffnet bei Bedarf den Hotspot „pi-ager“ (Kennwort 1234567890 wie im Original, bitte ändern). Ist kein WLAN eingerichtet oder das WLAN 2 Minuten weg, ist die Weboberfläche über den Hotspot unter http://10.0.0.1 erreichbar; dort unter Einstellungen → WLAN das Heimnetz einrichten. „Dauerhaft“ hält den Hotspot zusätzlich offen.
 
 ### Einstellungen von der alten SD-Karte übernehmen
 

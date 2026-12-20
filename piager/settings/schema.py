@@ -598,6 +598,19 @@ GRUPPEN = (
                     hilfe='Legt fest, welche Kanäle und Sendeleistung erlaubt sind. Ohne passenden Ländercode '
                           'findet der Pi manche Netze nicht, vor allem im 5-GHz-Band. Wird beim Speichern sofort '
                           'gesetzt.'),
+               Feld('hotspot', 'choice', 'ersatz', 'Hotspot',
+                    auswahl=(('aus', 'aus'), ('ersatz', 'nur ohne WLAN (Ersatz)'), ('dauerhaft', 'dauerhaft (zusätzlich zum WLAN)')),
+                    hilfe='Eigenes Funknetz des Pi-Ager, Adresse der Weboberfläche dann http://10.0.0.1. „Nur ohne WLAN“: '
+                          'startet, wenn kein WLAN eingerichtet ist oder es 2 Minuten weg ist, und versucht alle '
+                          '5 Minuten zurück ins WLAN (nicht, solange jemand am Hotspot hängt und das WLAN nicht in '
+                          'Reichweite ist). „Dauerhaft“: wie im Original immer an, zusätzlich zum WLAN; er läuft '
+                          'dann auf dem Kanal des Heimnetzes, weil der WLAN-Chip des Pi nur einen Kanal gleichzeitig kann.'),
+               Feld('hotspot_name', 'str', 'pi-ager', 'Hotspot: Name (SSID)', hilfe='Wie im Original „pi-ager“.'),
+               Feld('hotspot_kennwort', 'secret', '1234567890', 'Hotspot: Kennwort',
+                    hilfe='Mindestens 8, höchstens 63 Zeichen. Das Original-Kennwort 1234567890 kennt jeder - bitte ändern.'),
+               Feld('hotspot_internet', 'bool', False, 'Hotspot: Heimnetz und Internet weitergeben',
+                    hilfe='Aus (empfohlen): Geräte am Hotspot erreichen nur den Pi-Ager. An: wie im Original auch das '
+                          'Heimnetz und das Internet über den Pi-Ager.'),
            )),
     Gruppe('system', 'System',
            'Allgemeine Einstellungen.',

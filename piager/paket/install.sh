@@ -17,7 +17,7 @@
 #   3. Programm nach /opt/piager/releases/<version>, Python-Umgebung /opt/piager/venv
 #   4. Einstellungen aus der alten Datenbank uebernehmen (nur wenn noch keine settings.json existiert)
 #   5. Original-Regeldienst pi-ager_main (und bei Port 80 lighttpd) stoppen und deaktivieren - gemerkt fuer den Rueckweg
-#   6. Dienste piager-regelung, piager-web, piager-mi, piager-nextion, piager-update.path,
+#   6. Dienste piager-regelung, piager-web, piager-mi, piager-nextion, piager-wlan, piager-update.path,
 #      piager-nfs-zeitplan.timer einrichten und starten
 set -euo pipefail
 
@@ -253,8 +253,9 @@ if [ $SYSTEMD = 1 ]; then
     "$ZIEL"/piager/system/piager-*.timer /etc/systemd/system/
   systemctl daemon-reload
   systemctl enable piager-regelung.service piager-web.service piager-mi.service piager-nextion.service \
-    piager-update.path piager-nfs-zeitplan.timer >/dev/null 2>&1
-  systemctl restart piager-regelung.service piager-web.service piager-mi.service piager-nextion.service
+    piager-wlan.service piager-update.path piager-nfs-zeitplan.timer >/dev/null 2>&1
+  systemctl restart piager-regelung.service piager-web.service piager-mi.service piager-nextion.service \
+    piager-wlan.service
   systemctl start piager-update.path piager-nfs-zeitplan.timer
   for i in $(seq 1 30); do
     curl -fs -o /dev/null "http://127.0.0.1:$PORT/anmelden" 2>/dev/null && break

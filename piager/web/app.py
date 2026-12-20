@@ -595,6 +595,8 @@ def erzeugen():
             except wlan.Fehler as f:
                 e.setdefault('fehler_zustand', str(f))
         e['nmcli'] = wlan.vorhanden() or bool(e.get('zustand'))
+        from ..werkzeuge import hotspot
+        e['hotspot'] = hotspot.zustand_lesen()
         e['bereit'] = os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK)
         return jsonify(e)
 
