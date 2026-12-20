@@ -2,6 +2,12 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.1 (2026-12-20)
+- Bluetooth (MiThermometer): with every scan, i.e. every minute, the service left a connection to the system D-Bus open. dbus-daemon queued all Bluetooth messages from the surroundings for it and after almost two days used more than 250 MB, over half the memory of the Pi Zero. Now it stays at one connection
+- Scanning runs continuously instead of restarting every minute. It only restarts when the sensor has sent nothing for 5 minutes, another sensor is selected or a device search is requested. The constant starting and stopping made the Pi's Bluetooth chip hang (“Unable to disable scanning”); after that no readings arrived at all
+- If the Bluetooth chip hangs anyway, the service resets it itself after three failed attempts in a row (before, only a restart helped)
+- Wi-Fi hotspot service: checks every 30 instead of every 10 seconds while the Wi-Fi is stable and so needs about two thirds less CPU time
+
 ## 4.1.3-mod 1.6.0 (2026-12-20)
 - Wi-Fi hotspot as in the original, but configurable (Settings → Wi-Fi → “Hotspot”): “only without Wi-Fi” (default) opens the wireless network “pi-ager” when no Wi-Fi is set up or the known Wi-Fi has been gone for 2 minutes. The web interface is then at http://10.0.0.1. Every 5 minutes the Pi-Ager tries to return to the Wi-Fi, but not while someone is connected to the hotspot and the Wi-Fi is out of range. “Always on” keeps the hotspot open in addition to the Wi-Fi; it then uses the home network's channel, because the Pi's Wi-Fi chip can only use one channel at a time. The original stayed on channel 6 and so disturbed the Wi-Fi connection
 - Name, password (default 1234567890 as in the original, the page asks you to change it) and “share home network and internet” (default off: devices on the hotspot only reach the Pi-Ager) are configurable. The hotspot status is shown in Settings → Wi-Fi

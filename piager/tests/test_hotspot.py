@@ -235,6 +235,16 @@ class HotspotTest(unittest.TestCase):
         self.assertIn('8 bis 63', st.fehler)
 
 
+class TaktTest(unittest.TestCase):
+    def test_ruhig_nur_bei_stabilem_wlan(self):
+        l = {'sta': True, 'sta_kanal': 1, 'ap': None}
+        self.assertEqual(h.takt(dict(l), l), h.TAKT_RUHIG)
+        self.assertEqual(h.takt(None, l), h.TAKT)
+        self.assertEqual(h.takt(dict(l, sta_kanal=6), l), h.TAKT)
+        w = dict(l, sta=False)
+        self.assertEqual(h.takt(dict(w), w), h.TAKT)
+
+
 class HotspotSchemaTest(unittest.TestCase):
     def test_pruefung(self):
         from piager.settings import store

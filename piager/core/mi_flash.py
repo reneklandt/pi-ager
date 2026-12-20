@@ -346,14 +346,14 @@ async def flashen(mac, melden):
 AKTIONEN = {'pruefen': pruefen, 'einstellen': einstellen, 'flashen': flashen}
 
 
-def ausfuehren(a):
-    """einen Auftrag im Bluetooth-Dienst ausfuehren (blockiert, bis er fertig ist)"""
+def ausfuehren(a, loop=None):
+    """einen Auftrag im Bluetooth-Dienst ausfuehren (blockiert, bis er fertig ist); loop = Event-Loop des Dienstes"""
     mac, aktion = a['mac'], a['aktion']
 
     def melden(phase, text, fortschritt=None):
         status_schreiben(mac=mac, aktion=aktion, laeuft=True, phase=phase, text=text, fortschritt=fortschritt)
     try:
-        info = asyncio.run(AKTIONEN[aktion](mac, melden))
+        info = (loop.run_until_complete if loop else asyncio.run)(AKTIONEN[aktion](mac, melden))
         text = (info or {}).get('hinweis') or {'pruefen': 'Prüfung fertig', 'einstellen': 'Einstellung übernommen',
                                                 'flashen': 'Fertig'}[aktion]
         status_schreiben(mac=mac, aktion=aktion, laeuft=False, ok=True, phase='fertig', text=text, info=info,

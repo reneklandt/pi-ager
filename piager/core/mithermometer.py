@@ -183,7 +183,7 @@ class Liste:
         self.geschrieben = self.uhr()
 
 
-async def _lauschen(sekunden, rueckruf, alle=None):
+async def _lauschen(sekunden, rueckruf, alle=None, abbruch=None):
     from bleak import BleakScanner
 
     teile = {}                                           # BTHome: Teilpakete je Sensor
@@ -218,6 +218,8 @@ async def _lauschen(sekunden, rueckruf, alle=None):
     try:
         ende = time.monotonic() + sekunden
         while time.monotonic() < ende and not mi_flash.auftrag_wartet():   # Flash-/Einstellauftrag: Adapter frei machen
+            if abbruch and abbruch():
+                break
             await asyncio.sleep(min(1.0, max(0.0, ende - time.monotonic())))
     finally:
         await scanner.stop()
@@ -245,13 +247,70 @@ def suchen(sekunden=30):
         print('Den Namen (z. B. ATC_C4C134) unter Einstellungen → Sensoren → „MiThermometer“ eintragen.')
 
 
+SCAN_DAUER = 1800        # s ununterbrochen suchen (bisher 60 s: jeder Neustart der Suche kostet BlueZ/Kernel Fehler)
+EINSTELLUNG_PRUEFEN = 30 # s - Sensorname/Auswahl geändert?
+FUNKSTILLE = 300         # s ohne Werte vom Sensor: Suche neu starten
+
+
+CONTROLLER_RESET_NACH = 3  # Fehlversuche in Folge, dann den Bluetooth-Controller zurücksetzen
+
+
+def controller_zuruecksetzen(run=None):
+    """Der Bluetooth-Chip des Pi (UART) bleibt gelegentlich im LE-Scan hängen: Kernel „Unable to disable scanning:
+    -16“, BlueZ antwortet dann auf jede Suche „InProgress“ - bis zum Neustart. bluetoothctl power off/on hilft nicht,
+    ein HCI-Reset schon (am Gerät 20.12.2026 so geprüft)."""
+    import shutil
+    import subprocess
+    run = run or subprocess.run
+    if not shutil.which('hciconfig'):
+        log.warning('Bluetooth hängt, hciconfig fehlt - Neustart des Pi hilft')
+        return False
+    try:
+        r = run(['hciconfig', 'hci0', 'reset'], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log.warning('Bluetooth-Controller zurücksetzen: %s', e)
+        return False
+    log.warning('Bluetooth hing - Controller zurückgesetzt (%s)', 'ok' if r.returncode == 0 else r.stderr.strip())
+    time.sleep(3)
+    return r.returncode == 0
+
+
+class _Abbruch:
+    """beendet eine laufende Suche vorzeitig: neuer Suchauftrag, geänderter Sensor oder lange Funkstille"""
+
+    def __init__(self, ziel, suche, uhr=time.time, gesucht=None, suche_bis=None):
+        self.ziel, self.suche, self.uhr = ziel, suche, uhr
+        self.gesucht, self.suche_bis = gesucht or _gesucht, suche_bis or _suche_bis
+        self.beginn = self.geprueft = uhr()
+        self.empfangen = None
+
+    def __call__(self):
+        jetzt = self.uhr()
+        if self.suche_bis() > max(self.suche, jetzt):     # neue Suche angefordert
+            return True
+        if jetzt - self.geprueft >= EINSTELLUNG_PRUEFEN:
+            self.geprueft = jetzt
+            if self.gesucht() != self.ziel:
+                return True
+        if self.ziel and jetzt - max(self.beginn, self.empfangen or 0) >= FUNKSTILLE:
+            return True
+        return False
+
+
 def dienst():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     letzte = {'zeit': 0}
     liste = Liste()
+    # EIN Event-Loop für die ganze Laufzeit: bleak hält je Loop eine D-Bus-Verbindung. Mit asyncio.run() je Suche
+    # blieb jede Minute eine Verbindung offen, und dbus-daemon staute die Bluetooth-Meldungen dafür (>200 MB).
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    abbruch = [None]
 
     def empfangen(mac, w):
         if mac == ziel[0]:
+            if abbruch[0]:
+                abbruch[0].empfangen = time.time()
             w['zeit'] = time.time()
             _schreiben(w)
             if time.time() - letzte['zeit'] > 600:
@@ -264,19 +323,22 @@ def dienst():
     while True:
         a = mi_flash.auftrag_holen()                     # Pruefen, Einstellen, Firmware (Weboberflaeche)
         if a:
-            mi_flash.ausfuehren(a)
+            mi_flash.ausfuehren(a, loop)
             continue
         ziel[0] = _gesucht()
         suche = _suche_bis()
         if not ziel[0] and suche <= time.time():
             time.sleep(3)                                # kein Sensor eingestellt: nur auf Suchauftraege achten
             continue
-        dauer = 60 if ziel[0] else max(1.0, suche - time.time())
+        dauer = SCAN_DAUER if ziel[0] else max(1.0, suche - time.time())
+        if ziel[0] and suche > time.time():
+            dauer = max(1.0, suche - time.time())         # nach einer Suche gleich wieder normal weiter
         liste.suche_bis = suche if suche > time.time() else 0
         liste.fehler = None
         liste.ablegen(sofort=True)
         try:
-            asyncio.run(_lauschen(dauer, empfangen, liste.merken))   # alle 60 s Einstellungen neu lesen
+            abbruch[0] = _Abbruch(ziel[0], suche)
+            loop.run_until_complete(_lauschen(dauer, empfangen, liste.merken, abbruch[0]))
             fehler = 0
         except Exception as e:                           # Bluetooth aus, Adapter belegt ...
             fehler += 1
@@ -289,6 +351,8 @@ def dienst():
                     os.remove(os.path.join(pfade.run(), 'bluetooth_suchen'))
                 except OSError:
                     pass
+            if fehler % CONTROLLER_RESET_NACH == 0:
+                controller_zuruecksetzen()
             time.sleep(min(300, 10 * fehler))
             continue
         if liste.suche_bis and time.time() >= liste.suche_bis:

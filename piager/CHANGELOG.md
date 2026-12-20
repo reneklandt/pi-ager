@@ -2,6 +2,12 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.1 (20.12.2026)
+- Bluetooth (MiThermometer): Der Dienst ließ bei jeder Suche, also jede Minute, eine Verbindung zum System-D-Bus offen. dbus-daemon staute dafür alle Bluetooth-Meldungen aus der Umgebung und belegte nach knapp zwei Tagen über 250 MB, mehr als den halben Arbeitsspeicher des Pi Zero. Jetzt bleibt es bei einer Verbindung
+- Die Suche läuft ununterbrochen statt jede Minute neu zu starten. Sie startet nur neu, wenn der Sensor 5 Minuten nichts sendet, ein anderer Sensor eingestellt oder eine Gerätesuche angefordert wird. Das ständige Starten und Stoppen brachte den Bluetooth-Chip des Pi zum Hängen („Unable to disable scanning“); danach kamen gar keine Werte mehr an
+- Hängt der Bluetooth-Chip trotzdem, setzt der Dienst ihn nach drei Fehlversuchen in Folge selbst zurück (bisher half nur ein Neustart)
+- WLAN-Hotspot-Dienst: prüft bei stabilem WLAN alle 30 statt alle 10 Sekunden und braucht damit rund zwei Drittel weniger Rechenzeit
+
 ## 4.1.3-mod 1.6.0 (20.12.2026)
 - WLAN-Hotspot wie im Original, aber einstellbar (Einstellungen → WLAN → „Hotspot“): „nur ohne WLAN“ (Standard) spannt das Funknetz „pi-ager“ auf, wenn kein WLAN eingerichtet ist oder das bekannte WLAN 2 Minuten weg ist. Die Weboberfläche ist dann unter http://10.0.0.1 erreichbar. Alle 5 Minuten versucht der Pi-Ager, zurück ins WLAN zu kommen, aber nicht, solange jemand am Hotspot hängt und das WLAN außer Reichweite ist. „Dauerhaft“ hält den Hotspot zusätzlich zum WLAN offen; er läuft dann auf dem Kanal des Heimnetzes, weil der WLAN-Chip des Pi nur einen Kanal gleichzeitig kann. Das Original blieb fest auf Kanal 6 und störte so die WLAN-Verbindung
 - Name, Kennwort (Standard 1234567890 wie im Original, die Seite mahnt eine Änderung an) und „Heimnetz und Internet weitergeben“ (Standard aus: Geräte am Hotspot erreichen nur den Pi-Ager) sind einstellbar. Der Zustand des Hotspots steht in Einstellungen → WLAN

@@ -33,7 +33,8 @@ STA_IF = wlan.SCHNITTSTELLE
 AP_IF = 'ap0'
 ADRESSE = '10.0.0.1'
 STANDARD_KANAL = 6
-TAKT = 10                     # s zwischen zwei Prüfungen
+TAKT = 10                     # s zwischen zwei Prüfungen, solange sich etwas tut
+TAKT_RUHIG = 30               # s, wenn das WLAN verbunden ist und sich seit der letzten Prüfung nichts geändert hat
 ERSATZ_NACH = 120             # s ohne WLAN, bis der Ersatz-Hotspot startet
 START_SCHONZEIT = 60          # s nach dem Start des Dienstes (WLAN braucht beim Booten etwas)
 WIEDER_VERSUCH = 300          # s zwischen zwei Versuchen, zurück ins WLAN zu kommen
@@ -348,6 +349,7 @@ def main():
         while True:
             time.sleep(3600)
     st = Steuerung()
+    vorher = None
     while True:
         try:
             e = einstellungen()
@@ -355,7 +357,15 @@ def main():
             zustand_schreiben(st, e, st.lage)
         except Exception:
             log.exception('Hotspot')
-        time.sleep(TAKT)
+        time.sleep(takt(vorher, st.lage))
+        vorher = dict(st.lage)
+
+
+def takt(vorher, lage):
+    """seltener prüfen, wenn alles ruhig ist (jede Prüfung startet nmcli/iw - auf dem Pi Zero spürbar)"""
+    if lage and lage.get('sta') and lage == vorher:
+        return TAKT_RUHIG
+    return TAKT
 
 
 if __name__ == '__main__':
