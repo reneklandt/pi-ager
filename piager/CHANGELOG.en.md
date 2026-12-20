@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.5.9 (2026-12-20)
+- Display: the QR code on the info page points to a configurable address instead of always pi-ager.org (Settings → MQTT, webcam, display → “Display: QR code”, default https://piager.kloudt.de, at most 30 characters)
+
 ## 4.1.3-mod 1.5.8 (2026-12-19)
 - Light and other commands from the display or the web interface take effect immediately: between two control cycles the control service checks for new commands every 0.15 s and runs them right away. Before, they only arrived with the next cycle, up to 5 s later
 

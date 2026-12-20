@@ -535,6 +535,8 @@ GRUPPEN = (
                Feld('display_nacht_bis', 'time', '06:00', 'Display: Nacht bis'),
                Feld('display_schlaf', 'int', 60, 'Display: aus nach', min=0, max=3600, einheit='s',
                     hilfe='Ohne Berührung geht das Display nach dieser Zeit aus (Original 60 s). 0 = bleibt an.'),
+               Feld('display_qr', 'str', 'https://piager.kloudt.de', 'Display: QR-Code',
+                    hilfe='Adresse im QR-Code auf der Info-Seite des Displays (Original: http://pi-ager.org). Höchstens 30 Zeichen, zum Beispiel das Handbuch oder die Adresse der eigenen Weboberfläche. Leer = wie im Original.'),
                Feld('schaltzustand_melden', 'bool', False, 'Schaltzustände melden', experte=True,
                     hilfe='Bei jedem Schaltwechsel eines Relais eine Meldung „Schaltzustand geändert“ auslösen '
                           '(Original GPIO_status_changed). Kanäle unter Benachrichtigungen. Erzeugt viele Meldungen.'),
@@ -734,7 +736,8 @@ _LAYOUT = {
     'anbindung': (
         ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_praefix')),
         ('Nextion-Display', ('display_aktiv', 'display_typ', 'display_werte', 'display_warnen', 'display_hell',
-                             'display_nacht_hell', 'display_nacht_von', 'display_nacht_bis', 'display_schlaf')),
+                             'display_nacht_hell', 'display_nacht_von', 'display_nacht_bis', 'display_schlaf',
+                             'display_qr')),
         ('Webcam', ('webcam_aktiv', 'webcam_art', 'webcam_geraet', 'webcam_adresse', 'webcam_aufloesung',
                     'webcam_licht')),
         ('Meldungen', ('schaltzustand_melden',)),

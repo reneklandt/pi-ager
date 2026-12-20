@@ -8,6 +8,8 @@
 "Display: Abweichung und Störung anzeigen": "Display: show deviation and fault",
 "Display: Temperatur und Feuchte": "Display: temperature and humidity",
 "Display: aus nach": "Display: off after",
+"Display: QR-Code": "Display: QR code",
+"Adresse im QR-Code auf der Info-Seite des Displays (Original: http://pi-ager.org). Höchstens 30 Zeichen, zum Beispiel das Handbuch oder die Adresse der eigenen Weboberfläche. Leer = wie im Original.": "Address in the QR code on the info page of the display (original: http://pi-ager.org). At most 30 characters, for example the manual or the address of your own web interface. Empty = as in the original.",
 "Display: Helligkeit": "Display: brightness",
 "Display: Helligkeit nachts": "Display: brightness at night",
 "Display: Nacht ab": "Display: night from",

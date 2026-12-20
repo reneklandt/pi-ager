@@ -157,3 +157,29 @@ class DisplayTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class QrCodeTest(DisplayTest):
+    """Wunsch 20.12.2026: QR-Code der Info-Seite zeigt auf die eigene Adresse statt pi-ager.org"""
+    def test_info_seite_ueber_menue(self):
+        self.e['anbindung']['display_qr'] = 'https://piager.kloudt.de'
+        self.text()
+        self.d.tippen(2, 5)                                 # Menue -> Info (Thema fridge)
+        self.assertIn(b'page 6\xff\xff\xffqr0.txt="https://piager.kloudt.de"', self.text())
+
+    def test_firmware_wechselt_selbst_und_laenge(self):
+        self.e['anbindung']['display_qr'] = 'https://' + 'x' * 40
+        self.text()
+        self.d.tippen(14, 0)                                # Firmware hat schon Seite 14 gezeigt
+        t = self.text()
+        self.assertIn(b'qr0.txt="https://' + b'x' * 22 + b'"', t)   # auf 30 Zeichen gekuerzt
+
+    def test_andere_seite_und_leer(self):
+        self.e['anbindung']['display_qr'] = ''
+        self.text()
+        self.d.tippen(2, 5)
+        self.assertNotIn(b'qr0.txt', self.text())
+        self.e['anbindung']['display_qr'] = 'https://piager.kloudt.de'
+        self.d._einst = None
+        self.d.wechseln(1)
+        self.assertNotIn(b'qr0.txt', self.text())

@@ -25,6 +25,8 @@ from ..settings import schema, store
 log = logging.getLogger('piager.nextion')
 ENDE = b'\xff\xff\xff'
 DISPLAYS = {1: 'NX3224K028', 2: 'NX3224F028', 3: 'NX3224T028', 4: 'NX3224K024', 5: 'NX3224F024', 6: 'NX3224T024'}
+INFO_SEITEN = (6, 14)                                # Info-Seite mit QR-Code qr0 (Thema fridge/steak)
+QR_MAX = 30                                          # txt_maxl von qr0 in der Firmware
 LICHT_MINUTEN = 10                                   # Original light_timer: 600 s
 ROT = 63488                                          # Nextion RGB565
 WARN_FELDER = (('txt_temp', 't'), ('txt_humid', 'rh'))
@@ -308,9 +310,12 @@ class Display:
 
     # ---- Bedienung
     def tippen(self, seite, komp):
-        if seite != self.seite:                         # Firmware hat selbst die Seite gewechselt
+        gewechselt = seite != self.seite
+        if gewechselt:                                  # Firmware hat selbst die Seite gewechselt
             self._rot = {x for x in self._rot if x[0] != seite}
         self.seite = seite
+        if gewechselt:
+            self.qr_setzen()
         aktion = TASTEN.get((seite, komp))
         if seite in (0, 8) and not aktion:              # Startbild: weiter zur Hauptseite
             self.wechseln(1 if seite == 0 else 9)
@@ -358,9 +363,19 @@ class Display:
         self.v.setze('n_mod.val', mod)
         self.befehl('sollwerte', soll_temperatur=t, soll_feuchte=rh, modus=mod)
 
+    def qr_setzen(self):
+        """Info-Seiten 6/14: QR-Code qr0 zeigt in der Firmware fest auf http://pi-ager.org - eigene Adresse
+        setzen (Wunsch 20.12.2026). Die Firmware laedt den Text bei jedem Seitenaufruf neu, daher je Aufruf."""
+        if self.seite not in INFO_SEITEN:
+            return
+        url = (self.anbindung().get('display_qr') or '').strip()[:QR_MAX]
+        if url:
+            self.v.setze('qr0.txt', url)
+
     def wechseln(self, seite):
         self.v.senden(f'page {seite}')
         self.seite = seite
+        self.qr_setzen()
         self._rot = {x for x in self._rot if x[0] != seite}     # Seitenwechsel laedt die Firmware-Farben neu
 
     def aktualisieren(self):
