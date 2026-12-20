@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.3 (20.12.2026)
+- Die Weboberfläche zeigt das Pi-Ager-Logo als Symbol im Browser-Tab, in Lesezeichen und auf dem Startbildschirm von Handy und Tablet (bisher kein Symbol). `/favicon.ico` ist ohne Anmeldung abrufbar
+
 ## 4.1.3-mod 1.6.2 (20.12.2026)
 - install.sh entschlackt das Betriebssystem für den Pi Zero 2 W (abschaltbar mit `--ohne-entschlacken`):
   - Aus: tägliches Laden der Paketlisten (ca. 150 MB, minutenlang Volllast; nur wenn keine automatischen Updates eingerichtet sind), Handbuch-Index, e2scrub, pNFS-Blocklayout, Bluetooth-Mediensteuerung, cloud-init nach der Ersteinrichtung

@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.3 (2026-12-20)
+- The web interface shows the Pi-Ager logo as icon in the browser tab, in bookmarks and on the home screen of phones and tablets (previously no icon). `/favicon.ico` is available without login
+
 ## 4.1.3-mod 1.6.2 (2026-12-20)
 - install.sh slims down the operating system for the Pi Zero 2 W (can be skipped with `--ohne-entschlacken`):
   - Off: daily download of the package lists (about 150 MB, minutes of full load; only when no automatic updates are set up), manual page index, e2scrub, pNFS block layout, Bluetooth media control, cloud-init after the first setup

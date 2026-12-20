@@ -21,8 +21,8 @@ import sys
 import time
 import zipfile
 
-from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file, session,
-                   url_for)
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file,
+                   send_from_directory, session, url_for)
 
 from . import auth, changelog, sprache, webcam
 from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, verlauf
@@ -381,6 +381,12 @@ def erzeugen():
     def abmelden():
         session.clear()
         return redirect(url_for('uebersicht'))
+
+    @app.route('/favicon.ico')
+    def favicon():
+        # Browser fragen /favicon.ico ohne Anmeldung ab; Logo des Pi-Ager
+        return send_from_directory(os.path.join(app.static_folder, 'icon'), 'favicon.ico',
+                                   mimetype='image/vnd.microsoft.icon', max_age=7 * 86400)
 
     # ------------------------------------------------------------ Anzeige
     @app.route('/')

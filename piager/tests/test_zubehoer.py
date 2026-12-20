@@ -474,3 +474,43 @@ class WebZubehoerTest(unittest.TestCase):
         self.assertEqual(r.status_code, 302)
         s = self.c.get('/system').get_data(as_text=True)
         self.assertIn('Neue Version 4.1.3-mod 9.1 verfügbar', s)
+
+
+class FaviconTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.alt = {k: os.environ.get(k) for k in ('PIAGER_ETC', 'PIAGER_VAR', 'PIAGER_RUN', 'PIAGER_HARDWARE')}
+        for k in ('ETC', 'VAR', 'RUN'):
+            os.environ['PIAGER_' + k] = os.path.join(self.tmp.name, k.lower())
+        os.environ['PIAGER_HARDWARE'] = 'sim'
+        try:
+            from piager.web import app as webapp, auth
+        except ImportError:
+            self.skipTest('flask fehlt')
+        auth.passwort_setzen('testpasswort123')
+        self.c = webapp.erzeugen().test_client()
+
+    def tearDown(self):
+        for k, v in self.alt.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.tmp.cleanup()
+
+    def test_favicon_ohne_anmeldung(self):
+        r = self.c.get('/favicon.ico')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.data.startswith(b'\x00\x00\x01\x00'))
+        r.close()
+        for n in ('icon-192.png', 'apple-touch-icon.png', 'icon-32.png'):
+            r = self.c.get('/static/icon/' + n)
+            self.assertEqual(r.status_code, 200, n)
+            self.assertTrue(r.data.startswith(b'\x89PNG'), n)
+            r.close()
+
+    def test_anmeldeseite_verweist_auf_icon(self):
+        html = self.c.get('/anmelden').get_data(as_text=True)
+        self.assertIn('/static/icon/favicon.ico', html)
+        self.assertIn('apple-touch-icon', html)
+        self.assertNotIn('href="data:,"', html)

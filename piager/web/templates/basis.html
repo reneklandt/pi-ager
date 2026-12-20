@@ -6,7 +6,9 @@
 <meta name="csrf" content="{{ csrf }}">
 <title>{% block titel %}Pi-Ager{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
-<link rel="icon" href="data:,">
+<link rel="icon" href="{{ url_for('static', filename='icon/favicon.ico') }}" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='icon/icon-192.png') }}" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icon/apple-touch-icon.png') }}">
 </head>
 <body class="{% block koerper %}{% endblock %}">
 {% block kopf %}
