@@ -4,6 +4,7 @@
 #   sudo ./install.sh                 Installation, Weboberflaeche auf Port 80 (ersetzt lighttpd des Originals)
 #   sudo ./install.sh --port 8080     Weboberflaeche auf 8080, lighttpd/Original-Oberflaeche bleibt auf 80
 #   Optionen: --sim (ohne Hardware, Schrankmodell)  --ohne-apt  --ohne-pip  --kein-systemd  --ohne-boot
+#             --ohne-entschlacken (Betriebssystem unverändert lassen, siehe 1c)
 #             --neustart (bei geaenderter Boot-Konfiguration am Ende neu starten)  --ja (ohne Rueckfrage)
 #
 # Geht auf einem frischen Raspberry Pi OS (Lite, Bookworm oder Trixie) ebenso wie neben einem Pi-Ager-Image.
@@ -13,6 +14,10 @@
 #      i2c-tools, fswebcam, nfs-common (optional von Hand: ffmpeg für RTSP-Kameras)
 #   1b. Boot-Konfiguration wie das Pi-Ager-Image: Sensorbus 3 (GPIO 17/27), SPI1 fuer den MCP3204 (Fleischfuehler),
 #      serielle Schnittstelle fuer das Nextion-Display (ohne Konsole) - vorher gesichert, wirkt nach Neustart
+#   1c. Betriebssystem entschlacken (Pi Zero 2 W mit 512 MB): taegliches Laden der Paketlisten, Handbuch-Index,
+#      e2scrub, pNFS-Blocklayout und Bluetooth-Mediensteuerung aus (nur, was ungenutzt ist); Ton aus, Grafikspeicher
+#      (CMA) 64 MB statt 256 MB, Kamera-Erkennung aus wenn keine Kamera da ist; Systemprotokoll dauerhaft (20 MB);
+#      cloud-init nach der Ersteinrichtung aus. Gemerkt in /opt/piager/entschlackt, Rueckweg deinstallieren.sh
 #   2. Datensicherung: /etc/pi-ager, /var/lib/pi-ager, alte Datenbank /var/www/config/pi-ager.sqlite3
 #   3. Programm nach /opt/piager/releases/<version>, Python-Umgebung /opt/piager/venv
 #   4. Einstellungen aus der alten Datenbank uebernehmen (nur wenn noch keine settings.json existiert)
@@ -25,7 +30,7 @@ QUELLE=$(cd "$(dirname "$0")" && pwd)
 VERSION=$(cat "$QUELLE/piager/VERSION")
 BASIS=/opt/piager
 ALTE_DB=/var/www/config/pi-ager.sqlite3
-PORT=""; SIM=0; APT=1; PIP=1; SYSTEMD=1; JA=0; BOOT=1; NEUSTART=0; BOOT_GEAENDERT=0
+PORT=""; SIM=0; APT=1; PIP=1; SYSTEMD=1; JA=0; BOOT=1; NEUSTART=0; BOOT_GEAENDERT=0; SCHLANK=1
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -35,9 +40,10 @@ while [ $# -gt 0 ]; do
     --ohne-pip) PIP=0 ;;
     --kein-systemd) SYSTEMD=0 ;;
     --ohne-boot) BOOT=0 ;;
+    --ohne-entschlacken) SCHLANK=0 ;;
     --neustart) NEUSTART=1 ;;
     --ja|-y) JA=1 ;;
-    -h|--help) sed -n 2,24p "$0"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 0 ;;
     *) echo "Unbekannte Option: $1"; exit 2 ;;
   esac
   shift
@@ -138,6 +144,59 @@ dtoverlay=miniuart-bt"
   done
   # Webcam (video) und Display (dialout) fuer die Dienste unter www-data
   for gr in video dialout; do getent group $gr >/dev/null && usermod -aG $gr www-data 2>/dev/null || true; done
+fi
+
+# ---------------------------------------------------------------- 1c. Betriebssystem entschlacken
+if [ $SCHLANK = 1 ] && [ $SIM = 0 ] && [ $SYSTEMD = 1 ]; then
+  schritt "Betriebssystem entschlacken (--ohne-entschlacken lässt es)"
+  mkdir -p /opt/piager
+  MERKER=/opt/piager/entschlackt; touch $MERKER
+  merken() { grep -qx "$1" $MERKER || echo "$1" >> $MERKER; }
+  aus() {   # Timer/Dienst abschalten, nur wenn er eingeschaltet ist
+    if systemctl is-enabled "$1" >/dev/null 2>&1; then
+      systemctl disable --now "$1" >/dev/null 2>&1 && merken "$1" && echo "    aus: $1"
+    fi
+  }
+  # apt-daily laedt jeden Tag ~150 MB Paketlisten (minutenlang Volllast) - nur sinnvoll mit unattended-upgrades
+  if ! dpkg -s unattended-upgrades >/dev/null 2>&1; then aus apt-daily.timer; aus apt-daily-upgrade.timer; fi
+  aus man-db.timer
+  aus e2scrub_all.timer                       # prueft nur LVM-Volumes
+  aus nfs-blkmap.service                      # pNFS-Blocklayout, die NFS-Sicherung braucht es nicht
+  if [ -f /etc/cron.d/e2scrub_all ]; then     # cron ignoriert Dateien mit Punkt im Namen
+    mv /etc/cron.d/e2scrub_all /etc/cron.d/e2scrub_all.vor-piager && merken cron:e2scrub_all && echo "    aus: cron e2scrub_all"
+  fi
+  if [ -f /usr/lib/systemd/user/mpris-proxy.service ] && systemctl --global is-enabled mpris-proxy.service >/dev/null 2>&1; then
+    systemctl --global disable mpris-proxy.service >/dev/null 2>&1 && merken user:mpris-proxy.service && echo "    aus: mpris-proxy (Bluetooth-Mediensteuerung)"
+  fi
+  # cloud-init hat seine Arbeit (Benutzer, WLAN, SSH aus dem Imager) beim ersten Start erledigt
+  if [ -d /etc/cloud ] && [ ! -e /etc/cloud/cloud-init.disabled ]; then
+    touch /etc/cloud/cloud-init.disabled && merken cloud-init && echo "    aus: cloud-init (nach der Ersteinrichtung)"
+  fi
+  # Systemprotokoll dauerhaft, damit nach einem Absturz etwas zu sehen ist (Raspberry Pi OS: nur im RAM)
+  if [ ! -f /etc/systemd/journald.conf.d/90-piager.conf ]; then
+    mkdir -p /etc/systemd/journald.conf.d /var/log/journal
+    printf '# Pi-Ager (install.sh): Protokoll dauerhaft, hoechstens 20 MB auf der SD-Karte\n[Journal]\nStorage=persistent\nSystemMaxUse=20M\n' \
+      > /etc/systemd/journald.conf.d/90-piager.conf
+    systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
+    systemctl restart systemd-journald && merken journald && echo "    Systemprotokoll dauerhaft (höchstens 20 MB)"
+  fi
+  # Boot: Ton aus (der Summer haengt an GPIO), Grafikspeicher 64 MB (kein Bildschirm am Schrank), Kamera-Erkennung
+  # nur aus, wenn keine Kamera da ist (Webcam „picam“ braucht sie)
+  if [ $BOOT = 1 ] && [ -f $BOOTDIR/config.txt ]; then
+    VORHER=$(md5sum < $BOOTDIR/config.txt)
+    cp -p $BOOTDIR/config.txt "$BOOTDIR/config.txt.vor-entschlacken-$(date +%Y%m%d%H%M%S)"
+    sed -i -E 's/^dtparam=audio=on$/dtparam=audio=off/; s/^dtoverlay=vc4-kms-v3d$/dtoverlay=vc4-kms-v3d,cma-64/' $BOOTDIR/config.txt
+    KAMERAS=$(command -v rpicam-hello >/dev/null && timeout 20 rpicam-hello --list-cameras 2>&1 || true)
+    if grep -q '^camera_auto_detect=1' $BOOTDIR/config.txt && [[ "$KAMERAS" == *"No cameras available"* ]]; then
+      sed -i 's/^camera_auto_detect=1$/camera_auto_detect=0/' $BOOTDIR/config.txt
+    fi
+    if [ "$(md5sum < $BOOTDIR/config.txt)" != "$VORHER" ]; then
+      merken boot && BOOT_GEAENDERT=1
+      echo "    config.txt: Ton aus, Grafikspeicher 64 MB, Kamera-Erkennung aus (falls keine Kamera) - wirkt nach Neustart"
+    else
+      rm -f "$(ls -t $BOOTDIR/config.txt.vor-entschlacken-* | head -1)"
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------- 2. Datensicherung

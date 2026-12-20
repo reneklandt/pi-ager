@@ -2,6 +2,13 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.2 (20.12.2026)
+- install.sh entschlackt das Betriebssystem für den Pi Zero 2 W (abschaltbar mit `--ohne-entschlacken`):
+  - Aus: tägliches Laden der Paketlisten (ca. 150 MB, minutenlang Volllast; nur wenn keine automatischen Updates eingerichtet sind), Handbuch-Index, e2scrub, pNFS-Blocklayout, Bluetooth-Mediensteuerung, cloud-init nach der Ersteinrichtung
+  - Ton aus, Grafikspeicher 64 statt 256 MB, Kamera-Erkennung aus, wenn keine Kamera da ist
+  - Systemprotokoll dauerhaft (höchstens 20 MB), damit Fehler auch nach einem Neustart nachvollziehbar sind
+- deinstallieren.sh nimmt das zurück und baut auch den Hotspot-Dienst piager-wlan (1.6.0) ab, den es bisher vergaß
+
 ## 4.1.3-mod 1.6.1 (20.12.2026)
 - Bluetooth (MiThermometer): Der Dienst ließ bei jeder Suche, also jede Minute, eine Verbindung zum System-D-Bus offen. dbus-daemon staute dafür alle Bluetooth-Meldungen aus der Umgebung und belegte nach knapp zwei Tagen über 250 MB, mehr als den halben Arbeitsspeicher des Pi Zero. Jetzt bleibt es bei einer Verbindung
 - Die Suche läuft ununterbrochen statt jede Minute neu zu starten. Sie startet nur neu, wenn der Sensor 5 Minuten nichts sendet, ein anderer Sensor eingestellt oder eine Gerätesuche angefordert wird. Das ständige Starten und Stoppen brachte den Bluetooth-Chip des Pi zum Hängen („Unable to disable scanning“); danach kamen gar keine Werte mehr an
