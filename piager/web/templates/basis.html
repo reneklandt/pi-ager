@@ -36,7 +36,7 @@
 {% block inhalt %}{% endblock %}
 </main>
 {% block unten %}{% endblock %}
-<footer class="fuss">Pi-Ager <a href="{{ url_for('versionsgeschichte') }}" title="Versionsgeschichte">{{ VERSION_ANZEIGE }}</a> · Original: <a href="https://github.com/Tronje-the-Falconer/Pi-Ager" target="_blank" rel="noopener">Pi-Ager-Team</a> (GPL v3) · MOD: René Klandt · <a href="{{ url_for('ueber') }}">Über</a>
+<footer class="fuss">Pi-Ager <a href="{{ url_for('versionsgeschichte') }}" title="Versionsgeschichte">{{ VERSION_ANZEIGE }}</a> · Original: <a href="https://github.com/Tronje-the-Falconer/Pi-Ager" target="_blank" rel="noopener">Pi-Ager-Team</a> (GPL v3) · <span id="osterei">MOD</span>: René Klandt · <a href="{{ url_for('ueber') }}">Über</a>
   <label class="layout-wahl">· Layout auf diesem Gerät <select id="layout-geraet" aria-label="Layout auf diesem Gerät">
     <option value="">wie eingestellt</option>{% for w, t in LAYOUTS %}<option value="{{ w }}" {{ 'selected' if request.cookies.get('layout') == w }}>{{ t.split(' (')[0] }}</option>{% endfor %}
   </select></label>
@@ -45,6 +45,7 @@
   </select></label></footer>
 <script src="{{ url_for('sprache_js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='spiel.js') }}" defer></script>
 {% block skript %}{% endblock %}
 </body>
 </html>

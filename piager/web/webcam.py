@@ -24,6 +24,8 @@ import urllib.request
 
 from flask import Response, send_file
 
+from piager.core.benachrichtigung import kennung
+
 _lock = threading.Lock()
 PLATZHALTER = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#333"/>'
                '<text x="320" y="170" fill="#ddd" font-family="sans-serif" font-size="26" text-anchor="middle">{}</text>'
@@ -108,7 +110,8 @@ def _url(einst, ziel):
         return 'Adresse fehlt', 'http://… oder https://…'
     t = urllib.parse.urlsplit(adresse)
     anfrage = urllib.request.Request(urllib.parse.urlunsplit((t.scheme, t.hostname + (f':{t.port}' if t.port else ''),
-                                                               t.path, t.query, '')))
+                                                               t.path, t.query, '')),
+                                     headers={'User-Agent': kennung()})
     if t.username:
         import base64
         anfrage.add_header('Authorization', 'Basic ' + base64.b64encode(

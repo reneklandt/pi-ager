@@ -109,7 +109,7 @@ class VersandTest(unittest.TestCase):
         antwort.__enter__.return_value.read.return_value = b'{"status": "ok"}'
         with mock.patch('urllib.request.urlopen', return_value=antwort) as u:
             bn.monitor64_senden({'monitor64_url': 'http://n/api/push/x'}, 'down', 'Temperatur zu hoch')
-        self.assertEqual(u.call_args[0][0], 'http://n/api/push/x?status=down&msg=Temperatur+zu+hoch')
+        self.assertEqual(u.call_args[0][0].full_url, 'http://n/api/push/x?status=down&msg=Temperatur+zu+hoch')
 
     def test_email_587_starttls(self):
         with mock.patch('smtplib.SMTP') as smtp:

@@ -99,7 +99,9 @@ if (spracheWahl) spracheWahl.addEventListener('change', () => {
 // Schaltzustand von Licht, UV und Umluft live (Einstellungen → Betrieb und Licht und UV)
 const liveFelder = document.querySelectorAll('[data-live]');
 if (liveFelder.length) {
+  let liveWartet = false;
   const liveLaden = async () => {
+    if (document.hidden) { liveWartet = true; return; }   // verdeckter Tab: pausieren
     try {
       const z = await (await fetch('/api/zustand', {cache: 'no-store'})).json();
       const r = z.relais || {}, hand = z.handbetrieb || {};
@@ -110,6 +112,9 @@ if (liveFelder.length) {
     } catch (e) { /* Regeldienst antwortet nicht */ }
     setTimeout(liveLaden, 5000);
   };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && liveWartet) { liveWartet = false; liveLaden(); }
+  });
   liveLaden();
 }
 

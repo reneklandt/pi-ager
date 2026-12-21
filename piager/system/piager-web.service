@@ -12,7 +12,7 @@ SupplementaryGroups=systemd-journal video
 Environment=PIAGER_PORT=80
 EnvironmentFile=-/opt/piager/umgebung
 WorkingDirectory=/opt/piager/aktuell
-ExecStart=/opt/piager/venv/bin/python -m gunicorn --chdir /opt/piager/aktuell --workers 1 --threads 8 --bind 0.0.0.0:${PIAGER_PORT} --access-logfile - piager.web.app:erzeugen()
+ExecStart=/opt/piager/venv/bin/python -m gunicorn --chdir /opt/piager/aktuell --workers 1 --threads 8 --bind 0.0.0.0:${PIAGER_PORT} piager.web.app:erzeugen()
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 UMask=0002

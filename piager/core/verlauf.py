@@ -4,6 +4,7 @@ import contextlib
 import os
 import shutil
 import sqlite3
+import threading
 import time
 
 from . import pfade
@@ -20,6 +21,8 @@ def maske(relais):
 class Verlauf:
     def __init__(self, pfad=None):
         self.pfad = pfad or pfade.datei(pfade.var(), 'verlauf.sqlite3')
+        self._schreiber = None             # dauerhafte Verbindung nur fuer speichern() (Regeldienst)
+        self._schreiber_sperre = threading.Lock()
         with self._db() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS messwerte (
                 zeit INTEGER PRIMARY KEY, t REAL, rh REAL, t_aussen REAL, rh_aussen REAL,
@@ -42,13 +45,44 @@ class Verlauf:
         db = sqlite3.connect(self.pfad, timeout=10)
         try:
             db.execute('PRAGMA journal_mode=WAL')
+            db.execute('PRAGMA synchronous=NORMAL')   # WAL: fsync nur beim Checkpoint, Daten bleiben konsistent
             with db:
                 yield db
         finally:
             db.close()
 
+    def _schreibverbindung(self):
+        """Der Regeldienst schreibt alle paar Sekunden. Eine dauerhafte Verbindung haelt die WAL-Datei offen:
+        so gibt es nicht bei jedem Schliessen einen Checkpoint mit fsync (spart Schreibzugriffe auf der SD-Karte)."""
+        if self._schreiber is None:
+            db = sqlite3.connect(self.pfad, timeout=10, check_same_thread=False)
+            db.execute('PRAGMA journal_mode=WAL')
+            db.execute('PRAGMA synchronous=NORMAL')
+            self._schreiber = db
+        return self._schreiber
+
+    def schliessen(self):
+        with self._schreiber_sperre:
+            if self._schreiber is not None:
+                self._schreiber.close()
+                self._schreiber = None
+
     def speichern(self, zeit, werte, relais):
-        with self._db() as db:
+        with self._schreiber_sperre:
+            neu = self._schreiber is None
+            try:
+                self._speichern(self._schreibverbindung(), zeit, werte, relais)
+            except sqlite3.Error:
+                if self._schreiber is not None:   # Verbindung verwerfen, naechster Aufruf oeffnet neu
+                    self._schreiber.close()
+                    self._schreiber = None
+                raise
+        if neu:
+            self._gruppe_schreiben()             # -wal/-shm entstehen jetzt und bleiben: Weboberflaeche muss sie nutzen
+
+    @staticmethod
+    def _speichern(db, zeit, werte, relais):
+        with db:
             db.execute('INSERT OR REPLACE INTO messwerte (zeit, t, rh, t_aussen, rh_aussen, soll_t, soll_rh, relais, '
                        'waage1, waage2, fleisch1, fleisch2, fleisch3, fleisch4) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                        (int(zeit), werte.get('t'), werte.get('rh'), werte.get('t_aussen'), werte.get('rh_aussen'),

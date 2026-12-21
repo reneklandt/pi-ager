@@ -8,6 +8,7 @@ nie aufhaelt. Zugangsdaten stehen nur in /etc/pi-ager/settings.json (Rechte 0660
 """
 import json
 import logging
+import os
 import queue
 import smtplib
 import socket
@@ -23,6 +24,18 @@ log = logging.getLogger('piager.benachrichtigung')
 
 TIMEOUT = 15          # s je Versand
 SPERRE = 60           # s: dasselbe Ereignis mit demselben Zustand hoechstens einmal pro Minute
+
+
+def kennung():
+    """User-Agent fuer ausgehende Anfragen: Cloudflare & Co. sperren den Standard „Python-urllib“"""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'VERSION')) as f:
+            return f'Pi-Ager/{f.read().strip()}'
+    except OSError:
+        return 'Pi-Ager'
+
+
+KOPF = {'User-Agent': kennung()}
 
 # (art, Name, Original-Ereignis) - Reihenfolge = Anzeige
 EREIGNISSE = (
@@ -156,7 +169,7 @@ def email_senden(b, betreff, text):
 
 def _post(url, felder):
     daten = urllib.parse.urlencode(felder).encode()
-    with urllib.request.urlopen(urllib.request.Request(url, daten), timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, daten, KOPF), timeout=TIMEOUT) as r:
         antwort = json.loads(r.read().decode() or '{}')
     return antwort
 
@@ -180,7 +193,7 @@ def telegram_senden(b, betreff, text):
 
 
 def _json_post(url, daten, kopf):
-    anfrage = urllib.request.Request(url, json.dumps(daten).encode(), {'Content-Type': 'application/json', **kopf})
+    anfrage = urllib.request.Request(url, json.dumps(daten).encode(), {'Content-Type': 'application/json', **KOPF, **kopf})
     with urllib.request.urlopen(anfrage, timeout=TIMEOUT) as r:
         return json.loads(r.read().decode() or '{}')
 
@@ -208,7 +221,7 @@ def monitor64_senden(b, status, text):
     if not url.startswith(('http://', 'https://')) or '/push/' not in url:
         raise ValueError('Monitor64: Push-Adresse muss …/api/push/<Token> lauten')
     url += ('&' if '?' in url else '?') + urllib.parse.urlencode({'status': status, 'msg': text[:200]})
-    with urllib.request.urlopen(url, timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=KOPF), timeout=TIMEOUT) as r:
         a = json.loads(r.read().decode() or '{}')
     if a.get('status') != 'ok':
         raise ValueError(f"Monitor64: {a.get('error') or 'abgelehnt'}")
@@ -304,6 +317,7 @@ class Bote:
         self._m64 = None                   # (status, Ereignisse) zuletzt an Monitor64
         self._m64_zeit = -1e9
         self._m64_pause = 2
+        self._m64_fehler = None            # letzter Fehlertext: gleicher Fehler wird nur einmal protokolliert
 
     def melden(self, einst, art, text, behoben=False):
         """einst: komplette Einstellungen. Gibt das Summermuster zurueck ('' / 'kurz' / 'lang' / 'dauernd')."""
@@ -381,9 +395,15 @@ class Bote:
             else:
                 monitor64_senden(b, status, text)
             self.status['monitor64'] = {'zeit': self.uhr(), 'ok': True, 'fehler': ''}
+            if self._m64_fehler:
+                log.info('Monitor64 wieder erreichbar')
+            self._m64_fehler = None
         except Exception as e:
-            self.status['monitor64'] = {'zeit': self.uhr(), 'ok': False, 'fehler': _fehlertext(e)}
-            log.warning('Monitor64 fehlgeschlagen: %s', _fehlertext(e))
+            fehler = _fehlertext(e)
+            self.status['monitor64'] = {'zeit': self.uhr(), 'ok': False, 'fehler': fehler}
+            if fehler != self._m64_fehler:      # nicht jede Minute dieselbe Zeile ins Journal (SD-Karte)
+                log.warning('Monitor64 fehlgeschlagen: %s (weitere gleiche Fehler werden nicht protokolliert)', fehler)
+            self._m64_fehler = fehler
             self._m64 = None                    # nach einer Minute erneut versuchen
             self._m64_pause = 60
 

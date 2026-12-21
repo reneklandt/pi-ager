@@ -2,6 +2,15 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.7.2 (21.12.2026)
+- Fewer writes to the SD card (so far about 2 GB a day while idle):
+  - The web interface no longer writes every page request to the system journal, only errors. With the overview open that was more than 200 lines an hour
+  - The control service keeps its connection to the readings database open and writes with `synchronous=NORMAL` (WAL). So far every save forced a sync with the card on closing. A power cut loses at most the last reading, the database stays intact
+  - If the Monitor64 push keeps failing the same way, the error is logged once instead of every minute. Reachable again is logged once as well
+- Outgoing requests (Monitor64, Gotify, Pushover, Telegram, webcam) identify as `Pi-Ager/<version>`. Cloudflare rejected the former default “Python-urllib” with 403
+- The overview and live displays stop polling while the tab is hidden and update at once when you come back
+- Easter egg: a small game in the web interface. How to find it is not told here
+
 ## 4.1.3-mod 1.7.1 (21.12.2026)
 - Webcam enlarged like the pictures in the manual: the large picture lies over the dimmed page. A click anywhere (beside it or on the picture), ✕ at the top right, Esc or the back button close it, and the page stays where it was. So far the picture almost filled the black screen, and a click on the picture did nothing
 - Database: “1 row” for a single result row

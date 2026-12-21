@@ -848,6 +848,7 @@ class Dienst:
             self.zub.beenden()
             self.benachrichtigen('ende', 'Regeldienst beendet')
             self.bote.warten(8)
+            self.verlauf.schliessen()
             self.hw.schliessen()
             log.info('Regeldienst beendet')
 

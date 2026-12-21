@@ -1903,6 +1903,12 @@
 ]
 ],
 "js": {
+"Fliegenjagd im Reifeschrank": "Fly hunt in the curing chamber",
+"Fliegen antippen, bevor sie die Salami erreichen. Goldene Fliegen zählen 5 Punkte.": "Tap the flies before they reach the salami. Golden flies count 5 points.",
+"Punkte {p} · Leben {l} · Rekord {r}": "Score {p} · Lives {l} · Record {r}",
+"Verschimmelt!": "Gone mouldy!",
+"{p} Fliegen erwischt – Rekord {r}": "{p} flies caught – record {r}",
+"Tippen für ein neues Spiel": "Tap for a new game",
 "Schließen": "Close",
 "CPU": "CPU",
 "RAM": "RAM",

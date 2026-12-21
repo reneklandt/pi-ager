@@ -2,6 +2,15 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.7.2 (21.12.2026)
+- Weniger Schreibzugriffe auf die SD-Karte (im Leerlauf bisher rund 2 GB am Tag):
+  - Die Weboberfläche schreibt nicht mehr jeden Seitenabruf ins Systemprotokoll, nur noch Fehler. Bei offener Übersicht waren das über 200 Zeilen pro Stunde
+  - Der Regeldienst hält die Verbindung zur Messwert-Datenbank offen und schreibt mit `synchronous=NORMAL` (WAL). Bisher erzwang jede Speicherung beim Schließen einen Abgleich mit der Karte. Bei einem Stromausfall geht höchstens die letzte Messung verloren, die Datenbank bleibt heil
+  - Scheitert die Monitor64-Meldung immer gleich, steht der Fehler nur einmal im Protokoll statt jede Minute. Wieder erreichbar wird ebenfalls einmal vermerkt
+- Ausgehende Anfragen (Monitor64, Gotify, Pushover, Telegram, Webcam) melden sich als `Pi-Ager/<Version>`. Cloudflare wies die bisherige Standardkennung „Python-urllib“ mit 403 ab
+- Übersicht und Live-Anzeigen fragen nicht mehr ab, solange der Tab verdeckt ist, und aktualisieren sofort beim Zurückkehren
+- Osterei: ein kleines Spiel in der Weboberfläche. Wie man es findet, bleibt hier ungesagt
+
 ## 4.1.3-mod 1.7.1 (21.12.2026)
 - Webcam groß wie die Bilder im Handbuch: Das vergrößerte Bild liegt über der abgedunkelten Seite. Ein Klick irgendwohin (daneben oder aufs Bild), ✕ oben rechts, Esc oder die Zurück-Taste schließen es, die Seite bleibt an derselben Stelle. Bisher füllte das Bild den schwarzen Bildschirm fast ganz, und ein Klick aufs Bild tat nichts
 - Datenbank: bei einer Ergebniszeile „1 Zeile“

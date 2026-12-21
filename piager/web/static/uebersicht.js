@@ -203,7 +203,10 @@ async function laden() {
     if (!liste.length) { const li = document.createElement('li'); li.className = 'leise'; li.textContent = T('keine'); ml.append(li); }
   }
 }
-laden(); setInterval(laden, 3000);
+laden();
+// verdeckter Tab: keine Abfragen (spart Last und Protokoll), beim Zurückkehren sofort aktualisieren
+setInterval(() => { if (!document.hidden) laden(); }, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) laden(); });
 const wc = document.getElementById('webcam'), wcn = document.getElementById('webcam-neu');
 // Das letzte Bild bleibt stehen (Wunsch 18.12.2026); „Neues Bild“ nimmt auf, bei Fehler bleibt das alte Bild.
 const wci = document.getElementById('webcam-info');
