@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.1 (21.12.2026)
+- Settings: the help “i” always sits right after the field name, even when the name wraps. So far it slipped onto its own line or to the right edge for long names
+
 ## 4.1.3-mod 1.8.0 (21.12.2026)
 - Clearer settings:
   - New start page with tiles per area (control, equipment, notifications and data, system). For accessories the tile shows whether it is on or off

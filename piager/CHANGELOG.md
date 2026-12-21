@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.1 (21.12.2026)
+- Einstellungen: Das „i“ für die Hilfe steht immer direkt hinter dem Namen des Felds, auch wenn der Name umbricht. Bisher rutschte es bei langen Namen allein in die nächste Zeile oder an den rechten Rand
+
 ## 4.1.3-mod 1.8.0 (21.12.2026)
 - Einstellungen übersichtlicher:
   - Neue Startseite mit Kacheln je Bereich (Regelung, Ausstattung, Meldungen und Daten, System). Bei Zubehör steht auf der Kachel, ob es an oder aus ist
