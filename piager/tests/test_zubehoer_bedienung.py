@@ -183,7 +183,7 @@ class BluetoothTest(unittest.TestCase):
             l.merken('A4:C1:38:5E:21:7B', 'ATC_5E217B', -60, {'temperatur': 6.4, 'feuchte': 71.2})
             l.ablegen(sofort=True)
             store.aendern({'sensoren': {'aussen': 'aus'}})
-            html = u.c.get('/system').get_data(as_text=True)
+            html = u.c.get('/einstellungen/sensoren').get_data(as_text=True)
             self.assertIn('ATC_5E217B', html)
             self.assertIn('id="bt-suchen"', html)
             r = u.c.post('/system/bluetooth/suchen', json={}, headers={'X-CSRF': 'x'})
@@ -214,7 +214,7 @@ class WaagenWizardTest(unittest.TestCase):
                     self.assertIn('<h2>Waage 2</h2>', html)          # laufende Waage 2 auch ohne Angabe
             finally:
                 austausch.zustand_lesen = echt
-            self.assertIn('Waagen-Wizard starten', u.c.get('/system').get_data(as_text=True))
+            self.assertIn('Waagen-Wizard starten', u.c.get('/einstellungen/waagen').get_data(as_text=True))
 
     def test_display_typ_wechseln(self):
         from piager.settings import store

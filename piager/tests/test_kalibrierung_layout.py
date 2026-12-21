@@ -258,7 +258,7 @@ class LayoutTest(unittest.TestCase):
                'heiztest': {'ziel': 15.0, 'dauer_min': 10.0, 'rate': 0.3, 'nachlauf': 0.5, 'status': 'fertig'},
                'startwerte': {'temperatur': {'10': {'kuehlen_aus': 0.4}}, 'feuchte': {'bef_aus@10': 2.4}}}
         austausch.zustand_schreiben({'zeit': 0, 'schrankkalibrierung': {'aktiv': False, 'ergebnis': erg}})
-        seite = self.c.get('/system').get_data(as_text=True)
+        seite = self.c.get('/einstellungen/kalibrierung').get_data(as_text=True)
         self.assertIn('Schrank kalibrieren', seite)
         self.assertIn('0,40 °C', seite)                               # Mittel Nachlauf nach Aus
         self.assertIn('−1,5 %', seite)
@@ -281,7 +281,7 @@ class LayoutTest(unittest.TestCase):
               'protokoll': [{'zeit': 100, 'text': 'Unterbrochen: von Hand unterbrochen'}], 'protokoll_alle': 1,
               'start': 0, 'ausloeser': 'Knopf', 'hysterese': 1.6, 'ergebnis': None}
         austausch.zustand_schreiben({'zeit': 0, 'schrankkalibrierung': sk})
-        seite = self.c.get('/system').get_data(as_text=True)
+        seite = self.c.get('/einstellungen/kalibrierung').get_data(as_text=True)
         self.assertIn('<span class="marke-zustand warn">unterbrochen</span>', seite)
         self.assertIn('style="width: 33%"', seite)                     # Fortschrittsbalken 1 von 3
         self.assertIn('Fortsetzen', seite)

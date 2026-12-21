@@ -93,7 +93,7 @@ class Umgebung:
             if regel.rule.endswith(('.js', '.jpg', '.csv', '.zip', '.txt')) or 'csv' in regel.rule or 'export' in regel.rule:
                 continue
             liste.append(regel.rule)
-        liste += ['/einstellungen/' + g.name for g in schema.GRUPPEN]
+        liste += ['/einstellungen/' + n for n in schema.SEITEN]
         try:
             liste += ['/reifetabellen/' + n for n in store.tabellen()]
         except Exception:

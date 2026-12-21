@@ -152,7 +152,7 @@ class SystemlastWebTest(unittest.TestCase):
         p = json.loads(self.c.get('/api/prozesse?anzahl=3').get_data(as_text=True))
         self.assertLessEqual(len(p['prozesse']), 3)
         self.assertTrue(p['prozesse'])
-        html = self.c.get('/system').get_data(as_text=True)
+        html = self.c.get('/system/last').get_data(as_text=True)
         self.assertIn('id="diagramm-last"', html)
         self.assertIn('systemlast.js', html)
         self.assertIn('Prozesse mit der meisten Last', html)

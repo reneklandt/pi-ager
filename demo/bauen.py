@@ -61,9 +61,11 @@ shutil.copy(os.path.join(HIER, 'simulation.js'), os.path.join(O, 'static', 'simu
 slug = lambda n: re.sub(r'[^A-Za-z0-9_-]', '_', n)
 seiten = {'/': 'index.html', '/diagramme': 'diagramme.html', '/reifetabellen': 'reifetabellen.html',
           '/system': 'system.html', '/ueber': 'ueber.html', '/reifetabellen/neu': 'reifetabelle-neu.html',
-          '/system/waage': 'waage.html', '/system/datenbank': 'datenbank.html'}
-for g in schema.GRUPPEN:
-    seiten[f'/einstellungen/{g.name}'] = f'einstellungen-{g.name}.html'
+          '/system/waage': 'waage.html', '/system/datenbank': 'datenbank.html', '/einstellungen': 'einstellungen.html',
+          '/system/last': 'system-last.html', '/system/wartung': 'system-wartung.html',
+          '/system/updates': 'system-updates.html', '/system/zugang': 'system-zugang.html'}
+for n in schema.SEITEN:
+    seiten[f'/einstellungen/{n}'] = f'einstellungen-{n}.html'
 for t in store.tabellen():
     seiten['/reifetabellen/' + urllib.parse.quote(t)] = f'reifetabelle-{slug(t)}.html'
 
@@ -73,8 +75,6 @@ def ziel(url, sp):
     pfad, anker = teil[0], ('#' + teil[1] if len(teil) > 1 else '')
     p = pfad.split('?')[0]
     oben = '../' if sp == 'en' else ''
-    if p == '/einstellungen':
-        return 'einstellungen-betrieb.html' + anker
     if p == '/webcam.jpg':
         return oben + 'static/webcam.svg'
     if p == '/sprache.js':

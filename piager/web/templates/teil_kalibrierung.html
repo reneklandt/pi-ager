@@ -1,0 +1,97 @@
+{% from 'makros.html' import hilfe %}
+{# Werkzeuge der Kalibrierung (Einstellungen → Kalibrierung) #}
+<div class="raster abstand-unten">
+  {% set sk = zustand.schrankkalibrierung or {} %}{% set erg = kal_datei or sk.ergebnis or {} %}{% set kp = e.kalibrierung %}
+  {% set fertig_n = (sk.fertige or [])|length %}
+  <div class="karte breit kal-karte" id="kalibrierung" data-aktiv="{{ '1' if sk.aktiv and not sk.pausiert else '0' }}"
+       data-stand="{{ sk.aktiv }}|{{ sk.pausiert }}|{{ (sk.fertige or [])|length }}|{{ sk.phase }}">
+    <div class="karte-kopf"><h2>Schrank kalibrieren</h2>
+      {% if sk.aktiv and sk.pausiert %}<span class="marke-zustand warn">unterbrochen</span>
+      {% elif sk.aktiv %}<span class="marke-zustand an">läuft</span>
+      {% elif erg.status == 'fertig' %}<span class="marke-zustand an">kalibriert</span>
+      {% elif erg %}<span class="marke-zustand">{{ erg.status }}</span>
+      {% else %}<span class="marke-zustand">noch nie kalibriert</span>{% endif %}
+    </div>
+    {% if sk.aktiv %}
+    <div class="fortschritt" title="{{ fertig_n }} / {{ sk.stufen }}"><div style="width: {{ (100 * fertig_n / (sk.stufen or 1))|round|int }}%"></div></div>
+    <p><b>{{ fertig_n }} von {{ sk.stufen }} Temperaturen fertig</b>
+      {% if sk.pausiert %}· unterbrochen ({{ sk.pause_grund }}){% else %}· läuft seit <span data-kal="seit">{{ sk.seit_min }}</span> min
+      · <span data-kal="phase">{{ sk.phase_name }} {{ '%g'|format(sk.ziel) }} °C{% if sk.takte %} · Takte {{ sk.takte }}{% endif %}</span>{% endif %}</p>
+    <p class="kal-stufen">{% for z in sk.temperaturen %}<span class="{{ 'fertig' if loop.index0 < (sk.fertige or [])|length else ('jetzt' if loop.index0 == sk.stufe - 1 and sk.phase != 'heiztest' else '') }}">{{ '%g'|format(z) }} °C</span>{% endfor %}</p>
+    {% if sk.pausiert %}<p class="hinweis">Während der Unterbrechung regelt der Pi-Ager normal mit den Sollwerten. Fertige Temperaturen bleiben erhalten, beim Fortsetzen wird die angefangene wiederholt.{% if sk.pause_grund in ('Sensor ausgefallen', 'Neustart') %} Es geht von selbst weiter, sobald Regelung und Sensor wieder laufen.{% endif %}</p>{% endif %}
+    {% else %}
+    {% if erg %}
+    <p>Letzte Kalibrierung: <b>{{ erg.status }}</b>{% if erg.ende %} am {{ erg.ende|zeit }}{% endif %}{% if erg.grund %} ({{ erg.grund }}){% endif %}{% if erg.ende and erg.start %}, Dauer {{ ((erg.ende - erg.start) / 3600)|zahl1 }} h{% endif %}{% if erg.pause_min %} (davon {{ erg.pause_min }} min unterbrochen){% endif %}{% if erg.uebernommen %} · <b>als Startwerte übernommen</b>{% endif %}</p>
+    {% else %}
+    <ol class="kal-schritte">
+      <li><b>Vorbereiten:</b> Schrank am besten leer, Tür geschlossen, Wasser im Befeuchter.</li>
+      <li><b>Starten:</b> Der Pi-Ager fährt die Temperaturen nacheinander an, meist 20–35 Stunden. Unterbrechen geht jederzeit.</li>
+      <li><b>Fertig:</b> Die Messwerte werden Startwerte der lernenden Regelung.</li>
+    </ol>
+    {% endif %}
+    <p class="kal-plan"><span class="leise">Nächster Lauf:</span>
+      {% if kal_temps %}<span>{% for z in kal_temps %}{{ '%g'|format(z) }}{{ ', ' if not loop.last }}{% endfor %} °C</span>{% else %}<span class="fehlertext">keine gültigen Temperaturen</span>{% endif %}
+      <span>{{ '(aus der Kennlinie)' if kp.temperaturen == 'kennlinie' else '(eigene Liste)' }}</span>
+      · <span>{{ kp.zyklen }} Kühltakte je Temperatur</span>
+      {% if kp.befeuchter and kp.heiztest %}· <span>mit Befeuchter- und Heiztest</span>{% elif kp.befeuchter %}· <span>mit Befeuchtertest</span>{% elif kp.heiztest %}· <span>mit Heiztest</span>{% endif %}
+      · <span>{{ 'Ergebnis wird automatisch übernommen' if kp.uebernehmen else 'Ergebnis erst auf Knopfdruck übernehmen' }}</span>
+      · <a href="#einstellungen">ändern</a></p>
+    {% endif %}
+    {{ hilfe('Der Pi-Ager fährt nacheinander die Temperaturen an, wie im Original nach der Tabelle „Versatz nach Solltemperatur“ (Kennlinie: 22, 18, 14, 10, 6 und 2 °C) oder nach einer eigenen Liste unter Einstellungen → Kalibrierung, und hält jede für einige Kühltakte. Gehalten wird wie in der Regelung mit dem Kompressor, wenn es draußen wärmer ist, sonst mit der Heizung. Dabei misst er, wie lange das Abkühlen dauert, wie weit die Temperatur nach dem Ab- und Einschalten noch weiterläuft, wie groß die Schwankung tatsächlich ist, die Lauf- und Pausenzeiten und wie sich die Feuchte während eines Kühltakts ändert. Je Temperatur wird kurz befeuchtet und der Nachlauf des Befeuchters gemessen, zum Schluss der Nachlauf der Heizung. Die Nachläufe werden Startwerte der lernenden Regelung, die danach wie gewohnt weiterlernt. Dauer je Temperatur 1–4 Stunden, mit der Kennlinie meist 20–35 Stunden. Unterbrechen ist jederzeit möglich: Die Regelung übernimmt, fertige Temperaturen bleiben erhalten. Das Protokoll zeigt jeden Schritt, der Bericht enthält Tabelle und Protokoll zum Aufheben. Am besten mit leerem Schrank, Tür geschlossen. Sollwerte und Reifetabelle ruhen solange, die Regelung läuft danach normal weiter.') }}
+    {% set zeilen = sk.fertige if sk.aktiv else erg.stufen %}
+    {% if zeilen %}
+    <div class="kal-tabellenkopf"><h3>{{ 'Bisher gemessen' if sk.aktiv else 'Ergebnis' }}</h3>
+      <label class="klein"><input type="checkbox" class="kal-alle"> alle Messwerte zeigen</label></div>
+    <div class="tabelle-scroll"><table class="kalib">
+      <thead><tr><th>Temperatur</th><th class="kal-extra">Anfahren</th><th>Gehalten mit</th><th>Nachlauf<br>nach Aus</th><th>Nachlauf<br>nach Ein</th><th>Schwankung<br>(max. Hysterese)</th><th class="kal-extra">Lauf / Pause</th><th class="kal-extra">Rate an / aus</th><th class="kal-extra">Feuchte<br>je Takt</th><th class="kal-extra">Befeuchter<br>Nachlauf</th><th>Status</th></tr></thead>
+      <tbody>{% for s in zeilen %}
+        <tr><td><b>{{ '%g'|format(s.soll) }} °C</b>{% if s.ta_mittel is not none %}<br><span class="leise klein">außen {{ '%.0f'|format(s.ta_mittel) }} °C</span>{% endif %}</td>
+          <td class="kal-extra">{% if s.anfahren_min is not none %}{{ s.anfahren_min|zahl1 }} min{% if s.anfahren_rate %}<br><span class="leise klein">{{ s.anfahren_rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
+          <td>{{ {'kuehlen': 'Kompressor', 'heizen': 'Heizung'}.get(s.geraet, '–') }}{% if s.wechsel %}<br><span class="leise klein">gewechselt</span>{% endif %}</td>
+          <td>{{ s.nach_aus|mittel(2, ' °C') }}</td><td>{{ s.nach_ein|mittel(2, ' °C') }}</td>
+          <td>{{ (s.hysterese_ist|zahl2 ~ ' °C') if s.hysterese_ist is not none else '–' }}</td>
+          <td class="kal-extra">{{ s.lauf_min|mittel(1, '') }} / {{ s.pause_min|mittel(1, ' min') }}</td>
+          <td class="kal-extra">{{ s.rate_an|mittel(3, '') }} / {{ s.rate_aus|mittel(3, ' °C/min') }}</td>
+          <td class="kal-extra">{{ s.rh_aenderung|mittel(1, ' %', 'auto') }}</td>
+          <td class="kal-extra">{{ (s.bef_nachlauf|zahl1 ~ ' %') if s.bef_nachlauf is not none else '–' }}</td>
+          <td class="klein">{{ s.status }}</td></tr>
+      {% endfor %}
+      {% if not sk.aktiv and erg.heiztest %}{% set hz = erg.heiztest %}
+        <tr><td><b>Heizung</b><br><span class="leise klein">auf {{ '%g'|format(hz.ziel) }} °C</span></td>
+          <td class="kal-extra">{% if hz.dauer_min is not none %}{{ hz.dauer_min|zahl1 }} min{% if hz.rate %}<br><span class="leise klein">{{ hz.rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
+          <td>Heizung</td><td>{{ (hz.nachlauf|zahl2 ~ ' °C') if hz.nachlauf is not none else '–' }}</td><td></td><td></td><td class="kal-extra" colspan="4"></td><td class="klein">{{ hz.status }}</td></tr>
+      {% endif %}</tbody>
+    </table></div>
+    {% if not sk.aktiv and erg.startwerte %}<p class="leise klein">Übernommene Startwerte (Nachlauf, wie weit Temperatur bzw. Feuchte nach dem Schalten noch weiterläuft) – {{ erg.startwerte|startwerte }}</p>{% endif %}
+    {% endif %}
+    {% set prot = sk.protokoll if sk.aktiv else erg.protokoll %}
+    {% if prot %}
+    <details class="kal-protokoll">
+      <summary>Protokoll ({{ sk.protokoll_alle if sk.aktiv else prot|length }} Einträge, neueste oben)</summary>
+      <ol id="kal-protokoll" reversed>{% for e in prot|reverse %}<li><span class="leise">{{ e.zeit|zeit }}</span> {{ e.text }}</li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+    <div class="knopfreihe">
+      {% if sk.aktiv and not sk.pausiert %}<button data-aktion="schrankkalibrierung_pause" data-bestaetigen="Kalibrierung unterbrechen? Die Regelung übernimmt mit den Sollwerten, fertige Temperaturen bleiben erhalten.">Unterbrechen</button>{% endif %}
+      {% if sk.aktiv and sk.pausiert %}<button class="haupt" data-aktion="schrankkalibrierung_weiter" data-bestaetigen="Kalibrierung fortsetzen? Die angefangene Temperatur wird wiederholt.">Fortsetzen</button>{% endif %}
+      {% if sk.aktiv %}<button class="gefahr" data-aktion="schrankkalibrierung_abbruch" data-bestaetigen="Kalibrierung ganz abbrechen? Fertige Temperaturen bleiben als Ergebnis sichtbar, werden aber nicht übernommen.">Abbrechen</button>
+      {% else %}<button class="haupt" data-aktion="schrankkalibrierung_start" data-bestaetigen="Kalibrierung starten? Der Schrank fährt viele Stunden lang verschiedene Temperaturen an. Am besten ohne Ware und mit geschlossener Tür.">Kalibrierung starten</button>{% endif %}
+      {% if not sk.aktiv and erg.status == 'fertig' and not erg.uebernommen %}<button data-aktion="schrankkalibrierung_uebernehmen">Als Startwerte übernehmen</button>{% endif %}
+      {% if not sk.aktiv and erg.uebernommen %}<button data-aktion="schrankkalibrierung_rueckgaengig" data-bestaetigen="Startwerte der Kalibrierung zurücknehmen und das vorher Gelernte wiederherstellen?">Übernahme rückgängig</button>{% endif %}
+      {% if sk.aktiv or erg %}<a class="knopf" href="{{ url_for('kalibrierung_bericht', art='txt') }}">Bericht (Text)</a><a class="knopf" href="{{ url_for('kalibrierung_bericht', art='csv') }}">Tabelle (CSV)</a>{% endif %}
+      
+    </div>
+  </div>
+  <div class="karte" id="max-feuchte">
+    <h2>Maximale Feuchte messen</h2>
+    <p>Status: <b>{{ 'läuft seit %s min'|format(zustand.kalibrierung.seit_min) if zustand.kalibrierung and zustand.kalibrierung.aktiv else 'bereit' }}</b></p>
+    {% if zustand.kalibrierung and zustand.kalibrierung.ergebnis %}<p class="leise">Letztes Ergebnis: {{ zustand.kalibrierung.ergebnis.status }}{% if zustand.kalibrierung.ergebnis.neu %}, {{ zustand.kalibrierung.ergebnis.feuchte }} % bei {{ zustand.kalibrierung.ergebnis.temperatur }} °C → übernommen {{ zustand.kalibrierung.ergebnis.neu }} %{% endif %}</p>{% endif %}
+    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen; Entfeuchtung ist währenddessen aus.') }}
+    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt">Messung starten</button><button data-aktion="kalibrierung_abbruch">Abbrechen</button></div>
+  </div>
+  <div class="karte" id="gelerntes">
+    <h2>Gelerntes zurücksetzen</h2>
+    {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
+    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
+  </div>
+</div>

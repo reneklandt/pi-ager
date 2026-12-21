@@ -43,6 +43,7 @@ class Gruppe:
     hilfe: str
     felder: tuple = field(default_factory=tuple)
     abschnitte: tuple = ()        # ((titel, (feldnamen ...), einklappen, hinweis), ...) - Darstellung der Seite
+    daten: str = ''               # nur Seiten der Oberflaeche: Felder dieser Gruppe in settings.json (sonst name)
 
 
 from ..core.sensoren import TYPEN as SENSOREN   # noqa: E402  (nur Datentabelle, keine Hardware)
@@ -362,8 +363,8 @@ GRUPPEN = (
                     hilfe='Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 '
                           '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '
                           'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx), „atc1441“ oder „BTHome“ ohne '
-                          'Verschlüsselung. Schritt-für-Schritt-Anleitung zum Flashen unter System → Zubehör. Sensoren '
-                          'in Reichweite zeigt System → Zubehör → „Geräte suchen“, dort lässt sich der '
+                          'Verschlüsselung. Schritt-für-Schritt-Anleitung zum Flashen weiter unten auf dieser Seite. Sensoren '
+                          'in Reichweite zeigt „Geräte suchen“ weiter unten, dort lässt sich der '
                           'Sensor auch direkt übernehmen.'),
                Feld('feuchte_versatz_innen', 'float', 0.0, 'Feuchtekorrektur innen', min=-20, max=20, schritt=0.1,
                     einheit='%', legacy='@humidity_offset.innen',
@@ -455,8 +456,8 @@ GRUPPEN = (
                     legacy='@current_check', hilfe='Solange der Fehler besteht. 0 = nur einmal. Original 15 min.'),
            )),
     Gruppe('waagen', 'Waagen',
-           'Zwei Wägezellen mit HX711 (Waage 1: GPIO 5/6, Waage 2: GPIO 10/9). Tara und Kalibrieren unter '
-           'System → Waagen. Aus Startgewicht und aktuellem Gewicht wird der Gewichtsverlust berechnet.',
+           'Zwei Wägezellen mit HX711 (Waage 1: GPIO 5/6, Waage 2: GPIO 10/9). Tara und Kalibrieren weiter '
+           'unten auf dieser Seite. Aus Startgewicht und aktuellem Gewicht wird der Gewichtsverlust berechnet.',
            tuple(f for nr in (1, 2) for f in (
                Feld(f'waage{nr}_aktiv', 'bool', False, f'Waage {nr} messen', legacy=f'@scale{nr}',
                     hilfe='Nur einschalten, wenn eine Wägezelle angeschlossen ist.'),
@@ -517,8 +518,8 @@ GRUPPEN = (
                     hilfe='Touch-Display Nextion an der seriellen Schnittstelle (GPIO 14/15) mit der Firmware des '
                           'Originals. Zeigt Werte und Schaltzustände, schaltet Licht und Pi-Ager, Sollwerte änderbar.'),
                Feld('display_typ', 'choice', 1, 'Display-Typ', legacy='tft_display_type',
-                    hilfe='Steht auf der Rückseite des Displays. Bestimmt, welche mitgelieferte Firmware unter '
-                          'System → Zubehör übertragen wird (wie im Original).',
+                    hilfe='Steht auf der Rückseite des Displays. Bestimmt, welche mitgelieferte Firmware weiter '
+                          'unten übertragen wird (wie im Original).',
                     auswahl=((1, 'NX3224K028'), (2, 'NX3224F028'), (3, 'NX3224T028'), (4, 'NX3224K024'),
                              (5, 'NX3224F024'), (6, 'NX3224T024'))),
                Feld('display_werte', 'choice', 'durchschnitt', 'Display: Temperatur und Feuchte',
@@ -562,7 +563,7 @@ GRUPPEN = (
            )),
     Gruppe('kalibrierung', 'Kalibrierung',
            'Einmal messen, wie sich der Schrank verhält, und daraus die Startwerte der Automatik setzen. '
-           'Gestartet wird unter System → Schrank kalibrieren.',
+           'Gestartet wird oben auf dieser Seite.',
            (
                Feld('temperaturen', 'choice', 'kennlinie', 'Temperaturen',
                     auswahl=(('kennlinie', 'wie die Kennlinie (Tabelle des Originals)'), ('liste', 'eigene Liste')),
@@ -639,7 +640,7 @@ GRUPPEN = (
                     hilfe='Abstand der Messpunkte im Verlauf. Kürzer = genauere Diagramme, mehr Daten.'),
                Feld('update_quelle', 'str', 'reneklandt/pi-ager', 'Updates: GitHub-Projekt', experte=True,
                     hilfe='Besitzer/Projekt auf GitHub, in dessen Releases nach neuen Versionen gesucht wird '
-                          '(System → Update → „Nach Updates suchen“).'),
+                          '(System → Update und Sicherung → „Nach Updates suchen“).'),
                Feld('update_token', 'secret', '', 'Updates: Zugangsschlüssel (Token)',
                     hilfe='Nur nötig, wenn das GitHub-Projekt privat ist: ein „fine-grained personal access token“ '
                           'mit nur Lesezugriff auf „Contents“ dieses einen Projekts. Wird nie angezeigt. '
@@ -683,12 +684,24 @@ def feld(gruppe, name):
 # Bedingung: "feld" (an/gesetzt), "feld=a,b" (einer der Werte), "feld!=a"; "|" = oder, "&" = und ("&" bindet staerker
 # als nichts - es gibt keine Klammern: "a | b & c" heisst a oder (b und c)). Verweise nur innerhalb der Gruppe.
 # Ausgeblendete Felder behalten ihren Wert und werden beim Speichern mitgeschickt.
-NAVIGATION = (
-    ('Regelung', ('betrieb', 'temperatur', 'feuchte', 'luft', 'licht', 'abtauen', 'grenzen')),
-    ('Ausstattung', ('sensoren', 'fuehler', 'waagen', 'anbindung')),
-    ('Meldungen und Daten', ('benachrichtigung', 'sicherung')),
-    ('System', ('kalibrierung', 'wlan', 'system')),
+NAVIGATION = (      # Seiten der Oberflaeche (SEITEN), nicht die Gruppen in settings.json
+    ('Regelung', ('betrieb', 'temperatur', 'feuchte', 'luft', 'licht', 'abtauen', 'grenzen', 'kalibrierung')),
+    ('Ausstattung', ('sensoren', 'fuehler', 'waagen', 'webcam', 'display')),
+    ('Meldungen und Daten', ('benachrichtigung', 'mqtt', 'sicherung')),
+    ('System', ('wlan', 'system')),
 )
+
+# Gruppen, die in der Oberflaeche auf mehrere Seiten verteilt sind: (seite, titel, hilfe, abschnitte)
+_TEILSEITEN = {
+    'anbindung': (
+        ('mqtt', 'MQTT', 'Alle Werte regelmäßig an einen MQTT-Broker senden, z. B. für Home Assistant.',
+         ('MQTT', 'Meldungen')),
+        ('webcam', 'Webcam', 'Bild einer USB-Webcam, des Kameramoduls oder einer Netzwerkkamera auf der Übersicht.',
+         ('Webcam',)),
+        ('display', 'Nextion-Display', 'Anzeige am Schrank: Werte, Helligkeit, Nachtzeit und Firmware.',
+         ('Nextion-Display',)),
+    ),
+}
 
 _LAYOUT = {
     'temperatur': (
@@ -869,4 +882,25 @@ def bedingung_erfuellt(wenn, werte):
 
 
 GRUPPEN = _darstellung_anwenden()
+
+
+def _seiten_bilden():
+    from dataclasses import replace
+    raus = {}
+    for g in GRUPPEN:
+        if g.name not in _TEILSEITEN:
+            raus[g.name] = g
+            continue
+        for name, titel, hilfe, abschnitte in _TEILSEITEN[g.name]:
+            ab = tuple(a for a in g.abschnitte if a[0] in abschnitte)
+            namen = {n for a in ab for n in a[1]}
+            raus[name] = replace(g, name=name, titel=titel, hilfe=hilfe, daten=g.name, abschnitte=ab,
+                                 felder=tuple(f for f in g.felder if f.name in namen))
+        verteilt = sorted(f.name for n in _TEILSEITEN[g.name] for f in raus[n[0]].felder)
+        assert verteilt == sorted(f.name for f in g.felder), f'Teilseiten {g.name} decken nicht alle Felder ab'
+    return raus
+
+
+SEITEN = _seiten_bilden()     # Einstellungsseiten der Oberflaeche: name -> Gruppe (daten = Gruppe in settings.json)
+assert sorted(n for _, namen in NAVIGATION for n in namen) == sorted(SEITEN), 'NAVIGATION passt nicht zu SEITEN'
 

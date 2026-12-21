@@ -1,0 +1,71 @@
+{% extends 'system_basis.html' %}
+{% from 'makros.html' import hilfe, anleitung %}
+{% block titel %}Update und Sicherung – Pi-Ager{% endblock %}
+{% block systeminhalt %}
+<h1>Update und Sicherung</h1>
+<div class="raster">
+  <div class="karte breit" id="update">
+    <h2>Update</h2>
+    <p>Installiert: <b>Version {{ anzeige(version) }}</b>{% if info.modell %} · {{ info.modell }}{% endif %} · <a href="{{ url_for('versionsgeschichte') }}">Versionsgeschichte</a></p>
+    {% if update_status %}<div class="hinweis {{ 'fehler' if update_status.ok == false }}" id="update-status" data-laeuft="{{ '1' if update_status.ok is none else '0' }}">
+      <b>{{ {'pruefen':'Prüfen','laden':'Laden','sichern':'Sichern','auspacken':'Auspacken','umschalten':'Umschalten','fertig':'Fertig','fehler':'Fehler'}.get(update_status.phase, update_status.phase) }}:</b>
+      <span>{{ update_status.text }}</span></div>{% else %}<div id="update-status" hidden></div>{% endif %}
+    {{ hilfe('Ablauf: „Nach Updates suchen“ fragt die Releases des Projekts auf GitHub ab. „Installieren“ lädt das Paket direkt auf den Pi und prüft es mit der Prüfsumme aus SHA256SUMS. Vor dem Update werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert. Dann wird die neue Version ausgepackt, geprüft und gestartet. Startet sie nicht sauber, schaltet der Pi-Ager von selbst auf die bisherige Version zurück. Die letzten drei Versionen und fünf Sicherungen bleiben erhalten. Einstellungen in /etc/pi-ager ändert ein Update nicht.', 'Wie läuft ein Update ab?') }}
+    {% if update_bereit %}
+    <div class="knopfreihe">
+      <form method="post" action="{{ url_for('update_suchen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Nach Updates suchen</button></form>
+      {% if online and online.neu %}<form method="post" action="{{ url_for('update_online') }}" data-bestaetigen="Version {{ online.anzeige }} herunterladen und installieren? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen. Startet die neue Version nicht sauber, kehrt der Pi-Ager von selbst zurück."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Version {{ online.anzeige }} installieren</button></form>{% endif %}
+    </div>
+    {% if online %}<p class="leise klein">Neueste Version: <b>{{ online.anzeige }}</b>{% if online.datum %} vom {{ online.datum[8:10] }}.{{ online.datum[5:7] }}.{{ online.datum[:4] }}{% endif %}{% if not online.neu %} – installiert ist bereits der neueste Stand.{% endif %}</p>
+    {% if online.notiz and online.neu %}<details open><summary>Was ist neu in {{ online.anzeige }}?</summary><div class="notiz versionsgeschichte">{{ notiz_html(online.notiz) }}</div></details>{% endif %}{% endif %}
+    <details><summary>Update von Hand (Datei hochladen)</summary>
+    <p class="leise">Ohne Internet am Pi: Paket <code>pi-ager-VERSION.tar.gz</code>{% if update_seite %} von <a href="{{ update_seite }}" target="_blank" rel="noopener">{{ update_seite }}</a>{% endif %} herunterladen und hier einspielen.</p>
+    {% endif %}
+    {% if update_bereit %}
+    <form method="post" action="{{ url_for('update_hochladen') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Update einspielen? Die Daten werden vorher gesichert; die Regelung ist etwa eine Minute unterbrochen.">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="file" name="paket" accept=".tar.gz,.tgz,application/gzip" required><button>Update einspielen</button>
+    </form>
+    </details>
+    {% if update.versionen|length > 1 %}<div class="knopfreihe">
+      <form method="post" action="{{ url_for('system_auftrag', aktion='zurueck') }}" data-bestaetigen="Zur vorherigen Version zurückkehren? Die Daten werden vorher gesichert."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Vorherige Version wiederherstellen</button></form>
+    </div>{% endif %}
+    {% else %}
+    <div class="hinweis">Update aus der Oberfläche ist hier nicht eingerichtet (Entwicklung/Emulator). Auf dem Pi: <code>sudo piager-update installieren PAKET</code>.</div>
+    {% endif %}
+    {% if update.versionen %}<p class="leise klein">Versionen auf dem Pi: {% for v in update.versionen %}{{ v.version or v.ordner }}{% if v.aktiv %} (aktiv){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </div>
+  <div class="karte breit" id="sicherung">
+    <h2>Datensicherung</h2>
+    <p>Vor jedem Update, vor dem Zurückkehren zur vorherigen Version, vor Neustart und Herunterfahren werden Einstellungen, Reifetabellen, Gelerntes und Messwertverlauf automatisch gesichert.</p>
+    {% if update_bereit %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Jetzt sichern</button></form></div>{% endif %}
+    <p class="leise klein">Sicherung auf NAS: <b>{% if e.sicherung.nfs_aktiv %}täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr{% else %}aus{% endif %}</b>. Einrichten, sofort sichern und entschlüsseln: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}#nas">Einstellungen → Sicherung auf NAS</a></p>
+    {% if update.sicherungen %}
+    <details id="sicherungen-pi"><summary>Sicherungen auf dem Pi ({{ update.sicherungen|length }})</summary>
+      <form method="post" action="{{ url_for('sicherung_laden') }}" class="knopfreihe">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="name" aria-label="Sicherung">{% for n in update.sicherungen|reverse %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+        <input type="password" name="passwort" placeholder="Passwort der Weboberfläche" autocomplete="current-password" required>
+        <button>Verschlüsselt herunterladen</button>
+      </form>
+      <p class="leise klein">Die Sicherung enthält eingetragene Zugangsdaten. Darum nur mit dem Passwort der Weboberfläche und damit verschlüsselt (.tar.gz.enc, wie auf dem NAS). Entschlüsseln: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}#entschluesseln">Einstellungen → Sicherung auf NAS</a> oder <code>python3 -m piager.werkzeuge.verschluesselung entschluesseln Datei</code>.</p>
+      <ul class="liste-meldungen liste-sicherungen">{% for n in update.sicherungen %}<li><span>{{ n }}</span>{% if update_bereit %} <form method="post" action="{{ url_for('sicherung_loeschen', name=n) }}" data-bestaetigen="Sicherung {{ n }} löschen?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="klein gefahr" title="Sicherung löschen">Löschen</button></form>{% endif %}</li>{% endfor %}</ul>
+      <p class="leise klein">Die letzten fünf Sicherungen bleiben erhalten, ältere werden bei der nächsten Sicherung gelöscht. Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
+    </details>
+    {% endif %}
+    <details id="einstellungen-zip"><summary>Einstellungen auf einen anderen Pi übertragen (ZIP)</summary>
+    {{ hilfe('Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält nicht das Passwort der Weboberfläche, aber eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) – darum nur nach Eingabe des Passworts und sicher aufbewahren. Es ist unverschlüsselt, damit es sich auf einem anderen Pi direkt einspielen lässt.') }}
+    <form method="post" action="{{ url_for('export') }}" class="knopfreihe">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="password" name="passwort" placeholder="Passwort der Weboberfläche" autocomplete="current-password" required>
+      <button>ZIP herunterladen</button>
+    </form>
+    <form method="post" action="{{ url_for('import_') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Aktuelle Einstellungen durch das Archiv ersetzen?">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="file" name="datei" accept=".zip" required><button>Einspielen</button>
+    </form>
+    </details>
+  </div>
+</div>
+{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endblock %}

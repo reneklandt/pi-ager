@@ -42,6 +42,19 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'T�
              'kalibrierung': 'Kalibrierung', 'kuehler_an': 'Kühlung (Strom)', 'kuehler_aus': 'Kompressor (Strom)',
              'schaltzustand': 'Schaltzustand',
              'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher'}
+# Bedienelemente auf den Einstellungsseiten, die die Suche zusätzlich zu den Feldern findet: (seite, sprung, text)
+WERKZEUGE = (('betrieb', '', 'Regelung starten'), ('betrieb', '', 'Regelung stoppen'),
+             ('betrieb', '', 'Reifetabelle starten'), ('licht', '', 'Licht und UV schalten'),
+             ('kalibrierung', '#kalibrierung', 'Schrank kalibrieren'),
+             ('kalibrierung', '#max-feuchte', 'Maximale Feuchte messen'),
+             ('kalibrierung', '#gelerntes', 'Gelerntes zurücksetzen'),
+             ('sensoren', '#bluetooth', 'MiThermometer suchen, flashen und einstellen'),
+             ('waagen', '#waagen-bedienen', 'Anzeige, Tara und Kalibrieren'),
+             ('webcam', '#kameras', 'Webcam suchen'), ('display', '#display', 'Nextion-Display: Firmware übertragen'),
+             ('sicherung', '#nas', 'Jetzt auf NAS sichern'),
+             ('sicherung', '#entschluesseln', 'Verschlüsselte Sicherung entschlüsseln'),
+             ('benachrichtigung', '#testnachricht', 'Testnachricht'), ('wlan', '#wlan', 'WLAN-Einrichtung'))
+
 SEITEN = (('uebersicht', 'Übersicht'), ('diagramme', 'Diagramme'), ('reifetabellen', 'Reifetabellen'),
           ('einstellungen', 'Einstellungen'), ('system', 'System'))
 
@@ -208,7 +221,7 @@ def erzeugen():
                                  KANAL_NAMEN=benachrichtigung.KANAL_NAMEN, KANAL_NAME=benachrichtigung.KANAL_NAME,
                                  OHNE_ZUSTAND=benachrichtigung.OHNE_ZUSTAND,
                                  wenn_ok=schema.bedingung_erfuellt, NAVIGATION=schema.NAVIGATION,
-                                 GRUPPE={g.name: g for g in schema.GRUPPEN})
+                                 GRUPPE=schema.SEITEN)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
@@ -547,14 +560,22 @@ def erzeugen():
     @app.route('/einstellungen')
     @login_noetig
     def einstellungen_start():
-        return redirect(url_for('einstellungen', gruppe='betrieb'))
+        """Startseite: Kacheln je Bereich und Suche über alle Felder"""
+        e = store.laden()
+        an = {'waagen': e['waagen'].get('waage1_aktiv') or e['waagen'].get('waage2_aktiv'),
+              'mqtt': e['anbindung'].get('mqtt_aktiv'), 'webcam': e['anbindung'].get('webcam_aktiv'),
+              'display': e['anbindung'].get('display_aktiv'), 'sicherung': e['sicherung'].get('nfs_aktiv')}
+        return render_template('einstellungen_start.html', seite='einstellungen', an=an, WERKZEUGE=WERKZEUGE)
 
     @app.route('/einstellungen/<gruppe>', methods=['GET', 'POST'])
     @login_noetig
     def einstellungen(gruppe):
-        g = next((x for x in schema.GRUPPEN if x.name == gruppe), None)
+        if gruppe == 'anbindung':       # bis 1.7: MQTT, Webcam und Display auf einer Seite
+            return redirect(url_for('einstellungen', gruppe='mqtt'))
+        g = schema.SEITEN.get(gruppe)
         if g is None:
             abort(404)
+        daten = g.daten or g.name       # Gruppe in settings.json
         fehler, eingabe = {}, None
         if request.method == 'POST':
             eingabe = {}
@@ -583,8 +604,8 @@ def erzeugen():
                 elif f.name in request.form:
                     eingabe[f.name] = request.form[f.name]
             try:
-                vorher = store.laden()[g.name]
-                store.aendern({g.name: eingabe})
+                vorher = store.laden()[daten]
+                store.aendern({daten: eingabe})
                 flash('Gespeichert. Der Regeldienst übernimmt die Werte sofort.')
                 if g.name == 'wlan' and eingabe.get('land') and eingabe['land'] != vorher.get('land') \
                         and os.environ.get('PIAGER_HARDWARE') != 'sim':
@@ -595,9 +616,9 @@ def erzeugen():
                 return redirect(request.full_path.rstrip('?'))
             except store.Fehler as e:
                 fehler = {k.split('.', 1)[1]: v for k, v in e.felder.items()}
-        werte = store.laden()[g.name]
+        werte = store.laden()[daten]
         if eingabe:
-            werte = dict(werte, **{k: v for k, v in eingabe.items() if schema.feld(g.name, k).typ != 'secret'})
+            werte = dict(werte, **{k: v for k, v in eingabe.items() if schema.feld(daten, k).typ != 'secret'})
         alle = request.args.get('alle') == '1' or request.cookies.get('experte') == '1'
         return render_template('einstellungen.html', seite='einstellungen', g=g, werte=werte, fehler=fehler,
                                alle=alle, felder={f.name: f for f in g.felder}, zustand=austausch.zustand_lesen() or {}, tabellen=store.tabellen(),
@@ -673,20 +694,20 @@ def erzeugen():
 
     def _werkzeug_kontext(gruppe):
         """was die Werkzeug-Teile (Bluetooth, Waagen, Display) auf den Einstellungsseiten brauchen"""
-        if gruppe not in ('sensoren', 'waagen', 'anbindung', 'sicherung'):
+        if gruppe not in ('sensoren', 'waagen', 'webcam', 'display', 'sicherung', 'kalibrierung'):
             return {}
         e = store.laden()
         k = {'e': e}
         if gruppe == 'sicherung':
-            k.update(nfs=online.nfs_status_lesen(), verschl=_verschluesselung_zustand(),
-                     update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK))
+            k.update(nfs=online.nfs_status_lesen(), verschl=_verschluesselung_zustand(), update_bereit=_update_bereit())
         if gruppe == 'sensoren':
             k['bluetooth'] = mithermometer.liste_lesen()
-        if gruppe == 'anbindung':
+        if gruppe == 'kalibrierung':
+            k.update(kal_temps=_kal_temperaturen(e), kal_datei=schrankkalibrierung.laden())
+        if gruppe == 'display':
             from ..werkzeuge import update as upd
             k.update(display_typen=upd.DISPLAY_TYPEN, update_status=update_status(),
-                     update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
-                     display_fw=bool(upd.eingebaute_firmware(e['anbindung'].get('display_typ'))))
+                     update_bereit=_update_bereit(), display_fw=bool(upd.eingebaute_firmware(e['anbindung'].get('display_typ'))))
         return k
 
     @app.route('/benachrichtigung/test/<kanal>', methods=['POST'])
@@ -753,28 +774,52 @@ def erzeugen():
         return redirect(url_for('reifetabellen'))
 
     # ------------------------------------------------------------ System
-    @app.route('/system')
-    @login_noetig
-    def system():
-        from ..werkzeuge import update as upd
-        e = store.laden()
+    def _kal_temperaturen(e):
+        """Temperaturen, die eine neue Kalibrierung anfahren würde (Zusammenfassung über dem Startknopf)"""
         kp = e['kalibrierung']
-        try:      # Temperaturen, die eine neue Kalibrierung anfahren würde (Zusammenfassung über dem Startknopf)
-            kal_temps = schrankkalibrierung.stufen_lesen(
+        try:
+            return schrankkalibrierung.stufen_lesen(
                 schrankkalibrierung.stufen_aus_kennlinie(e['temperatur']['kennlinie'])
                 if kp.get('temperaturen', 'kennlinie') == 'kennlinie' else kp.get('stufen', ''))
         except ValueError:
-            kal_temps = []
-        return render_template('system.html', seite='system', zustand=austausch.zustand_lesen() or {},
-                               kal_temps=kal_temps,
-                               kal_datei=schrankkalibrierung.laden(),
-                               version=VERSION, info=systeminfo(), update=upd.liste(), update_status=update_status(),
-                               update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK),
-                               update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
-                               online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
-                               anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN, notiz_html=changelog.html,
-                               bluetooth=mithermometer.liste_lesen(), verschl=_verschluesselung_zustand(),
-                               display_fw=bool(upd.eingebaute_firmware(store.laden()['anbindung'].get('display_typ'))))
+            return []
+
+    def _update_bereit():
+        return os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK)
+
+    @app.route('/system')
+    @login_noetig
+    def system():
+        return render_template('system.html', seite='system', unterseite='geraet', version=VERSION,
+                               info=systeminfo(), update_bereit=_update_bereit(), anzeige=online.anzeige,
+                               online=session.get('online_suche'))
+
+    @app.route('/system/last')
+    @login_noetig
+    def system_last():
+        return render_template('system_last.html', seite='system', unterseite='last')
+
+    @app.route('/system/wartung')
+    @login_noetig
+    def system_wartung():
+        return render_template('system_wartung.html', seite='system', unterseite='wartung',
+                               zustand=austausch.zustand_lesen() or {})
+
+    @app.route('/system/updates')
+    @login_noetig
+    def system_update():
+        from ..werkzeuge import update as upd
+        e = store.laden()
+        return render_template('system_update.html', seite='system', unterseite='update', version=VERSION,
+                               info=systeminfo(), update=upd.liste(), update_status=update_status(),
+                               update_bereit=_update_bereit(), update_seite=e['system'].get('update_seite', ''),
+                               e=e, online=session.get('online_suche'), anzeige=online.anzeige,
+                               notiz_html=changelog.html)
+
+    @app.route('/system/zugang')
+    @login_noetig
+    def system_zugang():
+        return render_template('system_zugang.html', seite='system', unterseite='zugang')
 
     def kalibrierung_daten():
         """laufende Kalibrierung aus dem Zustand, sonst das letzte Ergebnis (Datei mit vollem Protokoll)"""
@@ -844,7 +889,7 @@ def erzeugen():
             flash(f'Paket {v} angenommen. Vor dem Update werden alle Daten gesichert; der Fortschritt steht unten.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + '#update')
+        return redirect(url_for('system_update'))
 
     @app.route('/system/update/suchen', methods=['POST'])
     @login_noetig
@@ -861,7 +906,7 @@ def erzeugen():
         except online.Fehler as e:
             session.pop('online_suche', None)
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + '#update')
+        return redirect(url_for('system_update'))
 
     @app.route('/system/update/online', methods=['POST'])
     @login_noetig
@@ -873,7 +918,7 @@ def erzeugen():
                   'steht unten.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + '#update')
+        return redirect(url_for('system_update'))
 
     @app.route('/system/display', methods=['POST'])
     @login_noetig
@@ -925,7 +970,7 @@ def erzeugen():
             flash('Firmware wird auf das Display übertragen (einige Minuten). Der Fortschritt steht unten beim Display.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(_weiter(url_for('system') + '#display'))
+        return redirect(_weiter(url_for('einstellungen', gruppe='display')))
 
     # ---- Waagen-Wizard (Original scale_wizzard.php / calibrate_scale.php)
     @app.route('/system/waage')
@@ -939,7 +984,7 @@ def erzeugen():
             nr = next((n for n in aktive if (waagen.get(str(n)) or {}).get('kalibrierung') in (1, 2, 3)),
                       aktive[0] if aktive else None)
         w = waagen.get(str(nr)) or {} if nr else {}
-        return render_template('waage.html', seite='system', aktive=aktive, nr=nr, w=w, e=e)
+        return render_template('waage.html', seite='einstellungen', aktive=aktive, nr=nr, w=w, e=e)
 
     # ---- Bluetooth-Geraete (MiThermometer suchen)
     @app.route('/api/bluetooth')
@@ -959,7 +1004,7 @@ def erzeugen():
         if request.is_json:
             return jsonify({'ok': True, 'dauer': mithermometer.SUCHDAUER})
         flash(f'Suche läuft {mithermometer.SUCHDAUER} Sekunden.')
-        return redirect(url_for('system') + '#bluetooth')
+        return redirect(url_for('einstellungen', gruppe='sensoren') + '#bluetooth')
 
     @app.route('/system/bluetooth/uebernehmen', methods=['POST'])
     @login_noetig
@@ -969,7 +1014,7 @@ def erzeugen():
         kennung = name if name.upper().startswith('ATC_') and mithermometer.adresse(name) else mithermometer.adresse(mac)
         if not kennung:
             flash('Ungültiges Gerät.', 'fehler')
-            return redirect(_weiter(url_for('system') + '#bluetooth'))
+            return redirect(_weiter(url_for('einstellungen', gruppe='sensoren') + '#bluetooth'))
         sen = store.laden()['sensoren']
         neu = {'mithermometer': kennung}
         if 'mithermometer' not in (sen.get('innen'), sen.get('aussen')):
@@ -982,7 +1027,7 @@ def erzeugen():
         else:
             flash(f'„{kennung}“ eingetragen. Die Werte erscheinen nach spätestens einer Minute.')
         store.aendern({'sensoren': neu})
-        return redirect(_weiter(url_for('system') + '#bluetooth'))
+        return redirect(_weiter(url_for('einstellungen', gruppe='sensoren') + '#bluetooth'))
 
     def _weiter(standard):
         """Ruecksprung auf die Seite, von der das Formular kam (nur eigene Pfade)"""
@@ -1043,7 +1088,7 @@ def erzeugen():
             flash(str(e), 'fehler')
         if aktion == 'nfs':
             return redirect(url_for('einstellungen', gruppe='sicherung') + '#nas')
-        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else ''))
+        return redirect((url_for('system_update') if aktion in ('zurueck', 'sichern') else url_for('system')))
 
     @app.route('/system/update/status')
     @login_noetig
@@ -1057,7 +1102,7 @@ def erzeugen():
         if ok:
             return None
         flash(fehler, 'fehler')
-        return redirect(url_for('system') + sprung)
+        return redirect(url_for('system_update') + sprung)
 
     @app.route('/system/sicherung/laden', methods=['POST'])
     @login_noetig
@@ -1069,7 +1114,7 @@ def erzeugen():
         pfad = os.path.join(store_var(), 'sicherungen', name)
         if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name) or not os.path.isfile(pfad):
             flash('Sicherung nicht gefunden.', 'fehler')
-            return redirect(url_for('system') + '#sicherungen-pi')
+            return redirect(url_for('system_update') + '#sicherungen-pi')
         weiter = _passwort_bestaetigt('#sicherungen-pi')
         if weiter:
             return weiter
@@ -1081,7 +1126,7 @@ def erzeugen():
         except (ImportError, OSError) as e:
             ziel.close()
             flash(f'Verschlüsseln nicht möglich: {e}', 'fehler')
-            return redirect(url_for('system') + '#sicherungen-pi')
+            return redirect(url_for('system_update') + '#sicherungen-pi')
         ziel.seek(0)
         return send_file(ziel, mimetype='application/octet-stream', as_attachment=True,
                          download_name='pi-ager-sicherung_' + name + '.enc')
@@ -1097,7 +1142,7 @@ def erzeugen():
             flash(f'Sicherung {name} wird gelöscht.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + '#sicherung')
+        return redirect(url_for('system_update') + '#sicherung')
 
     @app.route('/system/protokoll')
     @login_noetig
@@ -1139,7 +1184,7 @@ def erzeugen():
                                  f"{e.get('text', '')}" for e in reversed(eintraege))
             return send_file(io.BytesIO(text.encode()), mimetype='text/plain', as_attachment=True,
                              download_name=time.strftime(f'pi-ager-{quelle}-%Y-%m-%d.log'))
-        return render_template('protokoll.html', seite='system', quelle=quelle, QUELLEN=PROTOKOLL_QUELLEN,
+        return render_template('protokoll.html', unterseite='protokoll', seite='system', quelle=quelle, QUELLEN=PROTOKOLL_QUELLEN,
                                SPANNEN=PROTOKOLL_SPANNEN, spanne=spanne, von=von_t, bis=bis_t, fehler=fehler,
                                eintraege=eintraege, text=text, gekuerzt=gekuerzt, max_zeilen=PROTOKOLL_ZEILEN_MAX,
                                GERAETE=GERAETE)
@@ -1180,7 +1225,7 @@ def erzeugen():
                 bearbeiten = v.zeile(int(a['bearbeiten']))
             except (ValueError, sqlite3.Error):
                 bearbeiten = None
-        return render_template('datenbank.html', seite='system', info=info, zeilen=zeilen, gesamt=gesamt,
+        return render_template('datenbank.html', unterseite='datenbank', seite='system', info=info, zeilen=zeilen, gesamt=gesamt,
                                nr=seite, seiten=max(1, -(-gesamt // DB_ZEILEN_SEITE)), von=a.get('von', ''),
                                bis=a.get('bis', ''), bearbeiten=bearbeiten, fehler=fehler, GERAETE=GERAETE,
                                relais_namen=datenbank.relais_namen, einstellungen=datenbank.einstellungen(),
@@ -1267,7 +1312,7 @@ def erzeugen():
             flash('Passwort geändert.')
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system'))
+        return redirect(url_for('system_zugang'))
 
     def _verschluesselung_zustand():
         from ..werkzeuge import verschluesselung
@@ -1333,7 +1378,7 @@ def erzeugen():
             flash(f'Eingespielt: Einstellungen und {len(tabellen)} Reifetabellen.')
         except (zipfile.BadZipFile, ValueError, KeyError, AttributeError, store.Fehler) as e:
             flash(f'Import fehlgeschlagen: {e}', 'fehler')
-        return redirect(url_for('system'))
+        return redirect(url_for('system_update') + '#einstellungen-zip')
 
     @app.errorhandler(401)
     def nicht_angemeldet(_):

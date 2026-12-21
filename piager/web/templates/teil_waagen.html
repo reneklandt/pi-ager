@@ -1,5 +1,5 @@
 {% from 'makros.html' import hilfe, anleitung %}
-{# Waagen: Anzeige, Tara, Kalibrieren – auf System → Zubehör und unter Einstellungen → Waagen #}
+{# Waagen: Anzeige, Tara, Kalibrieren – Einstellungen → Waagen #}
 {% set wa = e.waagen %}{% set zb = zustand.zubehoer or {} %}
     {% if not (wa.waage1_aktiv or wa.waage2_aktiv) %}<p class="leise">Keine Waage eingeschaltet. Oben „Waage 1“ oder „Waage 2“ einschalten und speichern, dann erscheinen hier Gewicht, Tara und Kalibrieren.</p>{% else %}
     <div class="tabelle-scroll"><table>

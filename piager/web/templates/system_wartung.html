@@ -1,0 +1,19 @@
+{% extends 'system_basis.html' %}
+{% from 'makros.html' import hilfe, anleitung %}
+{% block titel %}Wartung – Pi-Ager{% endblock %}
+{% block systeminhalt %}
+<h1>Wartung</h1>
+<div class="raster">
+  <div class="karte">
+    <h2>Betriebsstunden</h2>
+    <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td class="zahl">{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td><td><button type="button" class="klein symbolknopf" title="Betriebsstunden zurücksetzen" aria-label="{{ text }}: Betriebsstunden zurücksetzen" data-aktion="stunden_zuruecksetzen" data-werte='{"geraet": "{{ g }}"}' data-bestaetigen="Betriebsstunden {{ text }} auf 0 setzen{{ ' (z. B. nach Tausch der UV-Lampe)' if g == 'uv' }}?">↺</button></td></tr>{% endfor %}
+      <tr><td><b>Pi-Ager in Betrieb</b></td><td><b>{{ (zustand.betriebsstunden or {}).get('pi_ager', 0) }} h</b></td><td></td></tr></table>
+  </div>
+  <div class="karte">
+    <h2>Relaistest</h2>
+    <p class="leise">Nur bei gestoppter Regelung. Schaltet ein Relais für 10 Sekunden ein.</p>
+    <div class="chips">{% for g, text in GERAETE %}<button class="klein" data-aktion="relaistest" data-werte='{"geraet": "{{ g }}", "sekunden": 10}'>{{ text }}</button>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endblock %}

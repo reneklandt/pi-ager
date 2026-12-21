@@ -1,10 +1,10 @@
-{% extends 'basis.html' %}
+{% extends 'system_basis.html' %}
 {% from 'makros.html' import hilfe %}
 {% block titel %}Datenbank – Pi-Ager{% endblock %}
 {% set NAMEN = dict(GERAETE) %}
 {% macro zurueck_felder() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="von" value="{{ von }}"><input type="hidden" name="bis" value="{{ bis }}"><input type="hidden" name="seite" value="{{ nr }}">{% endmacro %}
 {% macro roh(x) %}{{ '' if x is none else x }}{% endmacro %}
-{% block inhalt %}
+{% block systeminhalt %}
 <div class="karte datenbank">
   <h1>Datenbank</h1>
   <p>Wie „database administration“ (phpLiteAdmin) im Original: die gespeicherten Daten des Pi-Agers direkt ansehen und ändern.</p>
@@ -124,5 +124,4 @@
   <p class="leise klein">{{ "1 Zeile" if sql_zeilen|length == 1 else sql_zeilen|length ~ " Zeilen" }}{% if sql_gekuerzt %}, gekürzt{% endif %}.</p>
   {% endif %}
 </div>
-<div class="knopfreihe"><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
 {% endblock %}

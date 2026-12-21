@@ -1,0 +1,42 @@
+{% extends 'basis.html' %}
+{% block titel %}Einstellungen – Pi-Ager{% endblock %}
+{% block inhalt %}
+<div class="zweispaltig">
+  <nav class="seitennav">
+    <a href="{{ url_for('einstellungen_start') }}" class="nav-start aktiv">Alle Bereiche</a>
+    {% for titel, namen in NAVIGATION %}<div class="nav-gruppe"><span class="nav-titel">{{ titel }}</span>
+      {% for n in namen %}<a href="{{ url_for('einstellungen', gruppe=n) }}">{{ GRUPPE[n].titel }}</a>{% endfor %}
+    </div>{% endfor %}
+  </nav>
+  <div>
+    <div class="karte einstellungen-suche">
+      <h1>Einstellungen</h1>
+      <input type="search" id="einstellungen-suche" placeholder="Einstellung suchen, z. B. Hysterese, MQTT, Tara" aria-label="Einstellung suchen" autocomplete="off">
+      <ul class="suchtreffer" id="suchtreffer" hidden>
+        {% for n, x in GRUPPE.items() %}{% for f in x.felder %}
+        <li><a href="{{ url_for('einstellungen', gruppe=n) }}{{ '?alle=1' if f.experte }}#f-{{ f.name }}"><b>{{ f.label }}</b> <span class="leise">{{ x.titel }}</span><span hidden>{{ f.hilfe }}</span></a></li>
+        {% endfor %}{% endfor %}
+        {% for n, sprung, text in WERKZEUGE %}
+        <li><a href="{{ url_for('einstellungen', gruppe=n) }}{{ sprung }}"><b>{{ text }}</b> <span class="leise">{{ GRUPPE[n].titel }}</span></a></li>
+        {% endfor %}
+      </ul>
+      <p class="leise" id="suche-leer" hidden>Nichts gefunden.</p>
+    </div>
+    <div id="bereiche">
+    {% for titel, namen in NAVIGATION %}
+    <section class="kachelbereich">
+      <h2>{{ titel }}</h2>
+      <div class="kacheln">
+        {% for n in namen %}{% set x = GRUPPE[n] %}
+        <a class="kachel" href="{{ url_for('einstellungen', gruppe=n) }}">
+          <span class="kachel-kopf"><b>{{ x.titel }}</b>{% if n in an %}<span class="marke-zustand {{ 'an' if an[n] }}">{{ 'an' if an[n] else 'aus' }}</span>{% endif %}</span>
+          <span class="kachel-text">{{ x.hilfe }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

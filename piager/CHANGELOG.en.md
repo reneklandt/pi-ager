@@ -2,6 +2,17 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.0 (21.12.2026)
+- Clearer settings:
+  - New start page with tiles per area (control, equipment, notifications and data, system). For accessories the tile shows whether it is on or off
+  - Search across all settings and controls (e.g. “hysteresis”, “tare”). A hit jumps straight to the field and highlights it
+  - MQTT, webcam and Nextion display are separate pages instead of a shared one. The settings file stays the same
+  - Every tool sits with its settings: calibration (calibrate chamber, maximum humidity, reset learned values) under control, camera search with the webcam, firmware with the Nextion display, Bluetooth search with sensors, tare and wizard with scales
+  - Help for a field via a small “i” next to the label instead of a link under every field
+- System on separate pages: device, system load, maintenance (operating hours, relay test), update and backup, log, database, access (password). “Accessories” and duplicate cards are gone, “About” is in the footer of every page
+- Old bookmarks keep working: `/system#update`, `#kalibrierung` etc. and `/einstellungen/anbindung` lead to the new pages
+- On phones, tabs and the page navigation scroll the active entry into view
+
 ## 4.1.3-mod 1.7.4 (21.12.2026)
 - Services sandboxed (systemd): the web interface may only write to its own directories (`/var/lib/pi-ager`, `/etc/pi-ager`, `/run/pi-ager`), the rest of the system is read-only for it, plus its own `/tmp`, no access to home directories, kernel settings, modules, clock and hostname. Rating of `systemd-analyze security`: 9.1 (“unsafe”) → 3.6 (“OK”)
 - The control service stays root (GPIO, I²C, SPI, shutdown on an empty UPS battery) but also gets its own `/tmp` and no access to home directories, kernel modules, clock and hostname: 9.6 → 6.7

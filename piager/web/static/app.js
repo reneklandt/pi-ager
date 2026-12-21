@@ -195,3 +195,47 @@ if (bedingtForm) {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') zu(false); });
   window.addEventListener('popstate', () => zu(true));
 })();
+
+// Einstellungen: Suche über alle Felder und Werkzeuge (Startseite)
+(function () {
+  const feld = document.getElementById('einstellungen-suche'); if (!feld) return;
+  const liste = document.getElementById('suchtreffer'), leer = document.getElementById('suche-leer');
+  const bereiche = document.getElementById('bereiche');
+  const eintraege = [...liste.children].map(li => ({li, text: li.textContent.toLowerCase()}));
+  function filtern() {
+    const woerter = feld.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let n = 0;
+    eintraege.forEach(e => { const ok = woerter.length > 0 && woerter.every(w => e.text.includes(w)); e.li.hidden = !ok; if (ok) n++; });
+    liste.hidden = !n; leer.hidden = !woerter.length || n > 0; bereiche.hidden = woerter.length > 0;
+  }
+  feld.addEventListener('input', filtern);
+  feld.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter') return;
+    const erster = eintraege.find(e => !e.li.hidden); if (erster) location.href = erster.li.querySelector('a').href;
+  });
+  filtern();
+})();
+
+// schmale Seitennavigation (Handy, waagerecht): aktiven Eintrag ins Bild holen
+(function () {
+  document.querySelectorAll('.seitennav, nav.reiter').forEach(nav => {
+    const a = nav.querySelector('a.aktiv'); if (!a || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft += a.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - a.offsetWidth) / 2;
+  });
+})();
+
+// Hilfe zu einem Feld: ⓘ neben der Bezeichnung klappt den Text auf
+document.addEventListener('click', ev => {
+  const k = ev.target.closest('button.info'); if (!k) return;
+  const t = document.getElementById(k.getAttribute('aria-controls')); if (!t) return;
+  t.hidden = !t.hidden; k.setAttribute('aria-expanded', String(!t.hidden));
+});
+
+// Sprung auf ein Feld (Suche): eingeklappten Abschnitt öffnen und das Feld hervorheben
+(function () {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+  const ziel = document.getElementById(h); if (!ziel) return;
+  const d = ziel.closest('details'); if (d) d.open = true;
+  const f = ziel.closest('.feld');
+  if (f) { f.classList.add('gesucht'); f.scrollIntoView({block: 'center'}); }
+})();

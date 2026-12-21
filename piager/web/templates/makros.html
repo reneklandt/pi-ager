@@ -21,7 +21,7 @@
 
 {% macro feld(f, wert, fehler, werte=none) -%}
 <div class="feld {{ 'experte' if f.experte }}{{ ' schalterfeld' if f.typ == 'bool' }}"{% if f.wenn %} data-wenn="{{ f.wenn }}"{% if werte is not none and not wenn_ok(f.wenn, werte) and not fehler %} hidden{% endif %}{% endif %}>
-  <label class="name" for="f-{{ f.name }}">{{ f.label }}</label>
+  <div class="name"><label class="name" for="f-{{ f.name }}">{{ f.label }}</label>{% if f.hilfe %}<button type="button" class="info" aria-expanded="false" aria-controls="h-{{ f.name }}" title="Hilfe" aria-label="Hilfe">i</button>{% endif %}</div>
   <div class="eingabe">
     {% if f.typ == 'bool' %}
       <label class="schalter"><input type="checkbox" id="f-{{ f.name }}" name="{{ f.name }}" {{ 'checked' if wert }}><span class="schieber" aria-hidden="true"></span></label>
@@ -68,7 +68,7 @@
       <input type="text" id="f-{{ f.name }}" name="{{ f.name }}" value="{{ wert }}">
     {% endif %}
     {% if fehler %}<div class="fehler">{{ fehler }}</div>{% endif %}
-    {{ hilfe(f.hilfe) }}
   </div>
+  {% if f.hilfe %}<div class="hilfetext feldhilfe" id="h-{{ f.name }}" hidden>{{ f.hilfe }}</div>{% endif %}
 </div>
 {%- endmacro %}

@@ -1,5 +1,5 @@
 {% from 'makros.html' import hilfe, anleitung %}
-{# Bluetooth-Suche, MiThermometer prüfen/einstellen/flashen – System → Zubehör und Einstellungen → Sensoren #}
+{# Bluetooth-Suche, MiThermometer prüfen/einstellen/flashen – Einstellungen → Sensoren #}
     <p>{% set mi = e.sensoren.mithermometer %}{% if 'mithermometer' in (e.sensoren.innen, e.sensoren.aussen) %}Eingestellt: <b>{{ mi or 'kein Name' }}</b> {% if e.sensoren.innen == 'mithermometer' %}als Sensor innen{% else %}als Sensor außen{% endif %}{% else %}<span class="leise">Nicht verwendet</span>{% endif %}</p>
     {% set bt = bluetooth or {} %}
     <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>

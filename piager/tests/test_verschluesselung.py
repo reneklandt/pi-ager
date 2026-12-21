@@ -161,7 +161,7 @@ class VerschluesselungWebTest(VerschluesselungTest):
         self.assertIn('Verschlüsselte Sicherung entschlüsseln', html)
         self.assertIn('Jetzt auf NAS sichern', html)
         # NAS-Sicherung nur an einer Stelle: unter System nur der Verweis (Wunsch 21.12.2026)
-        s = self.c.get('/system').get_data(as_text=True)
+        s = self.c.get('/system/updates').get_data(as_text=True)
         self.assertNotIn('Verschlüsselte Sicherung entschlüsseln', s)
         self.assertNotIn('Jetzt auf NAS sichern', s)
         self.assertIn('/einstellungen/sicherung#nas', s)
@@ -218,7 +218,7 @@ class VerschluesselungWebTest(VerschluesselungTest):
         aus = io.BytesIO()
         self.v.entschluesseln(io.BytesIO(daten), aus, 'geheim-passwort')
         self.assertEqual(aus.getvalue(), b'tar-inhalt-mit-zugangsdaten')
-        html = self.c.get('/system').get_data(as_text=True)
+        html = self.c.get('/system/updates').get_data(as_text=True)
         self.assertNotIn('/system/sicherung/' + name, html)
 
     def test_zip_export_nur_mit_passwort(self):

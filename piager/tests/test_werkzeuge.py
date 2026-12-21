@@ -225,7 +225,8 @@ class Einstellungsseiten(unittest.TestCase):
             store.aendern({'waagen': {'waage1_aktiv': True}})
             erwartet = {'sensoren': ('id="bluetooth"', 'id="mi-werkzeug"', 'system.js'),
                         'waagen': ('waage_tara', 'Waagen-Wizard starten'),
-                        'anbindung': ('id="kamera-suchen"', 'id="display-fortschritt"'),
+                        'webcam': ('id="kamera-suchen"', 'system.js'),
+                        'display': ('id="display-fortschritt"', 'system.js'),
                         'wlan': ('data-wlan', 'id="wlan-verbinden"'),
                         'benachrichtigung': ('Anleitung: Gotify einrichten', 'Anleitung: Monitor64 einrichten')}
             for gruppe, teile in erwartet.items():

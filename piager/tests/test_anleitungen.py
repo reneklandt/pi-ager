@@ -43,7 +43,8 @@ class DisplayFirmwareTest(unittest.TestCase):
 
     def test_systemseite_anleitungen(self):
         with Umgebung() as u:
-            t = u.c.get('/system').get_data(as_text=True)
+            t = ''.join(u.c.get(a).get_data(as_text=True) for a in
+                        ('/einstellungen/waagen', '/einstellungen/display', '/einstellungen/sensoren'))
             for s in ('Anleitung: Waage kalibrieren', 'Anleitung: Nextion-Display', 'TelinkMiFlasher',
                       '<option value="1" selected>NX3224K028</option>', 'name="quelle" value="eingebaut"'):
                 self.assertIn(s, t)

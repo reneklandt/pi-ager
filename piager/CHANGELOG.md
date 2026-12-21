@@ -2,6 +2,17 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.0 (21.12.2026)
+- Einstellungen übersichtlicher:
+  - Neue Startseite mit Kacheln je Bereich (Regelung, Ausstattung, Meldungen und Daten, System). Bei Zubehör steht auf der Kachel, ob es an oder aus ist
+  - Suche über alle Einstellungen und Bedienelemente (z. B. „Hysterese“, „Tara“). Ein Treffer springt direkt zum Feld und hebt es hervor
+  - MQTT, Webcam und Nextion-Display sind eigene Seiten statt einer gemeinsamen. Die Einstellungsdatei bleibt gleich
+  - Jedes Werkzeug steht bei seinen Einstellungen: Kalibrierung (Schrank kalibrieren, maximale Feuchte, Gelerntes zurücksetzen) unter Regelung, Kamerasuche bei der Webcam, Firmware bei Nextion-Display, Bluetooth-Suche bei Sensoren, Tara und Wizard bei Waagen
+  - Hilfe zu einem Feld über ein kleines „i“ neben der Bezeichnung statt eines Links unter jedem Feld
+- System in eigenen Seiten: Gerät, Systemlast, Wartung (Betriebsstunden, Relaistest), Update und Sicherung, Protokoll, Datenbank, Zugang (Passwort). „Zubehör“ und doppelte Karten sind weggefallen, „Über“ steht im Fuß jeder Seite
+- Alte Lesezeichen funktionieren weiter: `/system#update`, `#kalibrierung` usw. und `/einstellungen/anbindung` leiten auf die neuen Seiten
+- Am Handy holen Reiter und Seitennavigation den aktiven Eintrag ins Bild
+
 ## 4.1.3-mod 1.7.4 (21.12.2026)
 - Dienste abgeschottet (systemd): Die Weboberfläche darf nur noch in ihre eigenen Verzeichnisse schreiben (`/var/lib/pi-ager`, `/etc/pi-ager`, `/run/pi-ager`), der Rest des Systems ist für sie schreibgeschützt, dazu eigenes `/tmp`, kein Zugriff auf Benutzerverzeichnisse, Kernel-Einstellungen, Module, Uhr und Hostname. Bewertung von `systemd-analyze security`: 9,1 („unsicher“) → 3,6 („OK“)
 - Der Regeldienst bleibt root (GPIO, I²C, SPI, Herunterfahren bei leerem USV-Akku), bekommt aber ebenfalls eigenes `/tmp` und keinen Zugriff auf Benutzerverzeichnisse, Kernel-Module, Uhr und Hostname: 9,6 → 6,7

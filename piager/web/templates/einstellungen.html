@@ -19,6 +19,7 @@
 {% block inhalt %}
 <div class="zweispaltig">
   <nav class="seitennav">
+    <a href="{{ url_for('einstellungen_start') }}" class="nav-start">Alle Bereiche</a>
     {% for titel, namen in NAVIGATION %}<div class="nav-gruppe"><span class="nav-titel">{{ titel }}</span>
       {% for n in namen if n in GRUPPE %}{% set x = GRUPPE[n] %}<a href="{{ url_for('einstellungen', gruppe=x.name) }}{{ '?alle=1' if alle }}" class="{{ 'aktiv' if x.name == g.name }}">{{ x.titel }}</a>{% endfor %}
     </div>{% endfor %}
@@ -54,7 +55,8 @@
       {{ lichtknoepfe() }}
     </div>
     {% endif %}
-    <div class="karte{{ ' abstand-oben' if g.name in ('betrieb', 'licht') }}">
+    {% if g.name == 'kalibrierung' %}{% include 'teil_kalibrierung.html' %}{% endif %}
+    <div class="karte{{ ' abstand-oben' if g.name in ('betrieb', 'licht') }}" id="einstellungen">
       <h1>{{ g.titel }}</h1>
       {{ hilfe(g.hilfe, 'Worum geht es hier?') }}
       {% if zustand.reifetabelle and g.name in ('betrieb', 'luft') %}
@@ -75,7 +77,7 @@
             <summary><span class="abschnitt-titel">{{ titel }}</span><span class="marke-zustand {{ 'an' if eingerichtet }}">{{ 'eingerichtet' if eingerichtet else 'nicht eingerichtet' }}</span></summary>
           {% else %}
           <section class="abschnitt" data-abschnitt{% if not ns.sichtbar and not hinweis %} hidden{% endif %}>
-            {% if titel and titel != felder[namen[0]].label %}<h2 class="abschnitt-titel">{{ titel }}</h2>{% endif %}
+            {% if titel and titel != felder[namen[0]].label and titel != g.titel %}<h2 class="abschnitt-titel">{{ titel }}</h2>{% endif %}
           {% endif %}
             {% for f in ns.zeigen %}{{ feld(f, werte.get(f.name), fehler.get(f.name), werte) }}{% endfor %}
             {% if hinweis %}<p class="abschnitt-hinweis leise"{% if ns.sichtbar %} hidden{% endif %}>{{ hinweis }}</p>{% endif %}
@@ -150,7 +152,7 @@
       <p><b>Platinenversion:</b> Bis Version 2.2 haben alle vier Buchsen 2,5-mm-Stereo-Klinke für NTC-Fühler; ein Stromsensor geht dort nur nach einem kleinen Umbau der Platine und mit 2,5-mm-Stecker. Ab Version 2.3 ist Buchse 4 eine 3,5-mm-Stereo-Klinke für den Stromsensor und sofort nutzbar.</p>
       <p><b>So prüft der Pi-Ager das Kompressorrelais:</b> Läuft der Kompressor, fließt deutlich Strom über der Schwelle. Bleibt der Strom nach dem Einschalten darunter, ist zum Beispiel ein Relaiskontakt abgebrannt („Kühlung läuft nicht“). Fließt nach dem Ausschalten weiter Strom, klebt der Kontakt („Kompressor läuft, obwohl aus“). Die Meldung wiederholt sich im eingestellten Abstand, die Kanäle dafür stehen unter Benachrichtigungen.</p>
       {% endcall %}
-      {% elif g.name == 'anbindung' %}
+      {% elif g.name == 'mqtt' %}
       {% call anleitung('MQTT: Themen und Werte') %}
       <p>Wie im Original wird alle 5 s unter <code>&lt;Name&gt;/status/&lt;Wert&gt;</code> veröffentlicht. &lt;Name&gt; ist der Rechnername (Standard <code>pi-ager</code>) oder der Eintrag „Name vor /status“. Broker im eigenen Netz (z. B. Mosquitto in Home Assistant) oder ein öffentlicher Broker; Benutzer und Passwort nur, wenn der Broker eine Anmeldung verlangt.</p>
       <table>
@@ -186,7 +188,7 @@
       {% include 'teil_bluetooth.html' %}
     </div>
     {% elif g.name == 'wlan' %}
-    <div class="karte abstand-oben">
+    <div class="karte abstand-oben" id="wlan">
       <h2>WLAN-Einrichtung</h2>
       {% include 'teil_wlan.html' %}
     </div>
@@ -195,7 +197,13 @@
       <h2>Anzeige, Tara und Kalibrieren</h2>
       {% include 'teil_waagen.html' %}
     </div>
-    {% elif g.name == 'anbindung' %}
+    {% elif g.name == 'webcam' %}
+    {% if werte.webcam_aktiv %}
+    <div class="karte abstand-oben" id="webcam-bild">
+      <h2>Webcam</h2>
+      <p><img class="webcam" alt="Bild der Webcam" src="{{ url_for('webcam_bild') }}" loading="lazy"></p>
+    </div>
+    {% endif %}
     <div class="karte abstand-oben" id="kameras">
       <h2>Webcam suchen</h2>
       <p class="leise">Sucht angeschlossene USB-Kameras und das Kameramodul des Raspberry Pi. Netzwerkkameras (Bild-Adresse oder RTSP) oben bei „Webcam: Art“ wählen.</p>
@@ -212,6 +220,7 @@
       <p>„Licht beim Bild“ schaltet das Licht für ein paar Sekunden ein, wenn unter Licht und UV der Modus „Automatik“ gewählt ist.</p>
       {% endcall %}
     </div>
+    {% elif g.name == 'display' %}
     <div class="karte abstand-oben" id="display">
       <h2>Nextion-Display: Firmware übertragen</h2>
       {% include 'teil_display.html' %}
@@ -238,7 +247,7 @@
     </div>
     {% endif %}
     {% if g.name == 'benachrichtigung' %}
-    <div class="karte abstand-oben">
+    <div class="karte abstand-oben" id="testnachricht">
       <h2>Testnachricht</h2>
       <p class="leise">Erst speichern, dann testen. Die Nachricht geht sofort raus, das Ergebnis erscheint oben. Monitor64 bekommt dabei den Zustand „up“.</p>
       <div class="knopfreihe">
@@ -255,7 +264,7 @@
     {% if g.name == 'temperatur' and zustand.gelernt %}
     <div class="karte abstand-oben">
       <h2>Gelernte Verschiebungen</h2>
-      {{ hilfe('Je Außentemperatur-Stufe (Abstand außen minus Soll in Stufen zu 5 °C) merkt sich der Pi-Ager, um wie viel Grad er die Ein- und Ausschaltpunkte früher setzt. Unter „System“ lässt sich das Gelernte zurücksetzen.') }}
+      {{ hilfe('Je Außentemperatur-Stufe (Abstand außen minus Soll in Stufen zu 5 °C) merkt sich der Pi-Ager, um wie viel Grad er die Ein- und Ausschaltpunkte früher setzt. Zurücksetzen unter Kalibrierung → Gelerntes zurücksetzen.') }}
       <table><tr><th>Stufe</th><th>Kühlen ein</th><th>Kühlen aus</th><th>Heizen ein</th><th>Heizen aus</th></tr>
       {% for st, w in zustand.gelernt.temperatur|dictsort %}<tr><td>{{ st }} °C</td>{% for k in ('kuehlen_ein','kuehlen_aus','heizen_ein','heizen_aus') %}<td>{{ '%.2f'|format(w.get(k, 0)) }} °C</td>{% endfor %}</tr>{% endfor %}
       </table>
@@ -265,4 +274,4 @@
 </div>
 {% endblock %}
 {% block skript %}{% if g.name == 'betrieb' %}<script src="{{ url_for('static', filename='uebersicht.js') }}"></script>{% endif %}
-{% if g.name in ('sensoren', 'waagen', 'anbindung', 'wlan') %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endif %}{% endblock %}
+{% if g.name in ('sensoren', 'waagen', 'webcam', 'display', 'wlan', 'kalibrierung') %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endif %}{% endblock %}

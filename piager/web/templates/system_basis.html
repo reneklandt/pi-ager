@@ -1,0 +1,18 @@
+{% extends 'basis.html' %}
+{# Gemeinsamer Rahmen der Systemseiten: Navigation links, Inhalt rechts #}
+{% set SYSTEMSEITEN = (('system', 'geraet', 'Gerät'), ('system_last', 'last', 'Systemlast'),
+                       ('system_wartung', 'wartung', 'Wartung'), ('system_update', 'update', 'Update und Sicherung'),
+                       ('protokoll', 'protokoll', 'Protokoll'), ('datenbank_ansicht', 'datenbank', 'Datenbank'),
+                       ('system_zugang', 'zugang', 'Zugang')) %}
+{% block inhalt %}
+<div class="zweispaltig systemseite">
+  <nav class="seitennav" id="system-nav">
+    <div class="nav-gruppe"><span class="nav-titel">System</span>
+      {% for ziel, name, text in SYSTEMSEITEN %}<a href="{{ url_for(ziel) }}" class="{{ 'aktiv' if unterseite == name }}">{{ text }}</a>{% endfor %}
+    </div>
+  </nav>
+  <div>
+  {% block systeminhalt %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

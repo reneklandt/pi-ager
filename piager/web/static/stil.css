@@ -549,3 +549,37 @@ table.prozesse td { white-space: nowrap; }
 .spiel canvas { display: block; width: 100%; height: min(60vh, 460px); touch-action: none; cursor: crosshair; }
 .spiel-hilfe { margin: 0; padding: 8px 14px 12px; color: var(--leise); font-size: .9em; }
 @media (max-width: 560px) { .spiel-kopf { flex-wrap: wrap; } .spiel-stand { order: 3; width: 100%; } }
+
+/* ---------- Einstellungen: Startseite mit Kacheln und Suche, Hilfe als ⓘ ---------- */
+.feld div.name { display: flex; align-items: flex-start; gap: .45rem; }
+.feld button.info { flex: none; width: 1.4rem; height: 1.4rem; min-height: 0; padding: 0; margin-top: .45rem; border-radius: 50%;
+                    border: 0; background: var(--akzent-hell); color: var(--akzent); font: italic 700 .85rem Georgia, serif;
+                    cursor: pointer; }
+.feld button.info[aria-expanded=true] { background: var(--akzent); color: #fff; }
+.feld.schalterfeld button.info { margin-top: 0; }
+.feld .feldhilfe { grid-column: 1 / -1; background: var(--grund); border-left: 4px solid var(--akzent);
+                   border-radius: 0 10px 10px 0; padding: .7rem .9rem; color: var(--text); }
+.feld.gesucht { background: var(--akzent-hell); border-radius: 10px; padding-left: .6rem; padding-right: .6rem; }
+.seitennav a.nav-start { margin-bottom: .4rem; font-weight: 600; }
+.einstellungen-suche h1 { margin-top: 0; }
+#einstellungen-suche { width: 100%; font-size: 1.05rem; padding: .65rem .9rem; }
+.suchtreffer { list-style: none; padding: 0; margin: .8rem 0 0; }
+.suchtreffer a { display: flex; flex-wrap: wrap; gap: .2rem .7rem; align-items: baseline; padding: .55rem .7rem;
+                 border-radius: 10px; text-decoration: none; color: var(--text); }
+.suchtreffer a:hover, .suchtreffer a:focus-visible { background: var(--akzent-hell); }
+.kachelbereich h2 { margin: 1.4rem 0 .6rem; font-size: 1.05rem; color: var(--leise); text-transform: uppercase; letter-spacing: .04em; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; }
+.kachel { display: flex; flex-direction: column; gap: .35rem; padding: .9rem 1rem; background: var(--karte);
+          border: 1px solid var(--linie); border-radius: var(--rund); text-decoration: none; color: var(--text); }
+.kachel:hover, .kachel:focus-visible { border-color: var(--akzent); }
+.kachel-kopf { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.kachel-text { color: var(--leise); font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+               -webkit-box-orient: vertical; overflow: hidden; }
+.abstand-unten { margin-bottom: 1rem; }
+[data-layout=original] .kachel { border-radius: 0; }
+@media (max-width: 760px) {
+  .seitennav a.nav-start { margin-bottom: 0; }
+  .kacheln { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .kachel { padding: .75rem .8rem; }
+}
+@media (max-width: 420px) { .kacheln { grid-template-columns: 1fr; } }

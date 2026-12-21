@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.7.4** (technisch `4.1.3-mod-1.7.4`)
+> **Versionsstand: 4.1.3-mod 1.8.0** (technisch `4.1.3-mod-1.8.0`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -64,8 +64,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
     3. „Custom Firmware ver x.x“ wählen, dann „Start Flashing“.
     4. Neu verbinden. Der Sensor heißt jetzt ATC_xxxxxx (die letzten drei Bytes der MAC, vorne immer A4:C1:38).
     5. Das Werbeformat einstellen, „Send Config“ und danach unbedingt „Disconnect“ drücken. Solange das Flashtool verbunden ist, sendet der Sensor nichts.
-  - Die ausführliche Anleitung steht in der Oberfläche unter System → Zubehör.
-  - Den Sensor suchen unter System → Zubehör → „Geräte suchen“: 30 s lang erscheinen alle Bluetooth-Geräte mit Namen, Sensoren mit Werten, Akku und Signal. Ein Xiaomi-Sensor mit Werksfirmware wird als solcher markiert. „Übernehmen“ trägt den Sensor ein und macht ihn zum Außensensor, falls noch keiner gewählt ist. Auf der Kommandozeile geht das mit `sudo piager-mi-suchen`.
+  - Die ausführliche Anleitung steht in der Oberfläche unter Einstellungen → Sensoren.
+  - Den Sensor suchen unter Einstellungen → Sensoren → „Geräte suchen“: 30 s lang erscheinen alle Bluetooth-Geräte mit Namen, Sensoren mit Werten, Akku und Signal. Ein Xiaomi-Sensor mit Werksfirmware wird als solcher markiert. „Übernehmen“ trägt den Sensor ein und macht ihn zum Außensensor, falls noch keiner gewählt ist. Auf der Kommandozeile geht das mit `sudo piager-mi-suchen`.
   - Von Hand: den Namen unter Einstellungen → Sensoren → „MiThermometer“ eintragen (aus der alten Datenbank wird er übernommen), dann bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen.
   - Der Dienst `piager-mi` empfängt die Werte. Werte älter als 2 Minuten gelten wie im Original als Sensorausfall.
   - Die Übersicht zeigt neben „Außen“ die Batterie (Spannung und %). Unter 2,3 V (bzw. 10 %) erscheint sie rot, und die Meldung „Batterie Außensensor“ kommt (auch als Benachrichtigung wählbar). Eine neue CR2032 hat etwa 3,0 V; die Firmware zeigt schon ab 2,2 V 0 %.
@@ -74,8 +74,8 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 
 - **Fleischfühler (MCP3204):** bis zu vier Thermometer an den Buchsen 1–4, 17 Typen wie im Original (Fantast, Maverick, iGrill2, ThermoWorks, ET-73 …). Typ je Buchse unter Einstellungen → Fleischfühler und Strom.
 - **Stromsensor LEM HO 6-P (AC/DC) an Buchse 4:** misst den Strom des Kompressors. Wie im Original meldet der Pi-Ager „Kühlung läuft nicht“, wenn die letzten drei Schaltzustände „an“ sind und kaum Strom fließt, und „Kompressor läuft, obwohl aus“ im umgekehrten Fall. Schwelle 1,0 A, Wiederholung alle 15 min.
-- **Waagen (HX711):** Tara und Kalibrieren unter System → Zubehör. Mit Startgewicht zeigt die Übersicht den Gewichtsverlust in %. Diagramm unter Diagramme.
-  - Kalibrieren mit dem Waagen-Wizard (System → Zubehör → „Waagen-Wizard starten“ oder Einstellungen → Waagen), wie im Original Schritt für Schritt:
+- **Waagen (HX711):** Tara und Kalibrieren unter Einstellungen → Waagen. Mit Startgewicht zeigt die Übersicht den Gewichtsverlust in %. Diagramm unter Diagramme.
+  - Kalibrieren mit dem Waagen-Wizard (Einstellungen → Waagen → „Waagen-Wizard starten“), wie im Original Schritt für Schritt:
     1. Waage wählen, alles abnehmen, „Waage ist leer – weiter“. Die Waage misst leer.
     2. Ein bekanntes Gewicht anhängen, z. B. 1 kg Zucker, das Gewicht in g eingeben, „Gewicht hängt – weiter“.
     3. Ergebnis: angezeigtes Gewicht und neuer Referenzwert. Gewicht abnehmen.
@@ -89,11 +89,11 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
 - **Nextion-Display:** gleiche Display-Firmware wie das Original. Werte, Schaltzustände, Licht, Start/Stopp und Sollwerte.
   - Die Firmware des Originals für alle sechs Typen ist im Paket enthalten (NX3224K/F/T 024/028).
   - Einrichten:
-    1. Einstellungen → MQTT, Webcam, Display: Display einschalten und den Typ wählen. Er steht auf der Rückseite des Displays.
-    2. System → Zubehör → „Firmware übertragen“ (eigener Uploader mit Fortschrittsanzeige wie im Original, 115200 Baud, 3–10 min).
+    1. Einstellungen → Nextion-Display: Display einschalten und den Typ wählen. Er steht auf der Rückseite des Displays.
+    2. Auf derselben Seite „Firmware übertragen“ (eigener Uploader mit Fortschrittsanzeige wie im Original, 115200 Baud, 3–10 min).
   - Die Regelung läuft dabei weiter. Eigene Firmware: .tft oder, wie im Original, eine .zip mit pi-ager.tft.
   - Ohne Pi: Die .tft auf eine microSD (FAT32) kopieren und ins Display stecken.
-- **Meldung „Schaltzustand geändert“** (Original GPIO_status_changed): Einstellungen → MQTT, Webcam, Display (Expertenansicht).
+- **Meldung „Schaltzustand geändert“** (Original GPIO_status_changed): Einstellungen → MQTT (Expertenansicht).
 
 ## Installation auf einem frischen Raspberry Pi
 
@@ -223,7 +223,7 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 | „/dev/i2c-3 fehlt“ | `lsmod \| grep i2c_dev`, sonst `sudo modprobe i2c-dev` und `/etc/modules-load.d/piager.conf` mit `i2c-dev`; Overlay in `config.txt`, Neustart |
 | „Fehler“ beim Speichern der Einstellungen | `ls -l /etc/pi-ager/.lock` muss für die Gruppe www-data beschreibbar sein (`sudo chmod 664 /etc/pi-ager/.lock`); ab 1.4 behoben |
 | Batterie Außensensor | Knopfzelle CR2032 im MiThermometer tauschen; die Meldung endet über 2,5 V |
-| MiThermometer ohne Werte | System → Zubehör → „Geräte suchen“ oder `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
+| MiThermometer ohne Werte | Einstellungen → Sensoren → „Geräte suchen“ oder `sudo piager-mi-suchen`, `systemctl status bluetooth piager-mi`, Firmware/Werbeformat |
 | Relais schalten nicht | Läuft die Regelung? (Einstellungen → Betrieb). Relaistest unter System bei gestoppter Regelung |
 | Update hängt | System → Protokoll → Update, oder `journalctl -u piager-update` |
 | „GitHub verweigert den Zugriff“ | Token fehlt, abgelaufen oder ohne „Contents: Read-only“ für das Projekt |
@@ -231,6 +231,6 @@ sudo /opt/piager/aktuell/deinstallieren.sh
 | Waage zeigt Unsinn | Tara, dann Kalibrieren mit bekanntem Gewicht; Verdrahtung Daten/Takt |
 | Display bleibt dunkel | `systemctl status piager-nextion`, `ls -l /dev/serial0`, serielle Konsole aus? Display unter Einstellungen eingeschaltet? |
 | NFS-Sicherung schlägt fehl | Freigabe `server:/pfad`, Rechte auf dem NAS für die IP des Pi, `journalctl -u piager-nfs -u piager-nfs-zeitplan`. „keine Antwort in 45 s (Firewall?)“: Port 2049 vom Pi zum NAS freigeben |
-| Webcam-Bild schwarz | Schrank ohne Licht: „Webcam: Licht beim Bild“ unter Einstellungen → MQTT, Webcam, Display einschalten (Licht etwa 15 s an, in jedem Lichtmodus) |
+| Webcam-Bild schwarz | Schrank ohne Licht: „Webcam: Licht beim Bild“ unter Einstellungen → Webcam einschalten (Licht etwa 15 s an, in jedem Lichtmodus) |
 
 Protokolle: `journalctl -u piager-regelung -f` (bzw. `piager-web`, `piager-mi`, `piager-update`), oder in der Oberfläche unter System → Protokoll.

@@ -1,25 +1,13 @@
 // System: Fortschritt eines Updates/Auftrags anzeigen
 'use strict';
 
-// Bereiche (Gerät, Kalibrierung, Zubehör, Update) als Reiter; Anker wie #display oder #bluetooth öffnen ihren Bereich.
-// Ohne JavaScript stehen alle Bereiche untereinander.
 (function () {
-  const nav = document.getElementById('system-nav'); if (!nav) return;
-  const bereiche = [...document.querySelectorAll('.systembereich')];
-  const links = [...nav.querySelectorAll('a[data-bereich]')];
-  function zeigen() {
-    const h = decodeURIComponent(location.hash.slice(1));
-    const ziel = h ? document.getElementById(h) : null;
-    const b = (ziel && ziel.closest('.systembereich')) || bereiche[0];
-    bereiche.forEach(x => { x.hidden = x !== b; });
-    links.forEach(a => a.classList.toggle('aktiv', a.dataset.bereich === b.id));
-    if (ziel) { const d = ziel.closest('details'); if (d) d.open = true; }
-    if (ziel && !links.some(a => a.getAttribute('href') === '#' + h)) ziel.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }
-  addEventListener('hashchange', zeigen);
-  zeigen();
+  // bis 1.7 lag alles auf einer Seite mit Sprungzielen (#kalibrierung, #update …): dorthin weiterleiten
+  const box = document.getElementById('alte-sprungziele'); if (!box || !location.hash) return;
+  const ziel = JSON.parse(box.dataset.ziele)[decodeURIComponent(location.hash.slice(1))];
+  if (ziel) location.replace(ziel);
 })();
+
 (function () {
   // auf Einstellungsseiten (Display-Firmware) gibt es keinen Update-Kasten: unsichtbaren Platzhalter nehmen
   const box = document.getElementById('update-status') || document.createElement('div');
@@ -52,7 +40,7 @@
     }
   }
   const fwLaeuft = document.getElementById('display-fortschritt') && !document.getElementById('display-fortschritt').hidden;
-  if (box.dataset.laeuft === '1' || fwLaeuft || ['#update', '#sicherung', '#zubehoer', '#display'].includes(location.hash)) abfragen();
+  if (box.dataset.laeuft === '1' || fwLaeuft || document.getElementById('update') || location.hash === '#display') abfragen();
 })();
 
 // Schrank-Kalibrierung: Protokoll und Status live, bei neuer Stufe/Pause/Ende Seite neu laden
@@ -193,7 +181,7 @@
   }).catch(() => {});
 })();
 
-// Webcam suchen (Einstellungen → MQTT, Webcam, Display): „Übernehmen“ füllt die Felder oben, gespeichert wird mit „Speichern“
+// Webcam suchen (Einstellungen → Webcam): „Übernehmen“ füllt die Felder oben, gespeichert wird mit „Speichern“
 (function () {
   const knopf = document.getElementById('kamera-suchen'); if (!knopf) return;
   const tabelle = document.getElementById('kamera-liste'), leer = document.getElementById('kamera-leer');

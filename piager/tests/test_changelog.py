@@ -33,7 +33,7 @@ class ChangelogTest(unittest.TestCase):
             t = r.get_data(as_text=True)
             self.assertIn('Versionsgeschichte', t)
             self.assertIn('4.1.3-mod 1.4.2', t)
-            self.assertIn('/ueber/versionen', u.c.get('/system').get_data(as_text=True))
+            self.assertIn('/ueber/versionen', u.c.get('/system/updates').get_data(as_text=True))
             u.c.set_cookie('sprache', 'en')
             t = u.c.get('/ueber/versionen').get_data(as_text=True)
             self.assertIn('compressor statistics', t)

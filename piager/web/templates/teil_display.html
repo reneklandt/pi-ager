@@ -1,12 +1,12 @@
 {% from 'makros.html' import hilfe, anleitung %}
-{# Nextion-Firmware übertragen – auf System → Zubehör und unter Einstellungen → MQTT, Webcam, Display #}
+{# Nextion-Firmware übertragen – Einstellungen → Nextion-Display #}
     {% set dtyp = e.anbindung.display_typ|int %}
     {% set dlauf = update_status and update_status.phase == 'display' and update_status.ok is none %}
     <div class="fw-fortschritt" id="display-fortschritt"{% if not (update_status and update_status.fortschritt is defined) %} hidden{% endif %}>
       <progress max="100" value="{{ update_status.fortschritt if update_status and update_status.fortschritt is defined else 0 }}"></progress>
       <span>{{ update_status.text if update_status and update_status.fortschritt is defined else '' }}</span>
     </div>
-    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (Einstellungen → MQTT, Webcam, Display). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
+    {% if not e.anbindung.display_aktiv %}<p class="leise klein">Der Display-Dienst ist aus (oben einschalten). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.</p>{% endif %}
     {% if update_bereit %}
     <form method="post" action="{{ url_for('display_firmware') }}" class="knopfreihe" data-bestaetigen="Mitgelieferte Firmware übertragen? Das dauert 3 bis 10 Minuten, das Display ist solange dunkel. Die Regelung läuft weiter. Währenddessen nicht den Strom trennen.">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#display"><input type="hidden" name="quelle" value="eingebaut">
@@ -26,7 +26,7 @@
     <ol>
       <li><b>Typ bestimmen:</b> Er steht auf der Rückseite des Displays, zum Beispiel NX3224T028. K = Enhanced, F = Discovery, T = Basic; 024 = 2,4 Zoll, 028 = 2,8 Zoll.</li>
       <li><b>Anschließen</b> bei ausgeschaltetem Pi am Display-Anschluss der Platine (serielle Schnittstelle, GPIO 14/15 und 5 V). Die serielle Konsole hat das Installationsskript bereits abgeschaltet.</li>
-      <li>Unter <a href="{{ url_for('einstellungen', gruppe='anbindung') }}">Einstellungen → MQTT, Webcam, Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
+      <li>Unter <a href="{{ url_for('einstellungen', gruppe='display') }}">Einstellungen → Nextion-Display</a> „Nextion-Display“ einschalten, den Display-Typ wählen und speichern.</li>
       <li>Hier den Typ prüfen und „Firmware übertragen“ drücken. Die Übertragung läuft mit 115200 Baud und dauert je nach Typ etwa 3 bis 10 Minuten. Der Balken zeigt den Fortschritt in Prozent wie im Original, das Display startet danach neu. Meldet das Display ein anderes Modell als eingestellt, bricht der Pi-Ager vor dem Übertragen ab. Einzelheiten stehen unter Protokoll → Update.</li>
       <li>Während der Übertragung nicht den Strom trennen. Bricht sie ab, einfach erneut starten. Das Display wartet bis dahin im Update-Modus.</li>
     </ol>

@@ -436,10 +436,10 @@ class WebZubehoerTest(unittest.TestCase):
         self.assertIn('data-z="waage1"', h)
         self.assertIn('/webcam.jpg', h)
         self.assertNotIn('data-z="fleisch2"', h)
-        s = self.c.get('/system').get_data(as_text=True)
-        self.assertIn('Gewicht liegt auf', s)
+        self.assertIn('Gewicht liegt auf', self.c.get('/einstellungen/waagen').get_data(as_text=True))
+        s = self.c.get('/system/updates').get_data(as_text=True)
         self.assertIn('Nach Updates suchen', s) if os.access(os.path.join(os.environ['PIAGER_VAR'], 'update'), os.W_OK) \
-            else self.assertIn('Zubehör', s)
+            else self.assertIn('Update', s)
         self.assertIn('/einstellungen/sicherung#nas', s)
         self.assertIn('nas:/x', self.c.get('/einstellungen/sicherung').get_data(as_text=True))
         # nur ein Sicherungspunkt (Wunsch 18.12.2026)
@@ -457,9 +457,10 @@ class WebZubehoerTest(unittest.TestCase):
         for text in ('github.com/Tronje-the-Falconer/Pi-Ager', 'reifeschranksteuerung-per-raspberry-pi-tutorial.231649',
                      'members/tommy_j.54659', 'members/svn.112183', 'GPL', 'kommerzielle'):
             self.assertIn(text, u)
-        for g in ('fuehler', 'waagen', 'anbindung', 'sicherung'):
+        for g in ('fuehler', 'waagen', 'mqtt', 'webcam', 'display', 'sicherung'):
             self.assertEqual(self.c.get(f'/einstellungen/{g}').status_code, 200)
-        self.assertNotIn('"pw"', self.c.get('/einstellungen/anbindung').get_data(as_text=True))
+        self.assertNotIn('"pw"', self.c.get('/einstellungen/mqtt').get_data(as_text=True))
+        self.assertEqual(self.c.get('/einstellungen/anbindung').status_code, 302)       # bis 1.7 eine Seite
 
     def test_csv_mit_fuehlern(self):
         from piager.core import verlauf

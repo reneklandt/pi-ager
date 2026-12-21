@@ -1,7 +1,7 @@
-{% extends 'basis.html' %}
+{% extends 'system_basis.html' %}
 {% from 'makros.html' import hilfe %}
 {% block titel %}Protokoll – Pi-Ager{% endblock %}
-{% block inhalt %}
+{% block systeminhalt %}
 <div class="karte">
   <h1>Protokoll</h1>
   <form method="get" action="{{ url_for('protokoll') }}" class="protokoll-auswahl">
@@ -57,7 +57,6 @@
   {% else %}
   <pre class="protokoll">{{ text }}</pre>
   {% endif %}
-  <div class="knopfreihe"><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
 </div>
 {% endblock %}
 {% block skript %}<script src="{{ url_for('static', filename='protokoll.js') }}"></script>{% endblock %}
