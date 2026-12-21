@@ -13,6 +13,10 @@ Group=www-data
 SupplementaryGroups=dialout
 UMask=0002
 Restart=always
+# Speichergrenze (1.7.3): ein Leck darf nie den Regeldienst verdraengen
+MemoryHigh=80M
+MemoryMax=100M
+OOMScoreAdjust=300
 RestartSec=30
 
 [Install]

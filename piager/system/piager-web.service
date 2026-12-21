@@ -17,6 +17,10 @@ AmbientCapabilities=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 UMask=0002
 Restart=always
+# Speichergrenze (1.7.3): ein Leck darf nie den Regeldienst verdraengen
+MemoryHigh=160M
+MemoryMax=200M
+OOMScoreAdjust=300
 RestartSec=5
 
 [Install]

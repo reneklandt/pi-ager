@@ -45,6 +45,7 @@ if [ -s "$BASIS/entschlackt" ]; then
       cron:*) [ -f "/etc/cron.d/${e#cron:}.vor-piager" ] && mv "/etc/cron.d/${e#cron:}.vor-piager" "/etc/cron.d/${e#cron:}" ;;
       cloud-init) rm -f /etc/cloud/cloud-init.disabled ;;
       journald) rm -f /etc/systemd/journald.conf.d/90-piager.conf; systemctl restart systemd-journald || true ;;
+      watchdog) rm -f /etc/systemd/system.conf.d/90-piager-watchdog.conf; systemctl daemon-reexec || true ;;
       boot) echo "  config.txt: Ton/Grafikspeicher/Kamera wurden geändert, Sicherung $(ls -t /boot/firmware/config.txt.vor-entschlacken-* 2>/dev/null | tail -1)" ;;
       *) systemctl enable --now "$e" >/dev/null 2>&1 || true ;;
     esac

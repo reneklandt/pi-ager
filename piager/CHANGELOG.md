@@ -2,6 +2,11 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.7.3 (21.12.2026)
+- Watchdog für den Regeldienst: Er meldet sich in jedem Regelzyklus bei systemd. Hängt er, ohne abzustürzen (z. B. blockierter I²C- oder SPI-Bus), startet systemd ihn nach 90 Sekunden neu, und beim Start gehen alle Relais aus. Bisher blieben die Relais dann im letzten Zustand, also womöglich Heizung oder Kühlung dauerhaft an
+- Hardware-Watchdog (install.sh): Hängt der ganze Pi, startet er nach 15 Sekunden von selbst neu. Die Deinstallation nimmt das zurück
+- Speicherschutz: Der Regeldienst hat Vorrang, wenn der Speicher knapp wird. Weboberfläche (höchstens 200 MB), MiThermometer-Empfang (120 MB) und Display-Dienst (100 MB) sind begrenzt, damit ein Speicherleck nie die Regelung verdrängt
+
 ## 4.1.3-mod 1.7.2 (21.12.2026)
 - Weniger Schreibzugriffe auf die SD-Karte (im Leerlauf bisher rund 2 GB am Tag):
   - Die Weboberfläche schreibt nicht mehr jeden Seitenabruf ins Systemprotokoll, nur noch Fehler. Bei offener Übersicht waren das über 200 Zeilen pro Stunde

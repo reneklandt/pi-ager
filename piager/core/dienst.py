@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import signal
+import socket
 import subprocess
 import time
 
@@ -32,6 +33,23 @@ PENDEL_GRENZE = 24        # Be-/Entfeuchten-Wechsel in 24 h, ab denen der Hinwei
 GERAETE = tuple(hardware.RELAIS)
 NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
 BEFEHL_PRUEFEN = 0.15                 # s: so oft wird zwischen zwei Zyklen nach Befehlen gesehen
+
+
+def systemd_melden(text):
+    """sd_notify ohne Zusatzpaket: WATCHDOG=1 je Regelzyklus. Haengt der Dienst (I2C/SPI blockiert), bleibt die
+    Meldung aus und systemd startet ihn nach WatchdogSec neu - beim Start gehen alle Relais aus (neu 1.7.3)."""
+    ziel = os.environ.get('NOTIFY_SOCKET')
+    if not ziel:
+        return False
+    if ziel.startswith('@'):
+        ziel = '\0' + ziel[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect(ziel)
+            s.sendall(text.encode())
+        return True
+    except OSError:
+        return False
 BEFEHL_MIN_ABSTAND = 0.5              # s: mindestens so lange liegt zwischen zwei Zyklen
 NETZ_MAX = 6 * 3600              # laengster Netzausfall, danach gilt das Signal als unplausibel
 NOTBETRIEB_TAKT = 20 * 60         # s
@@ -827,6 +845,7 @@ class Dienst:
         except Exception:
             log.exception('Einstellungen beim Start')
         self.benachrichtigen('start', 'Regeldienst gestartet' + (' (Regelung läuft)' if self.laeuft else ''))
+        systemd_melden('READY=1')
         try:
             while not self.ende:
                 beginn = time.monotonic()
@@ -839,6 +858,7 @@ class Dienst:
                     self.notaus()
                     self.melden('fehler', True, f'Fehler im Regelzyklus, alle Relais aus: {type(fehler).__name__}: '
                                                 f'{str(fehler)[:200]}')
+                systemd_melden('WATCHDOG=1')     # auch nach einem Fehler: die Schleife laeuft, Relais sind aus
                 intervall = (self.einst or store.laden())['system']['messintervall']
                 if self.sim:
                     intervall /= max(1.0, self.hw.tempo)

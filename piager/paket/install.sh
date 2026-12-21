@@ -180,6 +180,13 @@ if [ $SCHLANK = 1 ] && [ $SIM = 0 ] && [ $SYSTEMD = 1 ]; then
     systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1 || true
     systemctl restart systemd-journald && merken journald && echo "    Systemprotokoll dauerhaft (höchstens 20 MB)"
   fi
+  # Hardware-Watchdog: haengt der Kernel, startet der Pi nach 15 s von selbst neu (Relais gehen beim Start aus)
+  if [ -e /dev/watchdog ] && [ ! -f /etc/systemd/system.conf.d/90-piager-watchdog.conf ]; then
+    mkdir -p /etc/systemd/system.conf.d
+    printf '# Pi-Ager (install.sh): Hardware-Watchdog\n[Manager]\nRuntimeWatchdogSec=15s\nRebootWatchdogSec=2min\n' \
+      > /etc/systemd/system.conf.d/90-piager-watchdog.conf
+    systemctl daemon-reexec && merken watchdog && echo "    Hardware-Watchdog an (Neustart nach 15 s Stillstand)"
+  fi
   # Boot: Ton aus (der Summer haengt an GPIO), Grafikspeicher 64 MB (kein Bildschirm am Schrank), Kamera-Erkennung
   # nur aus, wenn keine Kamera da ist (Webcam „picam“ braucht sie)
   if [ $BOOT = 1 ] && [ -f $BOOTDIR/config.txt ]; then

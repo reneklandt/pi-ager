@@ -11,6 +11,12 @@ WorkingDirectory=/opt/piager/aktuell
 ExecStart=/opt/piager/venv/bin/python -m piager.core.dienst
 Restart=always
 RestartSec=5
+# Watchdog (1.7.3): der Dienst meldet sich je Regelzyklus (hoechstens 30 s); bleibt das 90 s aus, startet systemd
+# ihn neu, und beim Start gehen alle Relais aus. Vorrang vor allen anderen Prozessen, wenn der Speicher knapp wird.
+WatchdogSec=90
+NotifyAccess=main
+TimeoutStopSec=30
+OOMScoreAdjust=-900
 # laeuft als root: GPIO, I2C und Herunterfahren bei leerem USV-Akku
 Group=www-data
 UMask=0002

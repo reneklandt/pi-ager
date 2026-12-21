@@ -2,6 +2,11 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.7.3 (21.12.2026)
+- Watchdog for the control service: it reports to systemd in every control cycle. If it hangs without crashing (e.g. a blocked I²C or SPI bus), systemd restarts it after 90 seconds, and on start all relays go off. So far the relays then stayed as they were, possibly with heating or cooling on for good
+- Hardware watchdog (install.sh): if the whole Pi hangs, it restarts by itself after 15 seconds. Uninstalling undoes this
+- Memory protection: the control service has priority when memory runs short. The web interface (at most 200 MB), MiThermometer reception (120 MB) and the display service (100 MB) are limited so that a memory leak never pushes out the control
+
 ## 4.1.3-mod 1.7.2 (21.12.2026)
 - Fewer writes to the SD card (so far about 2 GB a day while idle):
   - The web interface no longer writes every page request to the system journal, only errors. With the overview open that was more than 200 lines an hour

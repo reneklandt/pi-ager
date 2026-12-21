@@ -11,6 +11,10 @@ ExecStart=/opt/piager/venv/bin/python -m piager.core.mithermometer
 Group=www-data
 UMask=0002
 Restart=always
+# Speichergrenze (1.7.3): ein Leck darf nie den Regeldienst verdraengen
+MemoryHigh=96M
+MemoryMax=120M
+OOMScoreAdjust=300
 RestartSec=30
 
 [Install]
