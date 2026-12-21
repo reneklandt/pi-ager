@@ -63,6 +63,33 @@ class Verlauf:
             aus.insert(0, [int(von), vorher[1]])
         return aus
 
+    def schaltprotokoll(self, von=None, bis=None, hoechstens=2000):
+        """Relaiswechsel mit den Messwerten zum Schaltzeitpunkt (wie logfile.txt des Originals).
+        Ergebnis (eintraege, gekuerzt), aelteste zuerst; je Eintrag die Messwerte, 'relais' {geraet: bool}
+        und 'geaendert' [geraete] (leer beim ersten Eintrag ohne Vorgaenger)."""
+        von = int(von) if von is not None else 0
+        bis = int(bis) if bis is not None else 2 ** 62
+        with self._db() as db:
+            vorher = db.execute('SELECT relais FROM messwerte WHERE zeit < ? ORDER BY zeit DESC LIMIT 1',
+                                (von,)).fetchone()
+            zeilen = db.execute('SELECT zeit, t, rh, t_aussen, rh_aussen, soll_t, soll_rh, relais, vor FROM '
+                                '(SELECT *, lag(relais) OVER (ORDER BY zeit) AS vor FROM messwerte '
+                                'WHERE zeit BETWEEN ? AND ?) WHERE vor IS NULL OR vor != relais '
+                                'ORDER BY zeit DESC LIMIT ?', (von, bis, hoechstens + 1)).fetchall()
+        gekuerzt = len(zeilen) > hoechstens
+        aus = []
+        for z in reversed(zeilen[:hoechstens]):
+            maske_jetzt, vor = z[7] or 0, z[8]
+            if vor is None and vorher is not None:
+                vor = vorher[0] or 0
+                if vor == maske_jetzt:
+                    continue                      # erster Wert im Zeitraum, aber kein Wechsel
+            e = dict(zip(('zeit', 't', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh'), z[:7]))
+            e['relais'] = {g: bool(maske_jetzt >> i & 1) for i, g in enumerate(GERAETE)}
+            e['geaendert'] = [] if vor is None else [g for i, g in enumerate(GERAETE) if (maske_jetzt ^ vor) >> i & 1]
+            aus.append(e)
+        return aus, gekuerzt
+
     def letzte_zeit(self):
         with self._db() as db:
             z = db.execute('SELECT max(zeit) FROM messwerte').fetchone()[0]

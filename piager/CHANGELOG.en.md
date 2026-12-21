@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.7 (2026-12-21)
+- Overview: when operation is off, the start page no longer shows sensor readings (inside, outside, meat probes, current, scales show “–”), only set values and settings – like the original. During a calibration the values stay visible
+- System → Log → “Relays (switching events)”: every switching event with set and actual values, dew point, absolute humidity, outside values and the state of all relays, the switched ones in red – like logfile.txt of the original Pi-Ager. The download uses its text layout (blocks with `****************`, changed relays marked with `*`)
+
 ## 4.1.3-mod 1.6.6 (2026-12-21)
 - System → Device: the “Raspberry Pi” card spans the full width, the values are side by side, restart, shutdown and log at the top right
 - System load: history and process list can be collapsed (remembered in the browser); the current values stay visible. Collapsed, the page does not fetch what it does not show

@@ -113,6 +113,13 @@ async function laden() {
   let z;
   try { z = await (await fetch('/api/zustand')).json(); } catch (e) { return; }
   if (!z || !z.zeit) { setze('laeuft', T('Regeldienst antwortet nicht')); return; }
+  // Betrieb aus: keine Sensorwerte zeigen (wie das Original), nur Sollwerte und Einstellungen
+  const betriebAus = !z.laeuft && !kalLaeuft(z);
+  if (betriebAus) {
+    const mw = z.messwerte || {};
+    z = Object.assign({}, z, {messwerte: {soll_t: mw.soll_t, soll_rh: mw.soll_rh}, mittel_1h: {},
+      abs_innen: null, abs_aussen: null, zubehoer: {}, abweichung: null});
+  }
   const m = z.messwerte || {}, ti = z.temperatur || {}, fi = z.feuchte || {}, s = ti.schwellen || {}, fs = fi.schwellen || {};
   // große Werte: Mittel der letzten Stunde (wie die Anzeige gekaufter Reifeschränke), darunter der aktuelle Messwert
   const m1 = z.mittel_1h || {}, reif = m1.minuten >= 10;
@@ -128,7 +135,7 @@ async function laden() {
   document.querySelectorAll('[data-z="akku_aussen"]').forEach(e => e.classList.toggle('warn-text', !!m.akku_aussen_schwach));
   akt('t_akt', m.t, '°C'); akt('rh_akt', m.rh, '%', 0); akt('abs_innen_akt', z.abs_innen, 'g/m³');
   akt('t_aussen_akt', m.t_aussen, '°C'); akt('rh_aussen_akt', m.rh_aussen, '%', 0); akt('abs_aussen_akt', z.abs_aussen, 'g/m³');
-  setze('mittel-hinweis', reif ? T('· große Werte: Ø der letzten {h} h', {h: m1.stunden || 1}) : T('· Durchschnitt ab 10 min Laufzeit'));
+  setze('mittel-hinweis', betriebAus ? T('· Betrieb aus, keine Messwerte') : reif ? T('· große Werte: Ø der letzten {h} h', {h: m1.stunden || 1}) : T('· Durchschnitt ab 10 min Laufzeit'));
   const alt = z.alter > 30;
   setze('laeuft', T(alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus')));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));

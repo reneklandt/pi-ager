@@ -18,7 +18,7 @@
       <button name="laden" value="1">Herunterladen</button>
     </div>
   </form>
-  {{ hilfe('„Meldungen“ sind die Ereignisse der Übersicht (Störungen, Abtauen, Tür, Kalibrierung …), dauerhaft gespeichert. Die übrigen Einträge sind die Systemprotokolle der Dienste (journalctl), zum Weitergeben bei Fragen herunterladen; sie enthalten keine Passwörter. Angezeigt werden höchstens die neuesten ' ~ max_zeilen ~ ' Einträge des Zeitraums.') }}
+  {{ hilfe('„Meldungen“ sind die Ereignisse der Übersicht (Störungen, Abtauen, Tür, Kalibrierung …), dauerhaft gespeichert. „Relais“ listet jeden Schaltvorgang mit Soll- und Istwerten und dem Stand aller Relais, wie das Protokoll des Original-Pi-Agers. Die übrigen Einträge sind die Systemprotokolle der Dienste (journalctl), zum Weitergeben bei Fragen herunterladen; sie enthalten keine Passwörter. Angezeigt werden höchstens die neuesten ' ~ max_zeilen ~ ' Einträge des Zeitraums.') }}
   {% if fehler %}<p class="hinweis fehler">{{ fehler }}</p>{% endif %}
   {% if quelle == 'meldungen' %}
     {% if eintraege %}
@@ -31,6 +31,28 @@
     {% if gekuerzt %}<p class="leise">Es gibt mehr Einträge, gezeigt werden die neuesten {{ max_zeilen }}. Zeitraum verkleinern oder herunterladen.</p>{% endif %}
     {% else %}
     <p class="leise">Keine Meldungen in diesem Zeitraum.</p>
+    {% endif %}
+  {% elif quelle == 'relais' %}
+    {% if eintraege %}
+    <div class="tabelle-scroll protokoll">
+    <table class="protokoll-tabelle relais-protokoll">
+      <thead><tr><th>Zeit</th><th>Temperatur<br><small>Soll / Ist</small></th><th>Feuchte<br><small>Soll / Ist</small></th>
+        <th>Taupunkt</th><th>abs. Feuchte</th><th>Außen</th>{% for g, n in GERAETE %}<th class="relais">{{ n }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for e in eintraege %}<tr>
+        <td class="zahl">{{ e.zeit|zeit_lang }}</td>
+        <td class="zahl">{{ e.soll_t|zahl(1) }} / {{ e.t|zahl(1) }} °C</td>
+        <td class="zahl">{{ e.soll_rh|zahl(0) }} / {{ e.rh|zahl(0) }} %</td>
+        <td class="zahl">{{ e.taupunkt|zahl(1) }} °C</td>
+        <td class="zahl">{{ e.abs|zahl(1) }} g/m³</td>
+        <td class="zahl">{{ e.t_aussen|zahl(1) }} °C · {{ e.rh_aussen|zahl(0) }} %</td>
+        {% for g, n in GERAETE %}<td class="relais {{ 'an' if e.relais[g] else 'aus' }}{{ ' geaendert' if g in e.geaendert }}"{% if g in e.geaendert %} title="geändert"{% endif %}>{{ 'ein' if e.relais[g] else 'aus' }}</td>{% endfor %}
+      </tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    <p class="leise klein">Je Zeile ein Schaltvorgang mit den Messwerten in diesem Moment, wie die logfile.txt des Original-Pi-Agers. <span class="relais-geaendert-muster">Rot</span> = in dieser Zeile geschaltet. Der Download hat den Textaufbau des Originals (geänderte Relais mit *).</p>
+    {% if gekuerzt %}<p class="leise">Es gibt mehr Einträge, gezeigt werden die neuesten {{ max_zeilen }}. Zeitraum verkleinern oder herunterladen.</p>{% endif %}
+    {% else %}
+    <p class="leise">Keine Schaltvorgänge in diesem Zeitraum.</p>
     {% endif %}
   {% else %}
   <pre class="protokoll">{{ text }}</pre>

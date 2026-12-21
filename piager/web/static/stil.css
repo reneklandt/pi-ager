@@ -503,3 +503,9 @@ table.prozesse .befehl { color: var(--leise); font-size: .85rem; }
 table.prozesse td:first-child { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 table.prozesse td { white-space: nowrap; }
 @media (max-width: 560px) { table.prozesse .breit-nur { display: none; } }
+/* System → Protokoll → Relais: geschaltete Relais rot wie im Original */
+.relais-protokoll th.relais, .relais-protokoll td.relais { text-align: center; white-space: nowrap; }
+.relais-protokoll td.relais.aus { color: var(--leise); }
+.relais-protokoll td.relais.an { font-weight: 600; }
+.relais-protokoll td.relais.geaendert, .relais-geaendert-muster { color: #d32f2f; font-weight: 700; }
+.relais-protokoll td.zahl { white-space: nowrap; }

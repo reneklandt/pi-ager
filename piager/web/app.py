@@ -12,10 +12,12 @@ import csv
 import functools
 import io
 import json
+import math
 import os
 import re
 import secrets
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -56,7 +58,7 @@ VERSION = _version()
 PROTOKOLL_DIENSTE = (('piager-regelung', 'Regelung'), ('piager-web', 'Weboberfläche'), ('piager-mi', 'MiThermometer'),
                      ('piager-update', 'Update'))
 PROTOKOLL_DIENSTE = dict(PROTOKOLL_DIENSTE)
-PROTOKOLL_QUELLEN = dict([('meldungen', 'Meldungen')] + list(PROTOKOLL_DIENSTE.items()))
+PROTOKOLL_QUELLEN = dict([('meldungen', 'Meldungen'), ('relais', 'Relais (Schaltvorgänge)')] + list(PROTOKOLL_DIENSTE.items()))
 PROTOKOLL_SPANNEN = (('1h', 'Letzte Stunde', 3600), ('24h', 'Letzte 24 Stunden', 86400),
                      ('7t', 'Letzte 7 Tage', 7 * 86400), ('30t', 'Letzte 30 Tage', 30 * 86400),
                      ('alles', 'Alles', None), ('eigen', 'Eigener Zeitraum', None))
@@ -105,6 +107,42 @@ def _logdatei(dienst, zeilen, von, bis):
                 aus.append(z)
         alle = aus
     return '\n'.join(alle[-zeilen:]) or 'leer'
+
+
+def taupunkt(t, rh):
+    """Taupunkt in °C (Magnus), None ohne Messwert"""
+    if t is None or not rh:
+        return None
+    g = math.log(rh / 100.0) + 17.62 * t / (243.12 + t)
+    return 243.12 * g / (17.62 - g)
+
+
+def abs_feuchte(t, rh):
+    """absolute Feuchte in g/m³ (Magnus), None ohne Messwert"""
+    if t is None or rh is None:
+        return None
+    return 216.7 * (rh / 100.0 * 6.1078 * math.exp(17.62 * t / (243.12 + t))) / (273.15 + t)
+
+
+def schaltprotokoll_text(eintraege):
+    """Schaltvorgaenge als Text im Aufbau der logfile.txt des Original-Pi-Agers:
+    je Relaiswechsel ein Block mit Soll/Ist, Taupunkt, aussen und allen Relais, geaenderte mit *"""
+    def z(x, n=1, e=''):
+        return '–' if x is None else f'{x:.{n}f}'.replace('.', ',') + e
+    breite = max(len(n) for _, n in GERAETE)
+    bloecke = []
+    for e in eintraege:
+        zeilen = ['****************', time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(e['zeit'])),
+                  f"Temperatur Soll {z(e['soll_t'], 1, ' °C')}, Ist {z(e['t'], 1, ' °C')}",
+                  f"Feuchte    Soll {z(e['soll_rh'], 0, ' %')}, Ist {z(e['rh'], 0, ' %')}",
+                  f"Taupunkt {z(taupunkt(e['t'], e['rh']), 1, ' °C')}, absolute Feuchte "
+                  f"{z(abs_feuchte(e['t'], e['rh']), 1, ' g/m³')}", '--',
+                  f"Außen {z(e['t_aussen'], 1, ' °C')}, {z(e['rh_aussen'], 0, ' %')}", '--', 'Relaiszustände:']
+        for g, name in GERAETE:
+            zeilen.append(f"  {name:<{breite}}  {'ein' if e['relais'].get(g) else 'aus'}"
+                          f"{'  *' if g in e['geaendert'] else ''}")
+        bloecke.append('\n'.join(zeilen))
+    return '\n'.join(bloecke) + ('\n' if bloecke else 'Keine Schaltvorgänge in diesem Zeitraum.\n')
 
 
 def protokoll_zeitraum(args, jetzt):
@@ -253,6 +291,7 @@ def erzeugen():
 
     app.add_template_filter(lambda x: _zahl(x, 1), 'zahl1')
     app.add_template_filter(lambda x: _zahl(x, 2), 'zahl2')
+    app.add_template_filter(lambda x, n=1: '–' if x is None else _zahl(x, n), 'zahl')
 
     @app.template_filter('mittel')
     def mittel_filter(werte, stellen=2, einheit='', vorzeichen=''):
@@ -1036,9 +1075,10 @@ def erzeugen():
         quelle = request.args.get('quelle') or request.args.get('dienst') or 'meldungen'
         if quelle not in PROTOKOLL_QUELLEN:
             abort(404)
-        meldungen_quelle = quelle == 'meldungen'
-        # Meldungen tragen die Zeit des Regeldienstes (im Emulator Zeitraffer), das Journal die echte Uhrzeit
-        jetzt = ((austausch.zustand_lesen() or {}).get('zeit') or time.time()) if meldungen_quelle else time.time()
+        meldungen_quelle, relais_quelle = quelle == 'meldungen', quelle == 'relais'
+        # Meldungen und Verlauf tragen die Zeit des Regeldienstes (im Emulator Zeitraffer), das Journal die echte Uhrzeit
+        jetzt = ((austausch.zustand_lesen() or {}).get('zeit') or time.time()) if meldungen_quelle or relais_quelle \
+            else time.time()
         fehler = None
         try:
             von, bis, spanne, von_t, bis_t = protokoll_zeitraum(request.args, jetzt)
@@ -1051,6 +1091,16 @@ def erzeugen():
             eintraege = alle[-PROTOKOLL_ZEILEN_MAX:][::-1]            # neueste oben
             for e in eintraege:
                 e['name'] = benachrichtigung.NAMEN.get(e.get('art'), e.get('art') or '')
+        elif relais_quelle:
+            try:
+                schaltungen, gekuerzt = verlauf.Verlauf().schaltprotokoll(von, bis, PROTOKOLL_ZEILEN_MAX)
+            except sqlite3.Error:
+                schaltungen = []
+            if request.args.get('laden'):
+                text = schaltprotokoll_text(schaltungen)
+            for e in schaltungen:
+                e['taupunkt'], e['abs'] = taupunkt(e['t'], e['rh']), abs_feuchte(e['t'], e['rh'])
+            eintraege = schaltungen[::-1]                              # neueste oben
         else:
             text = journal(quelle, PROTOKOLL_ZEILEN_MAX, von, bis)
         if request.args.get('laden'):
@@ -1061,7 +1111,8 @@ def erzeugen():
                              download_name=time.strftime(f'pi-ager-{quelle}-%Y-%m-%d.log'))
         return render_template('protokoll.html', seite='system', quelle=quelle, QUELLEN=PROTOKOLL_QUELLEN,
                                SPANNEN=PROTOKOLL_SPANNEN, spanne=spanne, von=von_t, bis=bis_t, fehler=fehler,
-                               eintraege=eintraege, text=text, gekuerzt=gekuerzt, max_zeilen=PROTOKOLL_ZEILEN_MAX)
+                               eintraege=eintraege, text=text, gekuerzt=gekuerzt, max_zeilen=PROTOKOLL_ZEILEN_MAX,
+                               GERAETE=GERAETE)
 
     @app.route('/system/passwort', methods=['POST'])
     @login_noetig

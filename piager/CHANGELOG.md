@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.7 (21.12.2026)
+- Übersicht: Ist der Betrieb aus, zeigt die Startseite keine Sensorwerte mehr (Innen, Außen, Fleischfühler, Strom, Waagen stehen auf „–“), nur Sollwerte und Einstellungen – wie im Original. Während einer Kalibrierung bleiben die Werte sichtbar
+- System → Protokoll → „Relais (Schaltvorgänge)“: jeder Schaltvorgang mit Soll- und Istwerten, Taupunkt, absoluter Feuchte, Außenwerten und dem Stand aller Relais, die geschalteten rot – wie die logfile.txt des Original-Pi-Agers. Der Download hat deren Textaufbau (Blöcke mit `****************`, geänderte Relais mit `*`)
+
 ## 4.1.3-mod 1.6.6 (21.12.2026)
 - System → Gerät: Die Karte „Raspberry Pi“ geht über die ganze Breite, die Werte stehen nebeneinander, Neustart, Herunterfahren und Protokoll oben rechts
 - Systemlast: Verlauf und Prozessliste lassen sich einklappen (wird im Browser gemerkt); die aktuellen Werte bleiben sichtbar. Eingeklappt fragt die Seite nichts ab, was sie nicht anzeigt
