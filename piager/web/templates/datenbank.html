@@ -1,0 +1,128 @@
+{% extends 'basis.html' %}
+{% from 'makros.html' import hilfe %}
+{% block titel %}Datenbank – Pi-Ager{% endblock %}
+{% set NAMEN = dict(GERAETE) %}
+{% macro zurueck_felder() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="von" value="{{ von }}"><input type="hidden" name="bis" value="{{ bis }}"><input type="hidden" name="seite" value="{{ nr }}">{% endmacro %}
+{% macro roh(x) %}{{ '' if x is none else x }}{% endmacro %}
+{% block inhalt %}
+<div class="karte datenbank">
+  <h1>Datenbank</h1>
+  <p>Wie „database administration“ (phpLiteAdmin) im Original: die gespeicherten Daten des Pi-Agers direkt ansehen und ändern.</p>
+  <nav class="chips db-sprung"><a class="chip" href="#messwerte">Messwerte</a><a class="chip" href="#einstellungen-db">Einstellungen</a><a class="chip" href="#laufzeit">Laufzeitdaten</a><a class="chip" href="#sql">SQL-Abfrage</a></nav>
+  {{ hilfe('Im Original lagen Einstellungen und Messwerte in einer Datenbank (pi-ager.sqlite3). In der Neufassung stehen die Messwerte in /var/lib/pi-ager/verlauf.sqlite3, die Einstellungen in /etc/pi-ager/settings.json. Beides lässt sich hier ändern. Vor der ersten Änderung am Tag legt der Pi-Ager eine Kopie der Messwert-Datenbank an (verlauf.sqlite3.vor-bearbeitung). Einstellungen werden wie auf den Einstellungsseiten geprüft, ungültige Werte werden abgelehnt.') }}
+  {% if fehler %}<p class="hinweis fehler">{{ fehler }}</p>{% endif %}
+</div>
+
+<div class="karte abstand-oben" id="messwerte">
+  <h2>Messwerte (verlauf.sqlite3, Tabelle messwerte)</h2>
+  {% if info %}<p class="leise klein">{{ info.zeilen }} Zeilen{% if info.aelteste %}, <span>{{ info.aelteste|zeit_lang }}</span> bis <span>{{ info.neueste|zeit_lang }}</span>{% endif %} · <span>{{ (info.groesse / 1024)|round|int }} KB</span></p>{% endif %}
+  <form method="get" action="{{ url_for('datenbank_ansicht') }}#messwerte" class="protokoll-auswahl">
+    <label>Von <input type="datetime-local" name="von" value="{{ von }}"></label>
+    <label>Bis <input type="datetime-local" name="bis" value="{{ bis }}"></label>
+    <div class="knopfreihe"><button>Anzeigen</button>{% if von or bis %}<a class="knopf" href="{{ url_for('datenbank_ansicht') }}#messwerte">Alle</a>{% endif %}</div>
+  </form>
+
+  {% if bearbeiten %}
+  <form method="post" action="{{ url_for('datenbank_zeile', zeit=bearbeiten.zeit) }}" class="db-bearbeiten" id="bearbeiten">
+    {{ zurueck_felder() }}
+    <h3>Zeile ändern: <span>{{ bearbeiten.zeit|zeit_lang }}</span></h3>
+    <div class="db-felder">
+      {% for s, t in (('t', 'Temperatur innen'), ('rh', 'Feuchte innen'), ('t_aussen', 'Temperatur außen'), ('rh_aussen', 'Feuchte außen'), ('soll_t', 'Soll Temperatur'), ('soll_rh', 'Soll Feuchte'), ('waage1', 'Waage 1'), ('waage2', 'Waage 2'), ('fleisch1', 'Fühler 1'), ('fleisch2', 'Fühler 2'), ('fleisch3', 'Fühler 3'), ('fleisch4', 'Fühler 4')) %}
+      <label>{{ t }} <code>{{ s }}</code><input type="text" inputmode="decimal" name="{{ s }}" value="{{ roh(bearbeiten[s]) }}" placeholder="leer"></label>
+      {% endfor %}
+    </div>
+    <p class="db-relais"><b>Relais</b> <code>relais</code>
+      {% for g, n in GERAETE %}<label><input type="checkbox" name="relais_{{ g }}" {{ 'checked' if g in relais_namen(bearbeiten.relais) }}> {{ n }}</label>{% endfor %}</p>
+    <div class="knopfreihe">
+      <button class="haupt" data-bestaetigen="Zeile ändern?">Speichern</button>
+      <a class="knopf" href="{{ url_for('datenbank_ansicht', von=von or none, bis=bis or none, seite=nr) }}#messwerte">Abbrechen</a>
+      <button class="gefahr" formaction="{{ url_for('datenbank_loeschen') }}" name="zeit" value="{{ bearbeiten.zeit }}" data-bestaetigen="Diese Zeile löschen?">Zeile löschen</button>
+    </div>
+    <p class="leise klein">Leere Felder werden als „kein Wert“ (NULL) gespeichert. Die Zeit ist der Schlüssel der Zeile und bleibt.</p>
+  </form>
+  {% endif %}
+
+  {% if zeilen %}
+  <div class="tabelle-scroll">
+  <table class="db-tabelle">
+    <thead><tr><th>zeit</th><th>t</th><th>rh</th><th>t_aussen</th><th>rh_aussen</th><th>soll_t</th><th>soll_rh</th><th>relais</th><th>waage1</th><th>waage2</th><th>fleisch1</th><th>fleisch2</th><th>fleisch3</th><th>fleisch4</th><th></th></tr></thead>
+    <tbody>{% for z in zeilen %}<tr class="{{ 'gewaehlt' if bearbeiten and bearbeiten.zeit == z.zeit }}">
+      <td class="zahl" title="{{ z.zeit }}">{{ z.zeit|zeit_lang }}</td>
+      {% for s in ('t', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh') %}<td class="zahl">{{ z[s]|zahl(2) }}</td>{% endfor %}
+      <td class="db-relais-zelle" title="{{ z.relais }}">{% for g in relais_namen(z.relais) %}<span>{{ NAMEN[g] }}</span>{{ ', ' if not loop.last }}{% else %}–{% endfor %}</td>
+      {% for s in ('waage1', 'waage2', 'fleisch1', 'fleisch2', 'fleisch3', 'fleisch4') %}<td class="zahl">{{ z[s]|zahl(2) }}</td>{% endfor %}
+      <td><a href="{{ url_for('datenbank_ansicht', von=von or none, bis=bis or none, seite=nr, bearbeiten=z.zeit) }}#bearbeiten">Ändern</a></td>
+    </tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  <div class="knopfreihe db-blaettern">
+    {% if nr > 1 %}<a class="knopf" href="{{ url_for('datenbank_ansicht', von=von or none, bis=bis or none, seite=nr - 1) }}#messwerte">‹ Neuere</a>{% endif %}
+    <span class="leise">Seite {{ nr }} von {{ seiten }} · {{ gesamt }} Zeilen</span>
+    {% if nr < seiten %}<a class="knopf" href="{{ url_for('datenbank_ansicht', von=von or none, bis=bis or none, seite=nr + 1) }}#messwerte">Ältere ›</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="leise">Keine Zeilen in diesem Zeitraum.</p>
+  {% endif %}
+  <details class="abstand-oben"><summary>Zeilen im Zeitraum löschen</summary>
+    <form method="post" action="{{ url_for('datenbank_loeschen') }}" class="protokoll-auswahl" data-bestaetigen="Alle Messwerte im Zeitraum löschen? Diagramme und Verlauf verlieren diese Zeit.">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Von <input type="datetime-local" name="von" value="{{ von }}" required></label>
+      <label>Bis <input type="datetime-local" name="bis" value="{{ bis }}" required></label>
+      <div class="knopfreihe"><button class="gefahr">Löschen</button></div>
+    </form>
+    <p class="leise klein">Zum Beispiel Fehlmessungen beim Öffnen der Tür oder einen Testlauf entfernen. Die Kopie vom Tag (verlauf.sqlite3.vor-bearbeitung) bleibt bis zur ersten Änderung am nächsten Tag.</p>
+  </details>
+</div>
+
+<div class="karte abstand-oben" id="einstellungen-db">
+  <h2>Einstellungen (settings.json)</h2>
+  <p class="leise klein">Im Original die Tabelle config. Jeder Wert einzeln; Experten-Werte sind dabei. Gespeichert wird mit derselben Prüfung wie auf den Einstellungsseiten.</p>
+  {% for g, felder in einstellungen %}
+  <details class="db-gruppe"><summary>{{ g.titel }} <code>{{ g.name }}</code></summary>
+    <div class="tabelle-scroll"><table class="db-tabelle db-einstellungen"><tbody>
+    {% for f, w, art in felder %}<tr id="e-{{ g.name }}-{{ f.name }}">
+      <td><code>{{ f.name }}</code></td><td>{{ f.label }}</td>
+      <td><form method="post" action="{{ url_for('datenbank_einstellung') }}" class="db-wert">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="gruppe" value="{{ g.name }}"><input type="hidden" name="feld" value="{{ f.name }}">
+        {% if art == 'bool' %}<label class="schalter"><input type="checkbox" name="wert" {{ 'checked' if w }}><span class="schieber" aria-hidden="true"></span></label>
+        {% elif art == 'choice' %}<select name="wert">{% for a, t in f.auswahl %}<option value="{{ a }}" {{ 'selected' if a|string == w|string }}>{{ t }}</option>{% endfor %}</select>
+        {% elif art == 'secret' %}<input type="password" name="wert" autocomplete="off" placeholder="{{ 'gespeichert – leer lassen = unverändert' if w else 'leer' }}">{% if w %}<label class="klein"><input type="checkbox" name="loeschen"> löschen</label>{% endif %}
+        {% elif art == 'json' %}<textarea name="wert" rows="4" spellcheck="false">{{ w }}</textarea>
+        {% else %}<input type="text" name="wert" value="{{ roh(w) }}">{% endif %}
+        <button class="klein">Speichern</button>
+      </form></td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+  {% endfor %}
+</div>
+
+<div class="karte abstand-oben" id="laufzeit">
+  <h2>Laufzeitdaten</h2>
+  <p class="leise klein">Der Regeldienst schreibt diese Dateien laufend neu, deshalb nur zum Lesen. Ändern über die Oberfläche: Betrieb unter Einstellungen → Betrieb, Betriebsstunden und Gelerntes unter System.</p>
+  {% for l in laufzeit %}
+  <details class="db-gruppe"><summary>{{ l.titel }} <code>{{ l.datei }}</code>{% if l.zeit %} <span class="leise klein">{{ l.zeit|zeit_lang }}</span>{% endif %}</summary>
+    {% if l.inhalt %}<pre class="protokoll">{{ l.inhalt }}</pre>{% else %}<p class="leise">Nicht vorhanden.</p>{% endif %}
+  </details>
+  {% endfor %}
+</div>
+
+<div class="karte abstand-oben" id="sql">
+  <h2>SQL-Abfrage (nur lesen)</h2>
+  <form method="post" action="{{ url_for('datenbank_sql') }}#sql">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="sql" rows="3" class="breit100" spellcheck="false">{{ sql or 'SELECT * FROM messwerte ORDER BY zeit DESC LIMIT 20' }}</textarea>
+    <div class="knopfreihe"><button>Abfrage ausführen</button></div>
+  </form>
+  {{ hilfe('Abfragen an verlauf.sqlite3, nur lesend (SELECT, PRAGMA). Höchstens ' ~ sql_max ~ ' Zeilen, Abbruch nach 5 Sekunden. Tabelle messwerte: zeit (Unix-Sekunden), t, rh, t_aussen, rh_aussen, soll_t, soll_rh, relais, waage1, waage2, fleisch1 bis fleisch4. relais ist eine Bitmaske: 1 kuehlen, 2 heizung, 4 befeuchter, 8 entfeuchter, 16 abluft, 32 umluft, 64 licht, 128 uv. Beispiel mit Uhrzeit: SELECT datetime(zeit, \'unixepoch\', \'localtime\'), t, rh FROM messwerte ORDER BY zeit DESC LIMIT 10') }}
+  {% if sql_fehler %}<p class="hinweis fehler">{{ sql_fehler }}</p>{% endif %}
+  {% if sql_spalten %}
+  <div class="tabelle-scroll"><table class="db-tabelle">
+    <thead><tr>{% for s in sql_spalten %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for z in sql_zeilen %}<tr>{% for x in z %}<td class="zahl">{{ '–' if x is none else x }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="leise klein">{{ sql_zeilen|length }} Zeilen{% if sql_gekuerzt %}, gekürzt{% endif %}.</p>
+  {% endif %}
+</div>
+<div class="knopfreihe"><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
+{% endblock %}

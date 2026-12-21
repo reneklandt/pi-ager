@@ -49,7 +49,9 @@ else if (document.querySelector('[data-waage-laeuft-langsam]')) setTimeout(() =>
 
 document.addEventListener('submit', ev => {
   const f = ev.target;
-  if (f.dataset.bestaetigen && !confirm(f.dataset.bestaetigen)) ev.preventDefault();
+  // Rueckfrage am Knopf (z. B. „Zeile löschen“ mit formaction) vor der des Formulars
+  const frage = (ev.submitter && ev.submitter.dataset.bestaetigen) || f.dataset.bestaetigen;
+  if (frage && !confirm(frage)) ev.preventDefault();
 });
 
 // Kennlinien: Stützpunkte ein-/ausblenden

@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
 """Messwertverlauf (nur Messdaten - Einstellungen liegen in /etc/pi-ager)."""
 import contextlib
+import os
+import shutil
 import sqlite3
+import time
 
 from . import pfade
 
 GERAETE = ('kuehlen', 'heizung', 'befeuchter', 'entfeuchter', 'abluft', 'umluft', 'licht', 'uv')
+SPALTEN = ('zeit', 't', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh', 'relais', 'waage1', 'waage2',
+           'fleisch1', 'fleisch2', 'fleisch3', 'fleisch4')
 
 
 def maske(relais):
@@ -20,6 +25,17 @@ class Verlauf:
                 zeit INTEGER PRIMARY KEY, t REAL, rh REAL, t_aussen REAL, rh_aussen REAL,
                 soll_t REAL, soll_rh REAL, relais INTEGER, waage1 REAL, waage2 REAL,
                 fleisch1 REAL, fleisch2 REAL, fleisch3 REAL, fleisch4 REAL)''')
+        self._gruppe_schreiben()
+
+    def _gruppe_schreiben(self):
+        """Datenbank fuer die Gruppe (Weboberflaeche, System → Datenbank) schreibbar machen; nur der Eigentuemer darf"""
+        for endung in ('', '-wal', '-shm'):
+            try:
+                st = os.stat(self.pfad + endung)
+                if st.st_uid == os.geteuid() and not st.st_mode & 0o020:
+                    os.chmod(self.pfad + endung, (st.st_mode & 0o777) | 0o060)
+            except OSError:
+                pass
 
     @contextlib.contextmanager
     def _db(self):
@@ -46,9 +62,7 @@ class Verlauf:
             schritt = max(1, n // max(1, punkte))
             zeilen = db.execute('SELECT * FROM (SELECT *, row_number() OVER (ORDER BY zeit) AS nr FROM messwerte '
                                 'WHERE zeit BETWEEN ? AND ?) WHERE nr % ? = 0 ORDER BY zeit', (von, bis, schritt)).fetchall()
-        spalten = ('zeit', 't', 'rh', 't_aussen', 'rh_aussen', 'soll_t', 'soll_rh', 'relais', 'waage1', 'waage2',
-                   'fleisch1', 'fleisch2', 'fleisch3', 'fleisch4')
-        return [dict(zip(spalten, z[:len(spalten)])) for z in zeilen]
+        return [dict(zip(SPALTEN, z[:len(SPALTEN)])) for z in zeilen]
 
     def schaltungen(self, von, bis, hoechstens=20000):
         """alle Schaltwechsel im Zeitraum, ungeduennt: [(zeit, relais), ...], erster Eintrag = Stand bei 'von'"""
@@ -89,6 +103,62 @@ class Verlauf:
             e['geaendert'] = [] if vor is None else [g for i, g in enumerate(GERAETE) if (maske_jetzt ^ vor) >> i & 1]
             aus.append(e)
         return aus, gekuerzt
+
+    # ------------------------------------------------ System → Datenbank (Ansicht und Bearbeitung wie phpLiteAdmin)
+    def info(self):
+        with self._db() as db:
+            n, a, b = db.execute('SELECT count(*), min(zeit), max(zeit) FROM messwerte').fetchone()
+        return {'zeilen': n, 'aelteste': a, 'neueste': b, 'groesse': os.path.getsize(self.pfad)}
+
+    def seite(self, von=None, bis=None, ab=0, anzahl=50):
+        """Zeilen neueste zuerst: (zeilen als dicts, gesamt im Zeitraum)"""
+        von = int(von) if von is not None else 0
+        bis = int(bis) if bis is not None else 2 ** 62
+        with self._db() as db:
+            n = db.execute('SELECT count(*) FROM messwerte WHERE zeit BETWEEN ? AND ?', (von, bis)).fetchone()[0]
+            z = db.execute(f'SELECT {", ".join(SPALTEN)} FROM messwerte WHERE zeit BETWEEN ? AND ? '
+                           'ORDER BY zeit DESC LIMIT ? OFFSET ?', (von, bis, int(anzahl), int(ab))).fetchall()
+        return [dict(zip(SPALTEN, x)) for x in z], n
+
+    def zeile(self, zeit):
+        with self._db() as db:
+            z = db.execute(f'SELECT {", ".join(SPALTEN)} FROM messwerte WHERE zeit = ?', (int(zeit),)).fetchone()
+        return dict(zip(SPALTEN, z)) if z else None
+
+    def vorher_sichern(self):
+        """vor der ersten Aenderung des Tages eine Kopie <datei>.vor-bearbeitung anlegen (wird taeglich ersetzt)"""
+        ziel = self.pfad + '.vor-bearbeitung'
+        try:
+            if time.strftime('%Y-%m-%d', time.localtime(os.path.getmtime(ziel))) == time.strftime('%Y-%m-%d'):
+                return ziel
+        except OSError:
+            pass
+        quelle = sqlite3.connect(self.pfad, timeout=10)
+        try:
+            kopie = sqlite3.connect(ziel + '.tmp')
+            with kopie:
+                quelle.backup(kopie)
+            kopie.close()
+        finally:
+            quelle.close()
+        shutil.move(ziel + '.tmp', ziel)
+        return ziel
+
+    def zeile_aendern(self, zeit, werte):
+        """werte: {spalte: zahl oder None} ohne 'zeit'"""
+        felder = [k for k in werte if k in SPALTEN and k != 'zeit']
+        if not felder:
+            return 0
+        self.vorher_sichern()
+        with self._db() as db:
+            return db.execute(f'UPDATE messwerte SET {", ".join(k + " = ?" for k in felder)} WHERE zeit = ?',
+                              [werte[k] for k in felder] + [int(zeit)]).rowcount
+
+    def zeilen_loeschen(self, von, bis):
+        """alle Zeilen mit von <= zeit <= bis (einzelne Zeile: von == bis); Anzahl geloeschter Zeilen"""
+        self.vorher_sichern()
+        with self._db() as db:
+            return db.execute('DELETE FROM messwerte WHERE zeit BETWEEN ? AND ?', (int(von), int(bis))).rowcount
 
     def letzte_zeit(self):
         with self._db() as db:

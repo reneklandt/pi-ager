@@ -27,7 +27,7 @@ import zipfile
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file,
                    send_from_directory, session, url_for)
 
-from . import auth, changelog, sprache, webcam
+from . import auth, changelog, datenbank, sprache, webcam
 from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, systemlast, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
@@ -63,6 +63,7 @@ PROTOKOLL_SPANNEN = (('1h', 'Letzte Stunde', 3600), ('24h', 'Letzte 24 Stunden',
                      ('7t', 'Letzte 7 Tage', 7 * 86400), ('30t', 'Letzte 30 Tage', 30 * 86400),
                      ('alles', 'Alles', None), ('eigen', 'Eigener Zeitraum', None))
 PROTOKOLL_ZEILEN_MAX = 2000
+DB_ZEILEN_SEITE = 50
 
 
 def store_var():
@@ -1142,6 +1143,115 @@ def erzeugen():
                                SPANNEN=PROTOKOLL_SPANNEN, spanne=spanne, von=von_t, bis=bis_t, fehler=fehler,
                                eintraege=eintraege, text=text, gekuerzt=gekuerzt, max_zeilen=PROTOKOLL_ZEILEN_MAX,
                                GERAETE=GERAETE)
+
+    # ------------------------------------------------------------ System → Datenbank (wie phpLiteAdmin im Original)
+    def _db_zeit(text, ende=False):
+        text = (text or '').strip()
+        if not text:
+            return None
+        for muster, rest in (('%Y-%m-%dT%H:%M', 59), ('%Y-%m-%d %H:%M', 59), ('%Y-%m-%d', 86399)):
+            try:
+                t = time.mktime(time.strptime(text[:16], muster))
+                return t + rest if ende else t
+            except ValueError:
+                pass
+        raise ValueError(f'Zeitangabe „{text}“ nicht lesbar.')
+
+    def _datenbank_seite(**extra):
+        a = request.args
+        fehler = extra.pop('fehler', None)
+        v = verlauf.Verlauf()
+        try:
+            von, bis = _db_zeit(a.get('von')), _db_zeit(a.get('bis'), ende=True)
+        except ValueError as e:
+            fehler, von, bis = str(e), None, None
+        try:
+            seite = max(1, int(a.get('seite', 1)))
+        except ValueError:
+            seite = 1
+        try:
+            info = v.info()
+            zeilen, gesamt = v.seite(von, bis, (seite - 1) * DB_ZEILEN_SEITE, DB_ZEILEN_SEITE)
+        except sqlite3.Error as e:
+            info, zeilen, gesamt, fehler = None, [], 0, f'Datenbank nicht lesbar: {e}'
+        bearbeiten = None
+        if a.get('bearbeiten'):
+            try:
+                bearbeiten = v.zeile(int(a['bearbeiten']))
+            except (ValueError, sqlite3.Error):
+                bearbeiten = None
+        return render_template('datenbank.html', seite='system', info=info, zeilen=zeilen, gesamt=gesamt,
+                               nr=seite, seiten=max(1, -(-gesamt // DB_ZEILEN_SEITE)), von=a.get('von', ''),
+                               bis=a.get('bis', ''), bearbeiten=bearbeiten, fehler=fehler, GERAETE=GERAETE,
+                               relais_namen=datenbank.relais_namen, einstellungen=datenbank.einstellungen(),
+                               laufzeit=datenbank.laufzeitdaten(), pfad=v.pfad, sql_max=datenbank.SQL_ZEILEN_MAX,
+                               **extra)
+
+    def _zurueck_db(anker='messwerte'):
+        ziel = {k: request.form.get(k) for k in ('von', 'bis', 'seite') if request.form.get(k)}
+        return redirect(url_for('datenbank_ansicht', **ziel) + '#' + anker)
+
+    @app.route('/system/datenbank')
+    @login_noetig
+    def datenbank_ansicht():
+        return _datenbank_seite()
+
+    @app.route('/system/datenbank/messwerte/<int:zeit>', methods=['POST'])
+    @login_noetig
+    def datenbank_zeile(zeit):
+        try:
+            werte = datenbank.zeile_aus_formular(request.form)
+            n = verlauf.Verlauf().zeile_aendern(zeit, werte)
+            if n:
+                flash('Zeile gespeichert.')
+            else:
+                flash('Zeile nicht gefunden.', 'fehler')
+        except (ValueError, sqlite3.Error) as e:
+            flash(f'Nicht gespeichert: {e}', 'fehler')
+        return _zurueck_db()
+
+    @app.route('/system/datenbank/messwerte/loeschen', methods=['POST'])
+    @login_noetig
+    def datenbank_loeschen():
+        try:
+            if request.form.get('zeit'):
+                von = bis = int(request.form['zeit'])
+            else:
+                von, bis = _db_zeit(request.form.get('von')), _db_zeit(request.form.get('bis'), ende=True)
+                if von is None or bis is None:
+                    raise ValueError('Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.')
+            n = verlauf.Verlauf().zeilen_loeschen(von, bis)
+            flash('1 Zeile gelöscht.' if n == 1 else f'{n} Zeilen gelöscht.')
+        except (ValueError, sqlite3.Error) as e:
+            flash(f'Nicht gelöscht: {e}', 'fehler')
+        return _zurueck_db()
+
+    @app.route('/system/datenbank/einstellung', methods=['POST'])
+    @login_noetig
+    def datenbank_einstellung():
+        gruppe, feld = request.form.get('gruppe', ''), request.form.get('feld', '')
+        try:
+            schema.feld(gruppe, feld)
+        except (KeyError, StopIteration, ValueError):
+            abort(404)
+        try:
+            name = datenbank.einstellung_aendern(gruppe, feld, request.form)
+            flash(f'{name} gespeichert. Der Regeldienst übernimmt den Wert sofort.' if name else 'Unverändert.')
+        except store.Fehler as e:
+            flash(f'Nicht gespeichert: {"; ".join(e.felder.values())}', 'fehler')
+        except ValueError as e:
+            flash(f'Nicht gespeichert: {e}', 'fehler')
+        return redirect(url_for('datenbank_ansicht') + f'#e-{gruppe}-{feld}')
+
+    @app.route('/system/datenbank/sql', methods=['POST'])
+    @login_noetig
+    def datenbank_sql():
+        abfrage = request.form.get('sql', '')
+        try:
+            spalten, zeilen, gekuerzt = datenbank.sql_lesen(verlauf.Verlauf().pfad, abfrage)
+            return _datenbank_seite(sql=abfrage, sql_spalten=spalten, sql_zeilen=zeilen, sql_gekuerzt=gekuerzt)
+        except ValueError as e:
+            return _datenbank_seite(sql=abfrage, sql_fehler=str(e))
 
     @app.route('/system/passwort', methods=['POST'])
     @login_noetig

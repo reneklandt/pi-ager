@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.6.9 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.7.0 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -51,8 +51,8 @@ Stand: Version 4.1.3-mod 1.6.9 (alle Funktionen des Originals, Oberfläche Deuts
 | Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |
 | Update, Datensicherung | neu: **Online-Update** aus den GitHub-Releases (Suchen, Installieren, SHA256-Prüfung, Token für private Projekte), Datei-Upload oder `piager-update`, Sicherung vor jedem Update, automatischer Rückweg; eine Karte „Datensicherung“ mit einem Knopf (Pi und ggf. NAS) | ✔ |
 | Statistiktabellen leeren | Verlauf wird automatisch gekürzt (`system.verlauf_tage`) | ✔ |
-| phpLiteAdmin | entfällt: Einstellungen sind Dateien, dafür Export/Import in der Oberfläche | – |
-| Sprachen | Deutsch jetzt, Englisch folgt | ◐ |
+| phpLiteAdmin | System → Datenbank: Messwerte blättern, ändern und löschen, Einstellungen einzeln ändern (mit Prüfung), Laufzeitdaten lesen, SQL nur lesend | ✔ |
+| Sprachen | Deutsch und Englisch (Einstellungen → System → Sprache, sonst nach Browser) | ✔ |
 | Debug: Messintervall, Reifetabellenstunde in Sekunden | `PIAGER_TEMPO` (Zeitraffer) und Simulation | ✔ |
 
 ## Bewusste Abweichungen

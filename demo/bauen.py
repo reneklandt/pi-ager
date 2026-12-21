@@ -61,7 +61,7 @@ shutil.copy(os.path.join(HIER, 'simulation.js'), os.path.join(O, 'static', 'simu
 slug = lambda n: re.sub(r'[^A-Za-z0-9_-]', '_', n)
 seiten = {'/': 'index.html', '/diagramme': 'diagramme.html', '/reifetabellen': 'reifetabellen.html',
           '/system': 'system.html', '/ueber': 'ueber.html', '/reifetabellen/neu': 'reifetabelle-neu.html',
-          '/system/waage': 'waage.html'}
+          '/system/waage': 'waage.html', '/system/datenbank': 'datenbank.html'}
 for g in schema.GRUPPEN:
     seiten[f'/einstellungen/{g.name}'] = f'einstellungen-{g.name}.html'
 for t in store.tabellen():

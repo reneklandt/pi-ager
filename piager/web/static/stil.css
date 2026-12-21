@@ -509,3 +509,27 @@ table.prozesse td { white-space: nowrap; }
 .relais-protokoll td.relais.an { font-weight: 600; }
 .relais-protokoll td.relais.geaendert, .relais-geaendert-muster { color: #d32f2f; font-weight: 700; }
 .relais-protokoll td.zahl { white-space: nowrap; }
+/* System → Datenbank */
+.db-sprung { margin: .4rem 0; }
+.db-tabelle { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.db-tabelle td, .db-tabelle th { white-space: nowrap; padding: .25rem .5rem; }
+.db-tabelle tr.gewaehlt td { background: var(--grund); }
+.db-relais-zelle { white-space: normal !important; min-width: 8rem; }
+.db-bearbeiten { border: 1px solid var(--linie, #ddd); border-radius: 10px; padding: .8rem; margin: .6rem 0; }
+.db-felder { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem .8rem; }
+.db-felder label { display: flex; flex-direction: column; gap: .15rem; font-size: .85rem; }
+.db-felder input { width: 100%; }
+.db-relais label { margin-right: .8rem; white-space: nowrap; }
+.db-blaettern { align-items: center; }
+.db-gruppe { margin: .3rem 0; }
+.db-gruppe summary { cursor: pointer; font-weight: 600; }
+.db-einstellungen td:first-child { width: 12rem; }
+.db-wert { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin: 0; }
+.db-wert input[type=text], .db-wert input[type=password], .db-wert select { min-width: 12rem; }
+.db-wert textarea { min-width: 22rem; font-family: monospace; font-size: .8rem; }
+@media (max-width: 640px) {
+  .db-einstellungen, .db-einstellungen tbody, .db-einstellungen tr, .db-einstellungen td { display: block; width: auto !important; }
+  .db-einstellungen tr { border-bottom: 1px solid var(--linie, #ddd); padding: .3rem 0; }
+  .db-einstellungen td { white-space: normal; padding: .1rem 0; }
+  .db-wert input[type=text], .db-wert input[type=password], .db-wert select, .db-wert textarea { min-width: 0; width: 100%; }
+}

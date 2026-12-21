@@ -2,6 +2,14 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.7.0 (21.12.2026)
+- Neu: System → Datenbank – wie „database administration“ (phpLiteAdmin) im Original die gespeicherten Daten direkt ansehen und ändern:
+  - Messwerte (`verlauf.sqlite3`): seitenweise blättern, nach Zeitraum filtern, einzelne Zeilen ändern (Werte und Relais) oder löschen, Zeilen eines Zeitraums löschen (z. B. Fehlmessungen bei offener Tür). Vor der ersten Änderung am Tag entsteht eine Kopie `verlauf.sqlite3.vor-bearbeitung`
+  - Einstellungen (`settings.json`, im Original die Tabelle config): jeder Wert einzeln, auch Experten-Werte, mit derselben Prüfung wie auf den Einstellungsseiten; Kennwörter werden nicht angezeigt, ein leeres Feld lässt sie unverändert
+  - Laufzeitdaten (Betrieb, Betriebsstunden, Gelerntes, aktive Meldungen) zum Lesen
+  - SQL-Abfrage auf die Messwerte, nur lesend (höchstens 500 Zeilen, Abbruch nach 5 Sekunden)
+- Die Messwert-Datenbank ist jetzt für die Gruppe www-data beschreibbar (bisher nur lesbar), damit die Weboberfläche Zeilen ändern kann. Wird beim Neustart des Regeldienstes gesetzt
+
 ## 4.1.3-mod 1.6.9 (21.12.2026)
 - Sicherungen auf dem Pi lassen sich nur noch mit dem Passwort der Weboberfläche herunterladen und kommen damit verschlüsselt (`.tar.gz.enc`, wie auf dem NAS; Entschlüsseln unter Einstellungen → Sicherung auf NAS oder per Befehl). Bisher genügte die Anmeldung, und die Datei war unverschlüsselt, obwohl sie Zugangsdaten enthält
 - Der ZIP-Export der Einstellungen braucht ebenfalls das Passwort (bleibt unverschlüsselt, damit er sich auf einem anderen Pi direkt einspielen lässt)

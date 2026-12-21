@@ -2,6 +2,14 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.7.0 (21.12.2026)
+- New: System → Database – like “database administration” (phpLiteAdmin) in the original, view and change the stored data directly:
+  - Readings (`verlauf.sqlite3`): page through, filter by time range, change single rows (values and relays) or delete them, delete the rows of a time range (e.g. wrong readings while the door was open). Before the first change of the day a copy `verlauf.sqlite3.vor-bearbeitung` is made
+  - Settings (`settings.json`, the table config in the original): every value on its own, expert values included, with the same checks as the settings pages; passwords are not shown, an empty field leaves them unchanged
+  - Runtime data (operation, operating hours, learned values, active messages) read only
+  - SQL query on the readings, read only (at most 500 rows, stopped after 5 seconds)
+- The readings database is now writable for the group www-data (so far read only), so that the web interface can change rows. Set when the control service restarts
+
 ## 4.1.3-mod 1.6.9 (2026-12-21)
 - Backups on the Pi can only be downloaded with the password of the web interface and are then encrypted with it (`.tar.gz.enc`, as on the NAS; decrypt under Settings → Backup to NAS or by command). Previously being logged in was enough and the file was unencrypted, although it contains credentials
 - The ZIP export of the settings also requires the password (stays unencrypted so it can be imported directly on another Pi)
