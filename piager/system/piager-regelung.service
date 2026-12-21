@@ -28,5 +28,20 @@ StateDirectoryMode=2775
 ConfigurationDirectory=pi-ager
 ConfigurationDirectoryMode=2775
 
+# Haertung (1.7.4): root bleibt (GPIO, I2C, SPI, Herunterfahren bei leerem USV-Akku), aber ohne Zugriff auf
+# Benutzerverzeichnisse, Kernel-Module, Uhr und Hostname; eigenes /tmp
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
 [Install]
 WantedBy=multi-user.target

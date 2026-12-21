@@ -46,5 +46,19 @@ class UnitTest(unittest.TestCase):
             self.assertIn('OOMScoreAdjust=300', u, n)
 
 
+class HaertungTest(unittest.TestCase):
+    def test_web_nur_eigene_verzeichnisse(self):
+        u = open(os.path.join(SYSTEM, 'piager-web.service')).read()
+        self.assertIn('ProtectSystem=strict', u)
+        for d in ('/var/lib/pi-ager', '/etc/pi-ager', '/run/pi-ager'):
+            self.assertIn('-' + d, u)
+
+    def test_regelung_ohne_protectsystem(self):
+        # lgpio legt Benachrichtigungsdateien im Arbeitsverzeichnis /opt/piager/aktuell an
+        u = open(os.path.join(SYSTEM, 'piager-regelung.service')).read()
+        self.assertNotIn('ProtectSystem', u)
+        self.assertIn('ProtectHome=yes', u)
+
+
 if __name__ == '__main__':
     unittest.main()

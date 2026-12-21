@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.7.4 (21.12.2026)
+- Services sandboxed (systemd): the web interface may only write to its own directories (`/var/lib/pi-ager`, `/etc/pi-ager`, `/run/pi-ager`), the rest of the system is read-only for it, plus its own `/tmp`, no access to home directories, kernel settings, modules, clock and hostname. Rating of `systemd-analyze security`: 9.1 (“unsafe”) → 3.6 (“OK”)
+- The control service stays root (GPIO, I²C, SPI, shutdown on an empty UPS battery) but also gets its own `/tmp` and no access to home directories, kernel modules, clock and hostname: 9.6 → 6.7
+
 ## 4.1.3-mod 1.7.3 (21.12.2026)
 - Watchdog for the control service: it reports to systemd in every control cycle. If it hangs without crashing (e.g. a blocked I²C or SPI bus), systemd restarts it after 90 seconds, and on start all relays go off. So far the relays then stayed as they were, possibly with heating or cooling on for good
 - Hardware watchdog (install.sh): if the whole Pi hangs, it restarts by itself after 15 seconds. Uninstalling undoes this

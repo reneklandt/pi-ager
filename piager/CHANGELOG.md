@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.7.4 (21.12.2026)
+- Dienste abgeschottet (systemd): Die Weboberfläche darf nur noch in ihre eigenen Verzeichnisse schreiben (`/var/lib/pi-ager`, `/etc/pi-ager`, `/run/pi-ager`), der Rest des Systems ist für sie schreibgeschützt, dazu eigenes `/tmp`, kein Zugriff auf Benutzerverzeichnisse, Kernel-Einstellungen, Module, Uhr und Hostname. Bewertung von `systemd-analyze security`: 9,1 („unsicher“) → 3,6 („OK“)
+- Der Regeldienst bleibt root (GPIO, I²C, SPI, Herunterfahren bei leerem USV-Akku), bekommt aber ebenfalls eigenes `/tmp` und keinen Zugriff auf Benutzerverzeichnisse, Kernel-Module, Uhr und Hostname: 9,6 → 6,7
+
 ## 4.1.3-mod 1.7.3 (21.12.2026)
 - Watchdog für den Regeldienst: Er meldet sich in jedem Regelzyklus bei systemd. Hängt er, ohne abzustürzen (z. B. blockierter I²C- oder SPI-Bus), startet systemd ihn nach 90 Sekunden neu, und beim Start gehen alle Relais aus. Bisher blieben die Relais dann im letzten Zustand, also womöglich Heizung oder Kühlung dauerhaft an
 - Hardware-Watchdog (install.sh): Hängt der ganze Pi, startet er nach 15 Sekunden von selbst neu. Die Deinstallation nimmt das zurück
