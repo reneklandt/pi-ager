@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.7.1 (21.12.2026)
+- Webcam enlarged like the pictures in the manual: the large picture lies over the dimmed page. A click anywhere (beside it or on the picture), ✕ at the top right, Esc or the back button close it, and the page stays where it was. So far the picture almost filled the black screen, and a click on the picture did nothing
+- Database: “1 row” for a single result row
+
 ## 4.1.3-mod 1.7.0 (21.12.2026)
 - New: System → Database – like “database administration” (phpLiteAdmin) in the original, view and change the stored data directly:
   - Readings (`verlauf.sqlite3`): page through, filter by time range, change single rows (values and relays) or delete them, delete the rows of a time range (e.g. wrong readings while the door was open). Before the first change of the day a copy `verlauf.sqlite3.vor-bearbeitung` is made

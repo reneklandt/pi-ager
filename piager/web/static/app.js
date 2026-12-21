@@ -155,8 +155,9 @@ if (bedingtForm) {
   aktualisieren();
 }
 
-// Webcam-Bild groß anzeigen (Wunsch 18.12.2026): Klick aufs Bild öffnet es bildschirmfüllend,
-// „Zurück“, Esc, Klick daneben oder die Zurück-Taste von Browser/Handy schließen es wieder.
+// Webcam-Bild groß anzeigen (Wunsch 18.12.2026, 21.12.2026 wie die Bilder im Handbuch): Klick aufs Bild
+// öffnet es groß über der abgedunkelten Seite; ein Klick irgendwohin (daneben oder aufs Bild), ✕, Esc oder
+// die Zurück-Taste von Browser/Handy schließen es wieder, die Seite bleibt an derselben Stelle.
 (() => {
   let ebene = null;
   function zu(ausVerlauf) {
@@ -170,12 +171,13 @@ if (bedingtForm) {
     ebene = document.createElement('div');
     ebene.className = 'bild-gross';
     const knopf = document.createElement('button');
-    knopf.type = 'button'; knopf.className = 'bild-gross-zurueck'; knopf.textContent = '← ' + T('Zurück');
+    knopf.type = 'button'; knopf.className = 'bild-gross-zu'; knopf.textContent = '✕';
+    knopf.title = T('Schließen'); knopf.setAttribute('aria-label', T('Schließen'));
     const img = document.createElement('img');
     img.alt = bild.alt || '';
     img.src = bild.src;                                       // dasselbe (letzte) Bild, nur groß
     ebene.append(knopf, img);
-    ebene.addEventListener('click', ev => { if (ev.target !== img) zu(false); });
+    ebene.addEventListener('click', () => zu(false));
     document.body.append(ebene);
     document.body.classList.add('gross-offen');
     history.pushState({webcamGross: true}, '');

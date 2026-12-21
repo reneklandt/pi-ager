@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.7.1 (21.12.2026)
+- Webcam groß wie die Bilder im Handbuch: Das vergrößerte Bild liegt über der abgedunkelten Seite. Ein Klick irgendwohin (daneben oder aufs Bild), ✕ oben rechts, Esc oder die Zurück-Taste schließen es, die Seite bleibt an derselben Stelle. Bisher füllte das Bild den schwarzen Bildschirm fast ganz, und ein Klick aufs Bild tat nichts
+- Datenbank: bei einer Ergebniszeile „1 Zeile“
+
 ## 4.1.3-mod 1.7.0 (21.12.2026)
 - Neu: System → Datenbank – wie „database administration“ (phpLiteAdmin) im Original die gespeicherten Daten direkt ansehen und ändern:
   - Messwerte (`verlauf.sqlite3`): seitenweise blättern, nach Zeitraum filtern, einzelne Zeilen ändern (Werte und Relais) oder löschen, Zeilen eines Zeitraums löschen (z. B. Fehlmessungen bei offener Tür). Vor der ersten Änderung am Tag entsteht eine Kopie `verlauf.sqlite3.vor-bearbeitung`
