@@ -174,7 +174,7 @@
         <li>Freigabe als <code>server:/pfad</code> eintragen, z. B. <code>nas:/volume1/backup</code>. Mount-Optionen: <code>soft,nosuid,nodev</code> laufen fast überall; bei Problemen nur <code>soft</code> oder <code>nosuid,nodev</code> versuchen (wie im Original empfohlen).</li>
         <li><b>Name</b> ist der Ordner und der Anfang der Dateinamen. <b>Anzahl aufheben</b>: so viele Sicherungen bleiben, ältere werden gelöscht.</li>
         <li>Das <b>Abbild der SD-Karte</b> dauert je nach Kartengröße und Netz lange, über WLAN deutlich länger als über LAN. Anders als im Original bleibt die Regelung dabei an; während eine Reifetabelle läuft, wird kein Abbild erstellt.</li>
-        <li>Unter System lässt sich mit „Jetzt auf NAS sichern“ sofort eine Sicherung starten. Das Ergebnis und Fehlermeldungen stehen dort und im Protokoll.</li>
+        <li>Unten lässt sich mit „Jetzt auf NAS sichern“ sofort eine Sicherung starten. Das Ergebnis und Fehlermeldungen stehen dort und im Protokoll.</li>
       </ul>
       {% endcall %}
       {% endif %}
@@ -215,6 +215,26 @@
     <div class="karte abstand-oben" id="display">
       <h2>Nextion-Display: Firmware übertragen</h2>
       {% include 'teil_display.html' %}
+    </div>
+    {% elif g.name == 'sicherung' %}
+    <div class="karte abstand-oben" id="nas">
+      <h2>Stand, sofort sichern und entschlüsseln</h2>
+      {% if werte.nfs_aktiv and werte.nfs_freigabe %}<p class="leise klein"><b>NAS:</b> Täglich um {{ werte.nfs_uhrzeit }} Uhr nach <code>{{ werte.nfs_freigabe }}</code>, {{ werte.nfs_anzahl }} Stände{% if werte.nfs_abbild %}, mit Abbild der SD-Karte{% endif %}.</p>
+      {% else %}<p class="leise klein">Die Sicherung auf NAS ist aus. Oben einschalten und die Freigabe eintragen.</p>{% endif %}
+      {% if nfs %}<p class="{{ 'fehlertext' if nfs.ok == false else 'leise' }} klein">Zuletzt {{ nfs.zeit|zeit }}: {{ nfs.text }}</p>{% endif %}
+      {% if werte.nfs_aktiv %}
+      <p class="klein" id="sicherung-verschluesselung">{% if verschl.aktiv %}<span class="status-punkt an"></span><b>Verschlüsselt</b> mit dem Passwort der Weboberfläche (AES-256), Schlüssel seit <span>{{ verschl.erstellt|zeit }}</span>{% else %}<span class="status-punkt"></span><b>Noch nicht verschlüsselt:</b> Einmal ab- und wieder anmelden, dann wird die nächste Sicherung verschlüsselt. Bis dahin ist sie nur für den Eigentümer auf dem NAS lesbar.{% endif %}</p>
+      {% endif %}
+      {% if update_bereit and werte.nfs_aktiv and werte.nfs_freigabe %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='nfs') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Jetzt auf NAS sichern</button></form></div>{% endif %}
+      <details id="entschluesseln"><summary>Verschlüsselte Sicherung entschlüsseln</summary>
+        {{ hilfe('Die Sicherung auf dem NAS (Endung .tar.gz.enc) ist mit dem Passwort der Weboberfläche verschlüsselt, das zum Zeitpunkt der Sicherung galt. Nach einer Passwortänderung brauchen ältere Sicherungen das alte Passwort. Ohne Passwort lässt sich die Sicherung nicht mehr öffnen – das Passwort darum sicher aufbewahren, z. B. in einem Passwortmanager. Hier hochladen und entschlüsseln: Heraus kommt das normale tar.gz, das wie in INSTALLATION.md beschrieben zurückgespielt wird. Ohne Weboberfläche: python3 -m piager.werkzeuge.verschluesselung entschluesseln Datei.tar.gz.enc') }}
+        <form method="post" action="{{ url_for('sicherung_entschluesseln') }}" enctype="multipart/form-data" class="knopfreihe">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="file" name="datei" accept=".enc" required>
+          <input type="password" name="passwort" placeholder="Passwort der Weboberfläche" autocomplete="current-password" required>
+          <button>Entschlüsseln und herunterladen</button>
+        </form>
+      </details>
     </div>
     {% endif %}
     {% if g.name == 'benachrichtigung' %}

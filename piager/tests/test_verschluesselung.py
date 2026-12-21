@@ -157,9 +157,15 @@ class VerschluesselungWebTest(VerschluesselungTest):
         r = self.c.post('/anmelden', data={'passwort': 'geheim-passwort'})
         self.assertEqual(r.status_code, 302)
         self.assertTrue(os.path.exists(self.v.pfad()))
-        html = self.c.get('/system').get_data(as_text=True)
+        html = self.c.get('/einstellungen/sicherung').get_data(as_text=True)
         self.assertIn('Verschlüsselt', html)
         self.assertIn('Verschlüsselte Sicherung entschlüsseln', html)
+        self.assertIn('Jetzt auf NAS sichern', html)
+        # NAS-Sicherung nur an einer Stelle: unter System nur der Verweis (Wunsch 21.12.2026)
+        s = self.c.get('/system').get_data(as_text=True)
+        self.assertNotIn('Verschlüsselte Sicherung entschlüsseln', s)
+        self.assertNotIn('Jetzt auf NAS sichern', s)
+        self.assertIn('/einstellungen/sicherung#nas', s)
 
     def store_nfs(self):
         from piager.settings import store
@@ -169,7 +175,7 @@ class VerschluesselungWebTest(VerschluesselungTest):
         self.store_nfs()
         with self.c.session_transaction() as s:
             s.update(an=True, v=self.auth.sitzungs_version(), csrf='x')
-        self.assertIn('Noch nicht verschlüsselt', self.c.get('/system').get_data(as_text=True))
+        self.assertIn('Noch nicht verschlüsselt', self.c.get('/einstellungen/sicherung').get_data(as_text=True))
 
     def test_entschluesseln_per_upload(self):
         enc = self._verschluesselt(b'tar-inhalt')
@@ -184,7 +190,8 @@ class VerschluesselungWebTest(VerschluesselungTest):
         r = self.c.post('/system/sicherung/entschluesseln', headers={'X-CSRF': 'x'}, content_type='multipart/form-data',
                         data={'passwort': 'falsch-falsch', 'datei': (io.BytesIO(enc), 'a.tar.gz.enc')})
         self.assertEqual(r.status_code, 302)
-        self.assertIn('Passwort falsch', self.c.get('/system').get_data(as_text=True))
+        self.assertIn('/einstellungen/sicherung#entschluesseln', r.headers['Location'])
+        self.assertIn('Passwort falsch', self.c.get('/einstellungen/sicherung').get_data(as_text=True))
 
 
 if __name__ == '__main__':

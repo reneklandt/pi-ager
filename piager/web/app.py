@@ -672,10 +672,13 @@ def erzeugen():
 
     def _werkzeug_kontext(gruppe):
         """was die Werkzeug-Teile (Bluetooth, Waagen, Display) auf den Einstellungsseiten brauchen"""
-        if gruppe not in ('sensoren', 'waagen', 'anbindung'):
+        if gruppe not in ('sensoren', 'waagen', 'anbindung', 'sicherung'):
             return {}
         e = store.laden()
         k = {'e': e}
+        if gruppe == 'sicherung':
+            k.update(nfs=online.nfs_status_lesen(), verschl=_verschluesselung_zustand(),
+                     update_bereit=os.path.isdir(_update_dir()) and os.access(_update_dir(), os.W_OK))
         if gruppe == 'sensoren':
             k['bluetooth'] = mithermometer.liste_lesen()
         if gruppe == 'anbindung':
@@ -1032,13 +1035,14 @@ def erzeugen():
             auftrag_ablegen(aktion)
             flash({'zurueck': 'Die vorherige Version wird wiederhergestellt (vorher Datensicherung).',
                    'sichern': 'Datensicherung wird erstellt.',
-                   'nfs': 'Datensicherung läuft (auf dem Pi und auf dem NAS). Das Ergebnis steht unter „Datensicherung“.',
+                   'nfs': 'Datensicherung läuft (auf dem Pi und auf dem NAS). Das Ergebnis steht unten unter „Stand“.',
                    'neustart': 'Daten werden gesichert, dann startet der Pi neu. Die Seite ist etwa eine Minute weg.',
                    'herunterfahren': 'Daten werden gesichert, dann fährt der Pi herunter. Danach erst den Strom trennen.'}[aktion])
         except ValueError as e:
             flash(str(e), 'fehler')
-        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else
-                                             '#sicherung' if aktion == 'nfs' else ''))
+        if aktion == 'nfs':
+            return redirect(url_for('einstellungen', gruppe='sicherung') + '#nas')
+        return redirect(url_for('system') + ('#update' if aktion in ('zurueck', 'sichern') else ''))
 
     @app.route('/system/update/status')
     @login_noetig
@@ -1148,7 +1152,7 @@ def erzeugen():
         except (verschluesselung.Fehler, OSError, ImportError) as e:
             ziel.close()
             flash(f'Entschlüsseln fehlgeschlagen: {e}', 'fehler')
-            return redirect(url_for('system') + '#entschluesseln')
+            return redirect(url_for('einstellungen', gruppe='sicherung') + '#entschluesseln')
         ziel.seek(0)
         name = os.path.basename(datei.filename or 'sicherung.tar.gz.enc')
         name = re.sub(r'[^0-9A-Za-z._-]', '_', name[:-4] if name.endswith('.enc') else name + '.tar.gz')

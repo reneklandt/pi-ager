@@ -440,7 +440,8 @@ class WebZubehoerTest(unittest.TestCase):
         self.assertIn('Gewicht liegt auf', s)
         self.assertIn('Nach Updates suchen', s) if os.access(os.path.join(os.environ['PIAGER_VAR'], 'update'), os.W_OK) \
             else self.assertIn('Zubehör', s)
-        self.assertIn('nas:/x', s)
+        self.assertIn('/einstellungen/sicherung#nas', s)
+        self.assertIn('nas:/x', self.c.get('/einstellungen/sicherung').get_data(as_text=True))
         # nur ein Sicherungspunkt (Wunsch 18.12.2026)
         self.assertLessEqual(s.count('Jetzt sichern'), 1)
         self.assertNotIn('Einstellungen sichern', s)

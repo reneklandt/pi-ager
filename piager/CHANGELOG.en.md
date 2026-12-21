@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.8 (2026-12-21)
+- Backup to NAS in one place: Settings → Backup to NAS now holds, besides the settings, the last result, the encryption, “Back up to NAS now” and decryption. System → Update and backup keeps the backups on the Pi (“Back up now” backs up on the Pi only) with a link to the NAS page
+
 ## 4.1.3-mod 1.6.7 (2026-12-21)
 - Overview: when operation is off, the start page no longer shows sensor readings (inside, outside, meat probes, current, scales show “–”), only set values and settings – like the original. During a calibration the values stay visible
 - System → Log → “Relays (switching events)”: every switching event with set and actual values, dew point, absolute humidity, outside values and the state of all relays, the switched ones in red – like logfile.txt of the original Pi-Ager. The download uses its text layout (blocks with `****************`, changed relays marked with `*`)

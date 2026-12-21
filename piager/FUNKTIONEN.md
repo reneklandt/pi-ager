@@ -4,7 +4,7 @@ Grundsatz: Alle Funktionen des Originals bleiben erhalten. Neues kommt nur dazu.
 Schlüssel oder die Tabelle im Original. Alles davon übernimmt `python3 -m piager.settings.migrate_sqlite` aus der alten
 Datenbank.
 
-Stand: Version 4.1.3-mod 1.6.7 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
+Stand: Version 4.1.3-mod 1.6.8 (alle Funktionen des Originals, Oberfläche Deutsch und Englisch). ✔ = umgesetzt, ◐ = teilweise, ○ = folgt. „Hardware offen“ = nach dem Original nachgebaut und im Modell getestet, am echten Pi-Ager noch zu prüfen.
 
 ## Regelung
 
@@ -45,7 +45,7 @@ Stand: Version 4.1.3-mod 1.6.7 (alle Funktionen des Originals, Oberfläche Deuts
 | Nextion-Display und Firmware-Upload | eigener Dienst `piager-nextion`, Seiten und Tasten wie im Original (beide Themen), Licht 10 min, Start/Stopp, Sollwerte (nicht bei laufender Reifetabelle), Firmware (.tft) unter System → Zubehör | ✔ (Hardware offen) |
 | Messenger: E-Mail, Pushover, Telegram, Alarmmuster am Summer; Ereignisse und Ausnahmen einzeln schaltbar | Einstellungen → Benachrichtigungen: je Ereignis E-Mail/Pushover/Telegram und Summer (aus, kurz, lang wie im Original, neu „bis quittiert“), auch beim Ende eines Ereignisses; Testknopf je Kanal; Versand im Hintergrund; Übernahme aus der alten DB inkl. Mailpasswort (Fernet-Schlüssel des Originals). Kühler-Ausfall (`cooler_turned_*_failure`) und `GPIO_status_changed` („Schaltzustand geändert“, Standard aus) seit 4.1.3-mod 1.0 | ✔ |
 | MQTT | alle 5 s, Themen und Werte wie im Original, Broker/Port/Benutzer/Passwort übernommen | ✔ |
-| NFS-Sicherung | täglich zur Uhrzeit (Timer), Datensicherung und optional SD-Abbild wie das Original, Rotation, „Jetzt sichern“; nicht während einer Reifetabelle (Abbild); neu: verschlüsselt mit dem Passwort der Weboberfläche (AES-256), Entschlüsseln in der Weboberfläche | ✔ |
+| NFS-Sicherung | täglich zur Uhrzeit (Timer), Datensicherung und optional SD-Abbild wie das Original, Rotation, „Jetzt sichern“; nicht während einer Reifetabelle (Abbild); neu: verschlüsselt mit dem Passwort der Weboberfläche (AES-256), Entschlüsseln in der Weboberfläche; Einstellungen, Stand, „Jetzt auf NAS sichern“ und Entschlüsseln an einer Stelle (Einstellungen → Sicherung auf NAS) | ✔ |
 | Webcam | `fswebcam`, Bild beim Aufruf auf Übersicht und System; neu: letztes Bild bleibt stehen, „Neues Bild“ nimmt auf, Antippen vergrößert (mit Zurück) | ✔ |
 | Diagramme, Logs, Admin (Neustart, Herunterfahren, Passwort, Systemdetails) | Diagramme, CSV, System → Protokoll (Meldungen, Schaltvorgänge der Relais wie logfile.txt, journalctl), Neustart/Herunterfahren mit Datensicherung, Systemdetails, Systemlast (CPU, RAM und Last als Verlauf bis 24 h, Prozesse mit der meisten Last). WLAN-Einrichtung (Einstellungen → WLAN) und Hotspot „pi-ager“ (aus / nur ohne WLAN / dauerhaft, Kanal folgt dem Heimnetz); übrige Netzwerkeinstellungen beim Betriebssystem | ✔ |
 | Licht/UV von Hand ein/aus | Einstellungen → Betrieb und → Licht und UV: an für Zeit, aus, zurück zur Einstellung; neu Licht „dauerhaft an“ als Einstellung (`licht.licht_modus = an`), Schaltzustand live | ✔ |

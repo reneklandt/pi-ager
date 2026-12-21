@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.8 (21.12.2026)
+- Sicherung auf NAS an einer Stelle: Einstellungen → Sicherung auf NAS enthält jetzt neben den Einstellungen auch den letzten Stand, die Verschlüsselung, „Jetzt auf NAS sichern“ und das Entschlüsseln. Unter System → Update und Sicherung bleiben die Sicherungen auf dem Pi („Jetzt sichern“ sichert nur noch auf dem Pi) mit einem Verweis auf die NAS-Seite
+
 ## 4.1.3-mod 1.6.7 (21.12.2026)
 - Übersicht: Ist der Betrieb aus, zeigt die Startseite keine Sensorwerte mehr (Innen, Außen, Fleischfühler, Strom, Waagen stehen auf „–“), nur Sollwerte und Einstellungen – wie im Original. Während einer Kalibrierung bleiben die Werte sichtbar
 - System → Protokoll → „Relais (Schaltvorgänge)“: jeder Schaltvorgang mit Soll- und Istwerten, Taupunkt, absoluter Feuchte, Außenwerten und dem Stand aller Relais, die geschalteten rot – wie die logfile.txt des Original-Pi-Agers. Der Download hat deren Textaufbau (Blöcke mit `****************`, geänderte Relais mit `*`)
