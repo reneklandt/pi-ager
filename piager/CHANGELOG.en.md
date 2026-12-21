@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.4 (2026-12-21)
+- System → Device → “System load”: CPU, memory and load as history (1, 6 or 24 hours, measured every 30 seconds), plus the current values including swap and the processes with the highest load (program, service, user, CPU and memory, sortable). Measured by the web interface itself from /proc only, without extra packages; the history survives a restart of the web interface, but not of the Pi
+- Gotify help: example address from the documentation range (192.0.2.10)
+
 ## 4.1.3-mod 1.6.3 (2026-12-20)
 - The web interface shows the Pi-Ager logo as icon in the browser tab, in bookmarks and on the home screen of phones and tablets (previously no icon). `/favicon.ico` is available without login
 

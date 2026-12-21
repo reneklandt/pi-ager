@@ -473,3 +473,19 @@ canvas.diagramm.hoch { height: 380px; }
 .versionsgeschichte ul { margin: .2rem 0 .6rem; padding-left: 1.2rem; }
 .versionsgeschichte li { margin: .15rem 0; }
 div.notiz { font-size: .9rem; max-height: 22rem; overflow: auto; }
+/* System → Gerät → Systemlast */
+#systemlast .karte-kopf h2 { margin-right: auto; }
+canvas.diagramm.niedrig { height: 220px; }
+.last-jetzt { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; margin: .2rem 0 .4rem; }
+.last-jetzt div { display: flex; flex-direction: column; }
+.last-jetzt b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.last-jetzt span { font-size: .85rem; color: var(--leise); }
+.tabelle-rollen { overflow-x: auto; }
+table.prozesse td, table.prozesse th { font-variant-numeric: tabular-nums; padding: .25rem .5rem; }
+table.prozesse th.zahl, table.prozesse td.zahl { text-align: right; }
+table.prozesse th[data-sort] { cursor: pointer; }
+table.prozesse th.sortiert::after { content: ' ▾'; }
+table.prozesse .befehl { color: var(--leise); font-size: .85rem; }
+table.prozesse td:first-child { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.prozesse td { white-space: nowrap; }
+@media (max-width: 560px) { table.prozesse .breit-nur { display: none; } }

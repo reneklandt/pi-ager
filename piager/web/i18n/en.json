@@ -1,5 +1,13 @@
 {
 "texte": {
+"Systemlast": "System load",
+"24 Stunden": "24 hours",
+"CPU: Anteil der Rechenzeit über alle Kerne. RAM: belegter Arbeitsspeicher ohne Puffer und Zwischenspeicher. Last: Durchschnitt der laufenden und wartenden Prozesse über eine Minute, geteilt durch die Zahl der Kerne; über 100 % warten Prozesse auf Rechenzeit oder die SD-Karte. Gemessen wird alle 30 Sekunden, der Verlauf reicht bis 24 Stunden zurück und beginnt nach einem Neustart des Pi neu.": "CPU: share of computing time across all cores. RAM: used memory without buffers and cache. Load: average number of running and waiting processes over one minute, divided by the number of cores; above 100 % processes wait for computing time or the SD card. Measured every 30 seconds, the history goes back up to 24 hours and starts again after a restart of the Pi.",
+"Prozesse mit der meisten Last": "Processes with the highest load",
+"Prozess": "Process",
+"Dienst": "Service",
+"Nutzer": "User",
+"wird gemessen …": "measuring …",
 "Versionsgeschichte": "Version history",
 "Versionsgeschichte – Pi-Ager": "Version history – Pi-Ager",
 "Neueste Version zuerst.": "Newest version first.",
@@ -1799,6 +1807,15 @@
 ]
 ],
 "js": {
+"CPU": "CPU",
+"RAM": "RAM",
+"Last": "Load",
+"Noch keine Messwerte – die erste kommt nach 30 Sekunden": "No readings yet – the first one arrives after 30 seconds",
+"RAM: {belegt} von {gesamt}": "RAM: {belegt} of {gesamt}",
+"Last 1 · 5 · 15 min ({n} Kerne)": "Load 1 · 5 · 15 min ({n} cores)",
+"Auslagerung von {gesamt}": "Swap of {gesamt}",
+"{n} Prozesse, CPU-Anteil der letzten {s} s über alle Kerne": "{n} processes, CPU share of the last {s} s across all cores",
+"Danach sortieren": "Sort by this",
 "gelernt: Ein {e} · Aus {a} K": "learned: on {e} · off {a} K",
 "gelernt: Aus {a} %": "learned: off {a} %",
 "Kompressor, letzte {h} h: {a} % Laufzeit · {n} Zyklen": "Compressor, last {h} h: {a} % run time · {n} cycles",

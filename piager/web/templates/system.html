@@ -37,6 +37,22 @@
     {% endif %}
     <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
   </div>
+  <div class="karte breit" id="systemlast">
+    <div class="karte-kopf"><h2>Systemlast</h2>
+      <div class="diagramm-steuerung"><label>Zeitraum <select id="last-zeitraum">
+        <option value="1">1 Stunde</option><option value="6" selected>6 Stunden</option><option value="24">24 Stunden</option>
+      </select></label></div></div>
+    <div class="last-jetzt" id="last-jetzt"></div>
+    <div class="legende" data-fuer="diagramm-last"></div>
+    <div class="diagramm-box"><canvas class="diagramm niedrig" id="diagramm-last"></canvas><div class="tooltip" data-fuer="diagramm-last" hidden></div></div>
+    {{ hilfe('CPU: Anteil der Rechenzeit über alle Kerne. RAM: belegter Arbeitsspeicher ohne Puffer und Zwischenspeicher. Last: Durchschnitt der laufenden und wartenden Prozesse über eine Minute, geteilt durch die Zahl der Kerne; über 100 % warten Prozesse auf Rechenzeit oder die SD-Karte. Gemessen wird alle 30 Sekunden, der Verlauf reicht bis 24 Stunden zurück und beginnt nach einem Neustart des Pi neu.') }}
+    <h3>Prozesse mit der meisten Last</h3>
+    <div class="tabelle-rollen"><table class="prozesse">
+      <thead><tr><th>Prozess</th><th class="breit-nur">Dienst</th><th class="breit-nur">Nutzer</th><th class="zahl breit-nur">PID</th><th class="zahl">CPU</th><th class="zahl">RAM</th></tr></thead>
+      <tbody id="prozesse"><tr><td colspan="6" class="leise">wird gemessen …</td></tr></tbody>
+    </table></div>
+    <p class="leise" id="prozesse-info"></p>
+  </div>
   <div class="karte">
     <h2>Betriebsstunden</h2>
     <table>{% for g, text in GERAETE %}<tr><td>{{ text }}</td><td class="zahl">{{ (zustand.betriebsstunden or {}).get(g, 0) }} h</td><td><button type="button" class="klein symbolknopf" title="Betriebsstunden zurücksetzen" aria-label="{{ text }}: Betriebsstunden zurücksetzen" data-aktion="stunden_zuruecksetzen" data-werte='{"geraet": "{{ g }}"}' data-bestaetigen="Betriebsstunden {{ text }} auf 0 setzen{{ ' (z. B. nach Tausch der UV-Lampe)' if g == 'uv' }}?">↺</button></td></tr>{% endfor %}
@@ -274,4 +290,4 @@
   </div>
 </div>
 {% endblock %}
-{% block skript %}<script src="{{ url_for('static', filename='system.js') }}"></script>{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='system.js') }}"></script><script src="{{ url_for('static', filename='systemlast.js') }}"></script>{% endblock %}

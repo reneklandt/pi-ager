@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.4 (21.12.2026)
+- System → Gerät → „Systemlast“: CPU, Arbeitsspeicher und Last als Verlauf (1, 6 oder 24 Stunden, gemessen alle 30 Sekunden), dazu die aktuellen Werte mit Auslagerung und die Prozesse mit der meisten Last (Programm, Dienst, Nutzer, CPU und Arbeitsspeicher, sortierbar). Misst die Weboberfläche selbst nur aus /proc, ohne Zusatzpakete; der Verlauf übersteht einen Neustart der Weboberfläche, nicht aber einen des Pi
+- Hilfe zu Gotify: Beispieladresse aus dem Dokumentationsbereich (192.0.2.10)
+
 ## 4.1.3-mod 1.6.3 (20.12.2026)
 - Die Weboberfläche zeigt das Pi-Ager-Logo als Symbol im Browser-Tab, in Lesezeichen und auf dem Startbildschirm von Handy und Tablet (bisher kein Symbol). `/favicon.ico` ist ohne Anmeldung abrufbar
 

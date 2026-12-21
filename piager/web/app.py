@@ -25,7 +25,7 @@ from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, r
                    send_from_directory, session, url_for)
 
 from . import auth, changelog, sprache, webcam
-from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, verlauf
+from ..core import austausch, benachrichtigung, meldungslog, mithermometer, schrankkalibrierung, systemlast, verlauf
 from ..settings import schema, store
 from ..werkzeuge import online
 
@@ -171,6 +171,8 @@ def erzeugen():
                                  GRUPPE={g.name: g for g in schema.GRUPPEN})
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
+
+    systemlast.sammler()          # Messfaden fuer System → Gerät → Systemlast (misst alle 30 s)
 
     # ------------------------------------------------------------ Hilfen
     def angemeldet():
@@ -587,6 +589,28 @@ def erzeugen():
         except ValueError as e:
             return jsonify({'ok': False, 'fehler': str(e)}), 400
         return jsonify({'ok': True})
+
+    @app.route('/api/systemlast')
+    @login_noetig
+    def systemlast_api():
+        """CPU, Arbeitsspeicher und Last im Verlauf (System → Gerät)"""
+        s = systemlast.sammler()
+        if s is None:
+            return jsonify({'daten': [], 'aktuell': None})
+        try:
+            stunden = min(24.0, max(0.25, float(request.args.get('stunden', 6))))
+        except ValueError:
+            stunden = 6
+        return jsonify(s.daten(stunden))
+
+    @app.route('/api/prozesse')
+    @login_noetig
+    def prozesse_api():
+        """Prozesse mit der meisten CPU-Last seit der letzten Abfrage"""
+        s = systemlast.sammler()
+        if s is None:
+            return jsonify({'prozesse': []})
+        return jsonify(s.top(min(30, max(1, request.args.get('anzahl', 10, type=int)))))
 
     @app.route('/api/wlan')
     @login_noetig

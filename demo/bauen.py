@@ -159,6 +159,34 @@ open(os.path.join(O, 'api', 'zustand.json'), 'w').write(c.get('/api/zustand').ge
 open(os.path.join(O, 'api', 'bluetooth.json'), 'w').write(c.get('/api/bluetooth').get_data(as_text=True))
 for h in (6, 24, 72, 168, 720):
     open(os.path.join(O, 'api', f'verlauf-{h}.json'), 'w').write(c.get(f'/api/verlauf?stunden={h}').get_data(as_text=True))
+# Systemlast: Beispielwerte eines Pi Zero 2 W (nicht die des Rechners, der die Demo baut)
+import math as _m, random as _r, time as _t
+_r.seed(7)
+_jetzt = round(_t.time())
+for h in (1, 6, 24):
+    punkte = []
+    for i in range(h * 120):
+        z = _jetzt - (h * 120 - i) * 30
+        spitze = (z // 30) % 60 < 2                     # alle 30 min kurz mehr Last (Messwertverlauf, Sicherung)
+        punkte.append({'zeit': z, 'cpu': round(4 + 4 * _r.random() + (18 if spitze else 0), 1),
+                       'ram': round(46 + 2 * _m.sin(z / 5000), 1), 'last': round(6 + 6 * _r.random() + (30 if spitze else 0), 1)})
+    open(os.path.join(O, 'api', f'systemlast-{h}.json'), 'w').write(json.dumps(
+        {'von': _jetzt - h * 3600, 'bis': _jetzt, 'takt': 30, 'kerne': 4, 'daten': punkte,
+         'aktuell': {'cpu': punkte[-1]['cpu'], 'ram_belegt': 196000, 'ram_gesamt': 425000, 'swap_belegt': 12000,
+                     'swap_gesamt': 102400, 'last': [0.31, 0.27, 0.24]}}))
+_P = [('python3', 'piager.core.dienst', 'piager-regelung', 'pi-ager', 3.1, 38000),
+      ('python3', 'gunicorn', 'piager-web', 'pi-ager', 1.4, 52000),
+      ('python3', 'piager.core.mithermometer', 'piager-mi', 'root', 0.6, 24000),
+      ('python3', 'piager.core.nextion', 'piager-nextion', 'pi-ager', 0.4, 21000),
+      ('NetworkManager', 'NetworkManager', 'NetworkManager', 'root', 0.2, 14000),
+      ('python3', 'piager.werkzeuge.hotspot', 'piager-wlan', 'root', 0.1, 19000),
+      ('systemd-journal', 'systemd-journald', 'systemd-journald', 'root', 0.1, 9000),
+      ('dbus-daemon', 'dbus-daemon', 'dbus', 'messagebus', 0.1, 4000),
+      ('bluetoothd', 'bluetoothd', 'bluetooth', 'root', 0.0, 5000),
+      ('systemd', 'systemd', 'init', 'root', 0.0, 10000)]
+open(os.path.join(O, 'api', 'prozesse.json'), 'w').write(json.dumps({'dauer': 10, 'anzahl': 118, 'prozesse': [
+    {'pid': 400 + i, 'name': n, 'befehl': b, 'dienst': d, 'nutzer': u, 'cpu': cpu, 'ram': ram,
+     'ram_anteil': round(100 * ram / 425000, 1)} for i, (n, b, d, u, cpu, ram) in enumerate(_P)]}))
 c.set_cookie('sprache', 'en')
 open(os.path.join(O, 'api', 'zustand-en.json'), 'w').write(c.get('/api/zustand').get_data(as_text=True))
 open(os.path.join(O, 'static', 'webcam.svg'), 'w').write(
@@ -173,6 +201,7 @@ with open(os.path.join(O, 'static', 'stil.css'), 'a') as f:
 # Pruefen: keine internen Daten
 alles = ''.join(open(os.path.join(w, n), errors='ignore').read() for w, _, ns in os.walk(O) for n in ns)
 assert not re.search(r'192\.168\.\d|10\.10\.\d', alles)
+alles = alles.replace('https://piager.kloudt.de', '')     # oeffentliche Seite (Standard des Display-QR-Codes)
 for verboten in ('kloudt', 'reneklandt', '/tmp/', 'scratchpad', 'demo-nur-lokal'):
     assert verboten not in alles, verboten
 print('Seiten', 2 * (len(seiten) + 1), 'Dateien', sum(len(ns) for _, _, ns in os.walk(O)))
