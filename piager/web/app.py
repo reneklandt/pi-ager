@@ -18,6 +18,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 
@@ -729,7 +730,7 @@ def erzeugen():
                                update_seite=store.laden()['system'].get('update_seite', ''), e=store.laden(),
                                online=session.get('online_suche'), nfs=online.nfs_status_lesen(),
                                anzeige=online.anzeige, display_typen=upd.DISPLAY_TYPEN, notiz_html=changelog.html,
-                               bluetooth=mithermometer.liste_lesen(),
+                               bluetooth=mithermometer.liste_lesen(), verschl=_verschluesselung_zustand(),
                                display_fw=bool(upd.eingebaute_firmware(store.laden()['anbindung'].get('display_typ'))))
 
     def kalibrierung_daten():
@@ -1077,6 +1078,30 @@ def erzeugen():
         except ValueError as e:
             flash(str(e), 'fehler')
         return redirect(url_for('system'))
+
+    def _verschluesselung_zustand():
+        from ..werkzeuge import verschluesselung
+        return verschluesselung.zustand()
+
+    @app.route('/system/sicherung/entschluesseln', methods=['POST'])
+    @login_noetig
+    def sicherung_entschluesseln():
+        """verschluesselte NAS-Sicherung hochladen, mit Passwort entschluesseln, als tar.gz zurueckgeben"""
+        from ..werkzeuge import verschluesselung
+        datei = request.files.get('datei')
+        ziel = tempfile.TemporaryFile()
+        try:
+            if not datei:
+                raise verschluesselung.Fehler('Keine Datei gewählt.')
+            verschluesselung.entschluesseln(datei.stream, ziel, request.form.get('passwort', ''))
+        except (verschluesselung.Fehler, OSError, ImportError) as e:
+            ziel.close()
+            flash(f'Entschlüsseln fehlgeschlagen: {e}', 'fehler')
+            return redirect(url_for('system') + '#entschluesseln')
+        ziel.seek(0)
+        name = os.path.basename(datei.filename or 'sicherung.tar.gz.enc')
+        name = re.sub(r'[^0-9A-Za-z._-]', '_', name[:-4] if name.endswith('.enc') else name + '.tar.gz')
+        return send_file(ziel, mimetype='application/gzip', as_attachment=True, download_name=name)
 
     @app.route('/system/export')
     @login_noetig

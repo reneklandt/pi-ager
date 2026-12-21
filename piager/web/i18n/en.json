@@ -1,5 +1,21 @@
 {
 "texte": {
+"Regelmäßige Sicherung auf eine NFS-Freigabe (Original pi-ager_backup.sh). Gesichert werden Einstellungen, Reifetabellen, Gelerntes und Messwerte; auf Wunsch zusätzlich ein Abbild der SD-Karte. Die Sicherung wird mit dem Passwort der Weboberfläche verschlüsselt (AES-256), weil sie Zugangsdaten enthält und eine NFS-Freigabe oft für das ganze Heimnetz lesbar ist. Entschlüsseln: System → Update und Sicherung → Datensicherung.": "Regular backup to an NFS share (original pi-ager_backup.sh). Backed up are settings, curing schedules, learned values and readings; optionally also an image of the SD card. The backup is encrypted with the password of the web interface (AES-256), because it contains credentials and an NFS share is often readable for the whole home network. Decrypting: System → Update and backup → Data backup.",
+"Verschlüsselt": "Encrypted",
+"mit dem Passwort der Weboberfläche (AES-256), Schlüssel seit": "with the password of the web interface (AES-256), key since",
+"Noch nicht verschlüsselt:": "Not encrypted yet:",
+"Einmal ab- und wieder anmelden, dann wird die nächste Sicherung verschlüsselt. Bis dahin ist sie nur für den Eigentümer auf dem NAS lesbar.": "Log out and in again once, then the next backup is encrypted. Until then it is only readable for its owner on the NAS.",
+"Verschlüsselte Sicherung entschlüsseln": "Decrypt an encrypted backup",
+"Die Sicherung auf dem NAS (Endung .tar.gz.enc) ist mit dem Passwort der Weboberfläche verschlüsselt, das zum Zeitpunkt der Sicherung galt. Nach einer Passwortänderung brauchen ältere Sicherungen das alte Passwort. Ohne Passwort lässt sich die Sicherung nicht mehr öffnen – das Passwort darum sicher aufbewahren, z. B. in einem Passwortmanager. Hier hochladen und entschlüsseln: Heraus kommt das normale tar.gz, das wie in INSTALLATION.md beschrieben zurückgespielt wird. Ohne Weboberfläche: python3 -m piager.werkzeuge.verschluesselung entschluesseln Datei.tar.gz.enc": "The backup on the NAS (extension .tar.gz.enc) is encrypted with the password of the web interface that was valid at the time of the backup. After a password change, older backups need the old password. Without the password the backup can no longer be opened – so keep the password safe, e.g. in a password manager. Upload and decrypt here: the result is the normal tar.gz, which is restored as described in INSTALLATION.md. Without the web interface: python3 -m piager.werkzeuge.verschluesselung entschluesseln File.tar.gz.enc",
+"Passwort der Weboberfläche": "Password of the web interface",
+"Entschlüsseln und herunterladen": "Decrypt and download",
+"Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält nicht das Passwort der Weboberfläche, aber eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) – darum sicher aufbewahren.": "The settings are stored in /etc/pi-ager (settings.json and reifetabellen/). A software update does not change this folder. The archive does not contain the password of the web interface, but entered credentials (e-mail, Telegram, MQTT, hotspot) – so keep it safe.",
+"Keine Datei gewählt.": "No file selected.",
+"Keine verschlüsselte Pi-Ager-Sicherung.": "Not an encrypted Pi-Ager backup.",
+"Kopf der Sicherung beschädigt.": "Backup header damaged.",
+"Passwort falsch (oder die Sicherung stammt aus der Zeit vor einer Passwortänderung).": "Wrong password (or the backup dates from before a password change).",
+"Sicherung unvollständig.": "Backup incomplete.",
+"Sicherung beschädigt oder verändert (Prüfsumme stimmt nicht).": "Backup damaged or modified (checksum does not match).",
 "Systemlast": "System load",
 "24 Stunden": "24 hours",
 "CPU: Anteil der Rechenzeit über alle Kerne. RAM: belegter Arbeitsspeicher ohne Puffer und Zwischenspeicher. Last: Durchschnitt der laufenden und wartenden Prozesse über eine Minute, geteilt durch die Zahl der Kerne; über 100 % warten Prozesse auf Rechenzeit oder die SD-Karte. Gemessen wird alle 30 Sekunden, der Verlauf reicht bis 24 Stunden zurück und beginnt nach einem Neustart des Pi neu.": "CPU: share of computing time across all cores. RAM: used memory without buffers and cache. Load: average number of running and waiting processes over one minute, divided by the number of cores; above 100 % processes wait for computing time or the SD card. Measured every 30 seconds, the history goes back up to 24 hours and starts again after a restart of the Pi.",
@@ -1288,6 +1304,7 @@
 "8 bis 63 Zeichen": "8 to 63 characters"
 },
 "muster": [
+["Entschlüsseln fehlgeschlagen: (?P<a>.+)", "Decryption failed: {a}"],
 ["Was ist neu in (?P<a>.+)\\?", "What is new in {a}?"],
 [
 "Sicherung (?P<a>[0-9A-Za-z._-]+) löschen\\?",

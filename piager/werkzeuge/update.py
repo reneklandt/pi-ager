@@ -27,6 +27,7 @@ Aufruf:
   piager-update nfs                      jetzt auf die NFS-Freigabe sichern (Einstellungen → Sicherung auf NAS)
   piager-update nfs-zeitplan             vom Timer piager-nfs.timer: zur eingestellten Uhrzeit sichern
 """
+import io
 import json
 import os
 import re
@@ -100,8 +101,10 @@ def aktuelle_version():
 
 
 # ------------------------------------------------------------------ Datensicherung
-def sichern(grund='manuell'):
-    """tar.gz mit Einstellungen, Laufzeitdaten und (falls vorhanden) der alten Pi-Ager-Datenbank"""
+def sichern(grund='manuell', extern=False):
+    """tar.gz mit Einstellungen, Laufzeitdaten und (falls vorhanden) der alten Pi-Ager-Datenbank.
+    Der Schluessel der Sicherungs-Verschluesselung kommt nie hinein; extern=True (NAS) laesst auch den
+    Sitzungsschluessel der Weboberflaeche weg (nach dem Zurueckspielen einmal neu anmelden)."""
     ziel_dir = _pfad(VAR, 'sicherungen')
     os.makedirs(ziel_dir, exist_ok=True)
     if os.geteuid() == 0:
@@ -114,10 +117,25 @@ def sichern(grund='manuell'):
         teile = info.name.split('/')
         if len(teile) > 1 and teile[0] == 'var' and teile[1] in ('sicherungen', 'update'):
             return None
+        if info.name == 'etc/sicherung.key' or (extern and info.name == 'etc/web.json'):
+            return None
         return info
     with tarfile.open(ziel + '.tmp', 'w:gz') as tar:
         if os.path.isdir(ETC):
             tar.add(ETC, arcname='etc', filter=filter_)
+            web = os.path.join(ETC, 'web.json')
+            if extern and os.path.isfile(web):
+                try:
+                    with open(web, encoding='utf-8') as f:
+                        w = json.load(f)
+                except (OSError, ValueError):
+                    w = None
+                if isinstance(w, dict):
+                    w.pop('schluessel', None)
+                    daten = (json.dumps(w, indent=2, sort_keys=True) + '\n').encode()
+                    wi = tarfile.TarInfo('etc/web.json')
+                    wi.size, wi.mtime, wi.mode = len(daten), int(time.time()), 0o660
+                    tar.addfile(wi, io.BytesIO(daten))
         if os.path.isdir(VAR):
             tar.add(VAR, arcname='var', filter=filter_)
         if os.path.isfile(ALTE_DB):
@@ -128,7 +146,6 @@ def sichern(grund='manuell'):
                 'etc/ -> /etc/pi-ager   var/ -> /var/lib/pi-ager   alt/ -> alte Datenbank des Originals\n'
                 'Zurueckspielen: Dienste stoppen, Ordner zurueckkopieren, Dienste starten.\n').encode()
         info.size = len(text)
-        import io
         tar.addfile(info, io.BytesIO(text))
     os.replace(ziel + '.tmp', ziel)
     if os.geteuid() == 0:
@@ -507,7 +524,9 @@ def nfs_ausfuehren():
     e = store.laden()['sicherung']
     online.nfs_status(None, 'Sicherung auf NFS läuft …')
     try:
-        dateien = online.nfs_sichern(e, lambda: sichern('nfs'), reifetabelle_laeuft=bool(reifetabelle.laden()))
+        from . import verschluesselung
+        dateien = online.nfs_sichern(e, lambda: sichern('nfs', extern=True), reifetabelle_laeuft=bool(reifetabelle.laden()),
+                                     schluessel=verschluesselung.laden())
         online.nfs_status(True, 'Gesichert: ' + ', '.join(dateien), dateien=dateien)
     except (online.Fehler, OSError, subprocess.SubprocessError) as fehler:
         online.nfs_status(False, f'Sicherung auf NFS fehlgeschlagen: {fehler}')

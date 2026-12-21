@@ -319,8 +319,10 @@ class OnlineTest(unittest.TestCase):
                 erg = online.nfs_sichern({'nfs_freigabe': 'nas:/backup', 'nfs_anzahl': 3}, lambda: quelle, mount=mnt)
             self.assertEqual(aufrufe[0][:4], ['mount', '-t', 'nfs', '-o'])
             self.assertIn('nfsvers=4', aufrufe[0][4])
-            self.assertEqual(len(erg), 1)
+            self.assertEqual(len(erg), 2)
+            self.assertIn('unverschlüsselt', erg[1])           # ohne Schluessel: Hinweis, Datei nur 600
             self.assertEqual(len(os.listdir(os.path.join(mnt, 'PiAgerBackup'))), 3)
+            self.assertEqual(os.stat(os.path.join(mnt, 'PiAgerBackup', erg[0])).st_mode & 0o777, 0o600)
             self.assertIn(['umount', mnt], aufrufe)
 
     def test_nfs_zeitueberschreitung_dann_version3(self):

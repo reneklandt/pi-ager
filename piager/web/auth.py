@@ -54,6 +54,18 @@ def passwort_setzen(neu):
     d.setdefault('schluessel', secrets.token_hex(32))
     d['version'] = d.get('version', 0) + 1           # alte Sitzungen werden ungueltig
     _speichern(d)
+    sicherungsschluessel(neu, erzwingen=True)
+
+
+def sicherungsschluessel(passwort, erzwingen=False):
+    """Schluessel fuer die verschluesselte NAS-Sicherung aus dem Passwort ableiten (siehe werkzeuge/verschluesselung).
+    Ein Fehler hier darf die Anmeldung nie verhindern."""
+    try:
+        from ..werkzeuge import verschluesselung
+        verschluesselung.merken(passwort, laden().get('version', 0), erzwingen=erzwingen)
+    except Exception as e:                       # noqa: BLE001 - z. B. schreibgeschuetzt, kein scrypt
+        import logging
+        logging.getLogger(__name__).warning('Schlüssel für die Sicherung nicht abgeleitet: %s', e)
 
 
 def pruefen(passwort, ip):
@@ -64,6 +76,7 @@ def pruefen(passwort, ip):
     d = laden()
     if d.get('passwort') and check_password_hash(d['passwort'], passwort):
         _FEHLVERSUCHE.pop(ip, None)
+        sicherungsschluessel(passwort)          # nur beim ersten Mal bzw. nach einer Passwortaenderung
         return True, ''
     _FEHLVERSUCHE[ip] = versuche + [jetzt]
     return False, 'Passwort falsch.'

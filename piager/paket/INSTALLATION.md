@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.6.4** (technisch `4.1.3-mod-1.6.4`)
+> **Versionsstand: 4.1.3-mod 1.6.5** (technisch `4.1.3-mod-1.6.5`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -82,7 +82,7 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Referenzwert und Nullpunkt werden berechnet und gespeichert, ein Tara danach ist nicht nötig.
   - Typische Referenzwerte (Original): 10-kg-Zelle 205, 20 kg 102, 20 kg Edelstahl 186, 50 kg Edelstahl 74.
 - **MQTT:** alle 5 s, Themen wie im Original (`<Rechnername>/status/temperature_avg`, `…/status_cooling_compressor`, `…/scale1` usw.).
-- **Sicherung auf NAS (NFS):** täglich zur eingestellten Uhrzeit, optional mit Abbild der SD-Karte, alte Stände werden rotiert. Von Hand: System → „Jetzt auf NAS sichern“ oder `sudo piager-update nfs`.
+- **Sicherung auf NAS (NFS):** täglich zur eingestellten Uhrzeit, optional mit Abbild der SD-Karte, alte Stände werden rotiert. Ab 1.6.5 mit dem Passwort der Weboberfläche verschlüsselt, siehe „Verschlüsselte Sicherung vom NAS“. Von Hand: System → „Jetzt auf NAS sichern“ oder `sudo piager-update nfs`.
   - Der Pi versucht zuerst NFS 4 (nur TCP-Port 2049), dann NFS 3 (zusätzlich Port 111 und mountd). Liegt das NAS hinter einer Firewall, reicht für NFS 4 eine Regel für TCP 2049 vom Pi zum NAS. Bei NFS 4 ist der Pfad relativ zur Wurzel der Freigaben (OpenMediaVault: `server:/freigabe`, bei NFS 3 `server:/export/freigabe`).
   - Nach einer frischen Installation holt der Pi die Sicherung des Tages nach, wenn die eingestellte Uhrzeit schon vorbei ist.
 - **Webcam:** USB-Kamera über `fswebcam`, Bild auf Übersicht und System.
@@ -193,6 +193,17 @@ sudo cp -a /tmp/rueck/var/. /var/lib/pi-ager/
 sudo systemctl start piager-regelung piager-web piager-mi piager-nextion
 ```
 Einstellungen und Reifetabellen allein gehen auch über System → „Einstellungen sichern“ (ZIP).
+
+### Verschlüsselte Sicherung vom NAS (ab 1.6.5)
+
+Die Sicherung auf dem NAS (`<Name>_<Datum>.tar.gz.enc`) ist mit dem **Passwort der Weboberfläche** verschlüsselt (AES-256-GCM, Schlüsselableitung scrypt), denn sie enthält eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) und eine NFS-Freigabe ist oft für das ganze Heimnetz lesbar.
+- **Wie:** Der Pi kennt das Passwort nicht, nur dessen Prüfwert. Bei der Anmeldung und beim Setzen des Passworts leitet die Weboberfläche daraus einen Schlüssel ab und legt ihn in `/etc/pi-ager/sicherung.key` ab (Rechte 600, nie Teil einer Sicherung). Nach dem Update auf 1.6.5 also **einmal ab- und wieder anmelden**; bis dahin bleibt die NAS-Sicherung unverschlüsselt, aber nur für den Eigentümer lesbar (System → Datensicherung zeigt den Zustand).
+- **Entschlüsseln:** System → Update und Sicherung → Datensicherung → „Verschlüsselte Sicherung entschlüsseln“: Datei hochladen, Passwort eingeben, heraus kommt das normale `tar.gz` zum Zurückspielen wie oben. Ohne Weboberfläche (im entpackten Paket, Python 3 mit `cryptography`):
+  ```bash
+  python3 -m piager.werkzeuge.verschluesselung entschluesseln PiAgerBackup_<Datum>.tar.gz.enc
+  ```
+- **Passwort ändern:** Neue Sicherungen nutzen das neue Passwort, ältere brauchen das alte. **Ohne Passwort lässt sich eine Sicherung nicht mehr öffnen** – das Passwort darum z. B. in einem Passwortmanager aufbewahren.
+- Die NAS-Sicherung enthält den Sitzungsschlüssel der Weboberfläche nicht; nach dem Zurückspielen meldet man sich einmal neu an. Die Sicherungen vor Updates auf dem Pi selbst bleiben unverschlüsselt (dort nur für root und die Weboberfläche lesbar), damit der automatische Rückweg ohne Passwort funktioniert.
 
 ## Rückweg zum Original
 

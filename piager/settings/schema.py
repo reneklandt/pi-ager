@@ -543,7 +543,10 @@ GRUPPEN = (
            )),
     Gruppe('sicherung', 'Sicherung auf NAS',
            'Regelmäßige Sicherung auf eine NFS-Freigabe (Original pi-ager_backup.sh). Gesichert werden '
-           'Einstellungen, Reifetabellen, Gelerntes und Messwerte; auf Wunsch zusätzlich ein Abbild der SD-Karte.',
+           'Einstellungen, Reifetabellen, Gelerntes und Messwerte; auf Wunsch zusätzlich ein Abbild der SD-Karte. '
+           'Die Sicherung wird mit dem Passwort der Weboberfläche verschlüsselt (AES-256), weil sie Zugangsdaten '
+           'enthält und eine NFS-Freigabe oft für das ganze Heimnetz lesbar ist. Entschlüsseln: System → Update und '
+           'Sicherung → Datensicherung.',
            (
                Feld('nfs_aktiv', 'bool', False, 'Sicherung auf NFS', legacy='@nfs'),
                Feld('nfs_freigabe', 'str', '', 'NFS-Freigabe', legacy='@nfs',

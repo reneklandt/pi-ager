@@ -82,7 +82,7 @@ if [ $APT = 1 ]; then
   apt-get install -y -q python3-venv python3-pip python3-flask python3-gunicorn python3-smbus2 i2c-tools curl
   # Bluetooth fuer MiThermometer, Zubehoer - je nach System verfuegbar, fehlt eins, geht nur dieses Zubehoer nicht
   for p in bluez:MiThermometer python3-bleak:MiThermometer python3-spidev:Fleischfühler python3-paho-mqtt:MQTT \
-           python3-serial:Nextion-Display fswebcam:Webcam nfs-common:NFS-Sicherung python3-cryptography:Mail-Übernahme; do
+           python3-serial:Nextion-Display fswebcam:Webcam nfs-common:NFS-Sicherung python3-cryptography:Mail-Übernahme+verschlüsselte_NAS-Sicherung; do
     apt-get install -y -q "${p%%:*}" || warnung "${p%%:*} nicht installierbar (${p#*:} geht dann nicht)"
   done
   if [ $SIM = 0 ]; then

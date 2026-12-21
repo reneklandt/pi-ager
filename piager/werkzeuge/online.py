@@ -181,9 +181,40 @@ def nfs_status_lesen():
 
 
 def _rotieren(ordner, name, endung, anzahl):
-    alle = sorted(f for f in os.listdir(ordner) if f.startswith(name + '_') and f.endswith(endung))
+    """behaelt die neuesten Staende; verschluesselte (.enc) und aeltere unverschluesselte zaehlen gemeinsam"""
+    alle = sorted(f for f in os.listdir(ordner)
+                  if f.startswith(name + '_') and (f.endswith(endung) or f.endswith(endung + '.enc')))
     for f in alle[:-anzahl]:
         os.remove(os.path.join(ordner, f))
+
+
+def _verschluesselung_bereit(schluessel):
+    if not schluessel:
+        return False
+    try:
+        import cryptography  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _ablegen(ziel, quelle, schluessel=None):
+    """Datenstrom nach ziel (ueber .tmp), mit schluessel verschluesselt, Rechte 600: Die Sicherung enthaelt
+    Zugangsdaten (Mail, Telegram, MQTT, Hotspot), eine NFS-Freigabe ist oft fuer das ganze Heimnetz lesbar."""
+    tmp = ziel + '.tmp'
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'wb') as aus:
+            if schluessel:
+                from . import verschluesselung
+                verschluesselung.verschluesseln(quelle, aus, schluessel)
+            else:
+                shutil.copyfileobj(quelle, aus, 1024 * 1024)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, ziel)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def _sd_karte():
@@ -193,8 +224,9 @@ def _sd_karte():
     return f'/dev/{eltern}' if eltern else None
 
 
-def nfs_sichern(e, datensicherung, reifetabelle_laeuft=False, mount=MOUNT):
-    """e = Einstellungsgruppe 'sicherung'; datensicherung = Funktion, die ein tar.gz anlegt und den Pfad liefert"""
+def nfs_sichern(e, datensicherung, reifetabelle_laeuft=False, mount=MOUNT, schluessel=None):
+    """e = Einstellungsgruppe 'sicherung'; datensicherung = Funktion, die ein tar.gz anlegt und den Pfad liefert;
+    schluessel = verschluesselung.laden() (None: unverschluesselt, nur fuer den Eigentuemer lesbar)"""
     freigabe = (e.get('nfs_freigabe') or '').strip()
     if not re.fullmatch(r'[A-Za-z0-9_.\[\]:-]+:/[^\s;&|`$]*', freigabe):
         raise Fehler('NFS-Freigabe bitte als server:/pfad angeben.')
@@ -228,9 +260,14 @@ def nfs_sichern(e, datensicherung, reifetabelle_laeuft=False, mount=MOUNT):
         os.makedirs(ziel, exist_ok=True)
         stempel = time.strftime('%Y-%m-%d_%H%M%S')
         quelle = datensicherung()
-        shutil.copyfile(quelle, os.path.join(ziel, f'{name}_{stempel}.tar.gz.tmp'))
-        os.replace(os.path.join(ziel, f'{name}_{stempel}.tar.gz.tmp'), os.path.join(ziel, f'{name}_{stempel}.tar.gz'))
-        ergebnis.append(f'{name}_{stempel}.tar.gz')
+        verschluesselt = _verschluesselung_bereit(schluessel)
+        datei = f'{name}_{stempel}.tar.gz' + ('.enc' if verschluesselt else '')
+        with open(quelle, 'rb') as q:
+            _ablegen(os.path.join(ziel, datei), q, schluessel if verschluesselt else None)
+        ergebnis.append(datei)
+        if not verschluesselt:
+            ergebnis.append('unverschlüsselt (nur für den Eigentümer lesbar) – zum Verschlüsseln einmal in der '
+                            'Weboberfläche anmelden')
         _rotieren(ziel, name, '.tar.gz', anzahl)
         if e.get('nfs_abbild'):
             if reifetabelle_laeuft:
@@ -239,14 +276,18 @@ def nfs_sichern(e, datensicherung, reifetabelle_laeuft=False, mount=MOUNT):
                 karte = _sd_karte()
                 if not karte:
                     raise Fehler('SD-Karte nicht gefunden.')
-                bild = os.path.join(ziel, f'{name}_{stempel}.img.gz')
-                with open(bild + '.tmp', 'wb') as aus:
-                    dd = subprocess.Popen(['dd', f'if={karte}', 'bs=4M', 'status=none'], stdout=subprocess.PIPE)
-                    gz = subprocess.run(['gzip', '-1'], stdin=dd.stdout, stdout=aus)
-                    dd.stdout.close()
-                    if dd.wait() != 0 or gz.returncode != 0:
-                        raise Fehler('Abbild der SD-Karte fehlgeschlagen.')
-                os.replace(bild + '.tmp', bild)
+                bild = os.path.join(ziel, f'{name}_{stempel}.img.gz' + ('.enc' if verschluesselt else ''))
+                dd = subprocess.Popen(['dd', f'if={karte}', 'bs=4M', 'status=none'], stdout=subprocess.PIPE)
+                gz = subprocess.Popen(['gzip', '-1'], stdin=dd.stdout, stdout=subprocess.PIPE)
+                dd.stdout.close()
+                try:
+                    _ablegen(bild, gz.stdout, schluessel if verschluesselt else None)
+                finally:
+                    gz.stdout.close()
+                if dd.wait() != 0 or gz.wait() != 0:
+                    if os.path.exists(bild):
+                        os.remove(bild)
+                    raise Fehler('Abbild der SD-Karte fehlgeschlagen.')
                 ergebnis.append(os.path.basename(bild))
                 _rotieren(ziel, name, '.img.gz', anzahl)
     finally:
