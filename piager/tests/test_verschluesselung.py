@@ -122,21 +122,20 @@ class VerschluesselungTest(unittest.TestCase):
             self.v.entschluesseln(f, aus, 'geheim-passwort')
         self.assertEqual(aus.getvalue(), b'sicherung')
 
-    def test_externe_sicherung_ohne_schluessel(self):
+    def test_sicherung_ohne_schluessel(self):
         from piager.werkzeuge import update
         from piager.web import auth
         with mock.patch.object(update, 'ETC', os.environ['PIAGER_ETC']), \
                 mock.patch.object(update, 'VAR', os.environ['PIAGER_VAR']):
             auth.passwort_setzen('geheim-passwort')
             self.assertTrue(os.path.exists(self.v.pfad()))                # beim Setzen abgeleitet
-            for extern in (False, True):
-                with tarfile.open(update.sichern('test', extern=extern)) as t:
-                    namen = t.getnames()
-                    self.assertNotIn('etc/sicherung.key', namen)
-                    web = json.load(t.extractfile('etc/web.json'))
-                    self.assertIn('passwort', web)
-                    self.assertEqual('schluessel' in web, not extern)
-                    self.assertEqual(namen.count('etc/web.json'), 1)
+            with tarfile.open(update.sichern('test')) as t:       # auch die Sicherungen auf dem Pi (1.6.9)
+                namen = t.getnames()
+                self.assertNotIn('etc/sicherung.key', namen)
+                web = json.load(t.extractfile('etc/web.json'))
+                self.assertIn('passwort', web)
+                self.assertNotIn('schluessel', web)
+                self.assertEqual(namen.count('etc/web.json'), 1)
 
 
 @unittest.skipIf(cryptography is None, 'cryptography fehlt')
@@ -192,6 +191,46 @@ class VerschluesselungWebTest(VerschluesselungTest):
         self.assertEqual(r.status_code, 302)
         self.assertIn('/einstellungen/sicherung#entschluesseln', r.headers['Location'])
         self.assertIn('Passwort falsch', self.c.get('/einstellungen/sicherung').get_data(as_text=True))
+
+    def _anmelden(self):
+        with self.c.session_transaction() as s:
+            s.update(an=True, v=self.auth.sitzungs_version(), csrf='x')
+
+    def test_download_vom_pi_nur_mit_passwort_und_verschluesselt(self):
+        ordner = os.path.join(os.environ['PIAGER_VAR'], 'sicherungen')
+        os.makedirs(ordner, exist_ok=True)
+        name = '2026-12-21_090000_test.tar.gz'
+        with open(os.path.join(ordner, name), 'wb') as f:
+            f.write(b'tar-inhalt-mit-zugangsdaten')
+        self._anmelden()
+        self.assertIn(self.c.get('/system/sicherung/' + name).status_code, (404, 405))   # kein direkter Link mehr
+        r = self.c.post('/system/sicherung/laden', data={'csrf': 'x', 'name': name, 'passwort': 'falsch-falsch'})
+        self.assertEqual(r.status_code, 302)
+        self.assertNotIn(b'tar-inhalt', r.data)
+        r = self.c.post('/system/sicherung/laden', data={'csrf': 'x', 'name': '../web.json', 'passwort': 'geheim-passwort'})
+        self.assertEqual(r.status_code, 302)
+        r = self.c.post('/system/sicherung/laden', data={'csrf': 'x', 'name': name, 'passwort': 'geheim-passwort'})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(name + '.enc', r.headers['Content-Disposition'])
+        daten = r.data
+        r.close()
+        self.assertNotIn(b'tar-inhalt', daten)
+        aus = io.BytesIO()
+        self.v.entschluesseln(io.BytesIO(daten), aus, 'geheim-passwort')
+        self.assertEqual(aus.getvalue(), b'tar-inhalt-mit-zugangsdaten')
+        html = self.c.get('/system').get_data(as_text=True)
+        self.assertNotIn('/system/sicherung/' + name, html)
+
+    def test_zip_export_nur_mit_passwort(self):
+        self._anmelden()
+        self.assertEqual(self.c.get('/system/export').status_code, 405)
+        r = self.c.post('/system/export', data={'csrf': 'x', 'passwort': 'falsch-falsch'})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('#einstellungen-zip', r.headers['Location'])
+        r = self.c.post('/system/export', data={'csrf': 'x', 'passwort': 'geheim-passwort'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.mimetype, 'application/zip')
+        r.close()
 
 
 if __name__ == '__main__':

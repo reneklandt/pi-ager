@@ -2,6 +2,11 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.9 (2026-12-21)
+- Backups on the Pi can only be downloaded with the password of the web interface and are then encrypted with it (`.tar.gz.enc`, as on the NAS; decrypt under Settings → Backup to NAS or by command). Previously being logged in was enough and the file was unencrypted, although it contains credentials
+- The ZIP export of the settings also requires the password (stays unencrypted so it can be imported directly on another Pi)
+- The session key of the web interface is no longer part of any backup, including those on the Pi (previously only left out on the NAS). It could be used to forge a login. After restoring a backup, log in again once
+
 ## 4.1.3-mod 1.6.8 (2026-12-21)
 - Backup to NAS in one place: Settings → Backup to NAS now holds, besides the settings, the last result, the encryption, “Back up to NAS now” and decryption. System → Update and backup keeps the backups on the Pi (“Back up now” backs up on the Pi only) with a link to the NAS page
 

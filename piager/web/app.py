@@ -1050,15 +1050,40 @@ def erzeugen():
         return jsonify({'status': update_status(), 'version': VERSION, 'laeuft':
                         os.path.exists(os.path.join(_update_dir(), 'auftrag.json'))})
 
-    @app.route('/system/sicherung/<name>')
+    def _passwort_bestaetigt(sprung):
+        """Downloads mit Zugangsdaten nur nach erneuter Eingabe des Web-Passworts; None = ok, sonst Weiterleitung"""
+        ok, fehler = auth.pruefen(request.form.get('passwort', ''), request.remote_addr)
+        if ok:
+            return None
+        flash(fehler, 'fehler')
+        return redirect(url_for('system') + sprung)
+
+    @app.route('/system/sicherung/laden', methods=['POST'])
     @login_noetig
-    def sicherung_laden(name):
-        if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name):
-            abort(404)
+    def sicherung_laden():
+        """Sicherung vom Pi herunterladen: nur mit Passwort, verschluesselt mit diesem Passwort (wie die NAS-Sicherung),
+        weil sie Zugangsdaten enthaelt"""
+        from ..werkzeuge import verschluesselung
+        name = request.form.get('name', '')
         pfad = os.path.join(store_var(), 'sicherungen', name)
-        if not os.path.isfile(pfad):
-            abort(404)
-        return send_file(pfad, as_attachment=True, download_name='pi-ager-sicherung_' + name)
+        if not re.match(r'^[0-9A-Za-z._-]+\.tar\.gz$', name) or not os.path.isfile(pfad):
+            flash('Sicherung nicht gefunden.', 'fehler')
+            return redirect(url_for('system') + '#sicherungen-pi')
+        weiter = _passwort_bestaetigt('#sicherungen-pi')
+        if weiter:
+            return weiter
+        ziel = tempfile.TemporaryFile()
+        try:
+            k = verschluesselung.schluessel_aus_passwort(request.form['passwort'])
+            with open(pfad, 'rb') as q:
+                verschluesselung.verschluesseln(q, ziel, k)
+        except (ImportError, OSError) as e:
+            ziel.close()
+            flash(f'Verschlüsseln nicht möglich: {e}', 'fehler')
+            return redirect(url_for('system') + '#sicherungen-pi')
+        ziel.seek(0)
+        return send_file(ziel, mimetype='application/octet-stream', as_attachment=True,
+                         download_name='pi-ager-sicherung_' + name + '.enc')
 
     @app.route('/system/sicherung/<name>/loeschen', methods=['POST'])
     @login_noetig
@@ -1158,9 +1183,12 @@ def erzeugen():
         name = re.sub(r'[^0-9A-Za-z._-]', '_', name[:-4] if name.endswith('.enc') else name + '.tar.gz')
         return send_file(ziel, mimetype='application/gzip', as_attachment=True, download_name=name)
 
-    @app.route('/system/export')
+    @app.route('/system/export', methods=['POST'])
     @login_noetig
     def export():
+        weiter = _passwort_bestaetigt('#einstellungen-zip')
+        if weiter:
+            return weiter
         puffer = io.BytesIO()
         with zipfile.ZipFile(puffer, 'w', zipfile.ZIP_DEFLATED) as z:
             z.write(store.pfad_einstellungen(), 'settings.json') if os.path.exists(store.pfad_einstellungen()) \

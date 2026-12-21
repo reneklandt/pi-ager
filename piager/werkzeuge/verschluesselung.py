@@ -78,6 +78,12 @@ def merken(passwort, web_version, erzwingen=False):
     return True
 
 
+def schluessel_aus_passwort(passwort):
+    """frischer Schluessel (neues Salz) aus einem eingegebenen Passwort, Format wie laden(); fuer Downloads"""
+    salz = secrets.token_bytes(16)
+    return {'salz': salz.hex(), 'salz_bytes': salz, 'schluessel_bytes': ableiten(passwort, salz, **KDF), **KDF}
+
+
 def zustand():
     """fuer die Weboberflaeche: ist ein Schluessel da, seit wann"""
     d = laden()

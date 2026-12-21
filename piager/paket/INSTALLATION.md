@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.6.8** (technisch `4.1.3-mod-1.6.8`)
+> **Versionsstand: 4.1.3-mod 1.6.9** (technisch `4.1.3-mod-1.6.9`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -184,7 +184,7 @@ Mit einem Update neu hinzugekommene Dienste und Timer werden automatisch eingeri
 
 ## Datensicherung zurückspielen
 
-Eine Sicherung ist ein `tar.gz` mit `etc/` (für /etc/pi-ager), `var/` (für /var/lib/pi-ager) und gegebenenfalls `alt/pi-ager.sqlite3`. Man lädt sie unter System herunter oder findet sie in `/var/lib/pi-ager/sicherungen/`.
+Eine Sicherung ist ein `tar.gz` mit `etc/` (für /etc/pi-ager), `var/` (für /var/lib/pi-ager) und gegebenenfalls `alt/pi-ager.sqlite3`. Sie liegt in `/var/lib/pi-ager/sicherungen/`. Unter System → Update und Sicherung → „Sicherungen auf dem Pi“ lässt sie sich ab 1.6.9 nur mit dem Passwort der Weboberfläche herunterladen und kommt dann verschlüsselt (`.tar.gz.enc`, Entschlüsseln wie unten). Der Sitzungsschlüssel der Weboberfläche ist in keiner Sicherung enthalten; nach dem Zurückspielen meldet man sich einmal neu an.
 ```bash
 sudo systemctl stop piager-regelung piager-web piager-mi piager-nextion
 mkdir /tmp/rueck && tar xzf SICHERUNG.tar.gz -C /tmp/rueck
@@ -192,9 +192,9 @@ sudo cp -a /tmp/rueck/etc/. /etc/pi-ager/
 sudo cp -a /tmp/rueck/var/. /var/lib/pi-ager/
 sudo systemctl start piager-regelung piager-web piager-mi piager-nextion
 ```
-Einstellungen und Reifetabellen allein gehen auch über System → „Einstellungen sichern“ (ZIP).
+Einstellungen und Reifetabellen allein gehen auch über System → Update und Sicherung → „Einstellungen auf einen anderen Pi übertragen“ (ZIP, ab 1.6.9 nur nach Eingabe des Passworts; unverschlüsselt, aber mit Zugangsdaten – sicher aufbewahren).
 
-### Verschlüsselte Sicherung vom NAS (ab 1.6.5)
+### Verschlüsselte Sicherung vom NAS (ab 1.6.5) und Download vom Pi (ab 1.6.9)
 
 Die Sicherung auf dem NAS (`<Name>_<Datum>.tar.gz.enc`) ist mit dem **Passwort der Weboberfläche** verschlüsselt (AES-256-GCM, Schlüsselableitung scrypt), denn sie enthält eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) und eine NFS-Freigabe ist oft für das ganze Heimnetz lesbar.
 - **Wie:** Der Pi kennt das Passwort nicht, nur dessen Prüfwert. Bei der Anmeldung und beim Setzen des Passworts leitet die Weboberfläche daraus einen Schlüssel ab und legt ihn in `/etc/pi-ager/sicherung.key` ab (Rechte 600, nie Teil einer Sicherung). Nach dem Update auf 1.6.5 also **einmal ab- und wieder anmelden**; bis dahin bleibt die NAS-Sicherung unverschlüsselt, aber nur für den Eigentümer lesbar (System → Datensicherung zeigt den Zustand).

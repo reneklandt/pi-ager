@@ -273,14 +273,25 @@
     {% if update_bereit %}<div class="knopfreihe"><form method="post" action="{{ url_for('system_auftrag', aktion='sichern') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="haupt">Jetzt sichern</button></form></div>{% endif %}
     <p class="leise klein">Sicherung auf NAS: <b>{% if e.sicherung.nfs_aktiv %}täglich um {{ e.sicherung.nfs_uhrzeit }} Uhr{% else %}aus{% endif %}</b>. Einrichten, sofort sichern und entschlüsseln: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}#nas">Einstellungen → Sicherung auf NAS</a></p>
     {% if update.sicherungen %}
-    <details><summary>Sicherungen auf dem Pi ({{ update.sicherungen|length }})</summary>
-      <ul class="liste-meldungen liste-sicherungen">{% for n in update.sicherungen %}<li><a href="{{ url_for('sicherung_laden', name=n) }}">{{ n }}</a>{% if update_bereit %} <form method="post" action="{{ url_for('sicherung_loeschen', name=n) }}" data-bestaetigen="Sicherung {{ n }} löschen?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="klein gefahr" title="Sicherung löschen">Löschen</button></form>{% endif %}</li>{% endfor %}</ul>
+    <details id="sicherungen-pi"><summary>Sicherungen auf dem Pi ({{ update.sicherungen|length }})</summary>
+      <form method="post" action="{{ url_for('sicherung_laden') }}" class="knopfreihe">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="name" aria-label="Sicherung">{% for n in update.sicherungen|reverse %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select>
+        <input type="password" name="passwort" placeholder="Passwort der Weboberfläche" autocomplete="current-password" required>
+        <button>Verschlüsselt herunterladen</button>
+      </form>
+      <p class="leise klein">Die Sicherung enthält eingetragene Zugangsdaten. Darum nur mit dem Passwort der Weboberfläche und damit verschlüsselt (.tar.gz.enc, wie auf dem NAS). Entschlüsseln: <a href="{{ url_for('einstellungen', gruppe='sicherung') }}#entschluesseln">Einstellungen → Sicherung auf NAS</a> oder <code>python3 -m piager.werkzeuge.verschluesselung entschluesseln Datei</code>.</p>
+      <ul class="liste-meldungen liste-sicherungen">{% for n in update.sicherungen %}<li><span>{{ n }}</span>{% if update_bereit %} <form method="post" action="{{ url_for('sicherung_loeschen', name=n) }}" data-bestaetigen="Sicherung {{ n }} löschen?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="klein gefahr" title="Sicherung löschen">Löschen</button></form>{% endif %}</li>{% endfor %}</ul>
       <p class="leise klein">Die letzten fünf Sicherungen bleiben erhalten, ältere werden bei der nächsten Sicherung gelöscht. Enthält /etc/pi-ager, /var/lib/pi-ager und – falls vorhanden – die Datenbank des Originals. Zurückspielen siehe INSTALLATION.md.</p>
     </details>
     {% endif %}
-    <details><summary>Einstellungen auf einen anderen Pi übertragen (ZIP)</summary>
-    {{ hilfe('Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält nicht das Passwort der Weboberfläche, aber eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) – darum sicher aufbewahren.') }}
-    <div class="knopfreihe"><a class="knopf" href="{{ url_for('export') }}">ZIP herunterladen</a></div>
+    <details id="einstellungen-zip"><summary>Einstellungen auf einen anderen Pi übertragen (ZIP)</summary>
+    {{ hilfe('Die Einstellungen liegen in /etc/pi-ager (settings.json und reifetabellen/). Ein Update der Software ändert diesen Ordner nicht. Das Archiv enthält nicht das Passwort der Weboberfläche, aber eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot) – darum nur nach Eingabe des Passworts und sicher aufbewahren. Es ist unverschlüsselt, damit es sich auf einem anderen Pi direkt einspielen lässt.') }}
+    <form method="post" action="{{ url_for('export') }}" class="knopfreihe">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="password" name="passwort" placeholder="Passwort der Weboberfläche" autocomplete="current-password" required>
+      <button>ZIP herunterladen</button>
+    </form>
     <form method="post" action="{{ url_for('import_') }}" enctype="multipart/form-data" class="knopfreihe" data-bestaetigen="Aktuelle Einstellungen durch das Archiv ersetzen?">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="file" name="datei" accept=".zip" required><button>Einspielen</button>

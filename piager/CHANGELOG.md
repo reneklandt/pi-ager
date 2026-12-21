@@ -2,6 +2,11 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.9 (21.12.2026)
+- Sicherungen auf dem Pi lassen sich nur noch mit dem Passwort der Weboberfläche herunterladen und kommen damit verschlüsselt (`.tar.gz.enc`, wie auf dem NAS; Entschlüsseln unter Einstellungen → Sicherung auf NAS oder per Befehl). Bisher genügte die Anmeldung, und die Datei war unverschlüsselt, obwohl sie Zugangsdaten enthält
+- Der ZIP-Export der Einstellungen braucht ebenfalls das Passwort (bleibt unverschlüsselt, damit er sich auf einem anderen Pi direkt einspielen lässt)
+- Der Sitzungsschlüssel der Weboberfläche ist in keiner Sicherung mehr enthalten, auch nicht in denen auf dem Pi (bisher nur auf dem NAS weggelassen). Mit ihm ließe sich eine Anmeldung fälschen. Nach dem Zurückspielen einer Sicherung einmal neu anmelden
+
 ## 4.1.3-mod 1.6.8 (21.12.2026)
 - Sicherung auf NAS an einer Stelle: Einstellungen → Sicherung auf NAS enthält jetzt neben den Einstellungen auch den letzten Stand, die Verschlüsselung, „Jetzt auf NAS sichern“ und das Entschlüsseln. Unter System → Update und Sicherung bleiben die Sicherungen auf dem Pi („Jetzt sichern“ sichert nur noch auf dem Pi) mit einem Verweis auf die NAS-Seite
 

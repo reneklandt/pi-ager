@@ -101,10 +101,10 @@ def aktuelle_version():
 
 
 # ------------------------------------------------------------------ Datensicherung
-def sichern(grund='manuell', extern=False):
+def sichern(grund='manuell'):
     """tar.gz mit Einstellungen, Laufzeitdaten und (falls vorhanden) der alten Pi-Ager-Datenbank.
-    Der Schluessel der Sicherungs-Verschluesselung kommt nie hinein; extern=True (NAS) laesst auch den
-    Sitzungsschluessel der Weboberflaeche weg (nach dem Zurueckspielen einmal neu anmelden)."""
+    Der Schluessel der Sicherungs-Verschluesselung und der Sitzungsschluessel der Weboberflaeche kommen nie hinein
+    (mit dem Sitzungsschluessel liesse sich eine Anmeldung faelschen; nach dem Zurueckspielen einmal neu anmelden)."""
     ziel_dir = _pfad(VAR, 'sicherungen')
     os.makedirs(ziel_dir, exist_ok=True)
     if os.geteuid() == 0:
@@ -117,14 +117,14 @@ def sichern(grund='manuell', extern=False):
         teile = info.name.split('/')
         if len(teile) > 1 and teile[0] == 'var' and teile[1] in ('sicherungen', 'update'):
             return None
-        if info.name == 'etc/sicherung.key' or (extern and info.name == 'etc/web.json'):
+        if info.name in ('etc/sicherung.key', 'etc/web.json'):
             return None
         return info
     with tarfile.open(ziel + '.tmp', 'w:gz') as tar:
         if os.path.isdir(ETC):
             tar.add(ETC, arcname='etc', filter=filter_)
             web = os.path.join(ETC, 'web.json')
-            if extern and os.path.isfile(web):
+            if os.path.isfile(web):
                 try:
                     with open(web, encoding='utf-8') as f:
                         w = json.load(f)
@@ -525,7 +525,7 @@ def nfs_ausfuehren():
     online.nfs_status(None, 'Sicherung auf NFS läuft …')
     try:
         from . import verschluesselung
-        dateien = online.nfs_sichern(e, lambda: sichern('nfs', extern=True), reifetabelle_laeuft=bool(reifetabelle.laden()),
+        dateien = online.nfs_sichern(e, lambda: sichern('nfs'), reifetabelle_laeuft=bool(reifetabelle.laden()),
                                      schluessel=verschluesselung.laden())
         online.nfs_status(True, 'Gesichert: ' + ', '.join(dateien), dateien=dateien)
     except (online.Fehler, OSError, subprocess.SubprocessError) as fehler:
