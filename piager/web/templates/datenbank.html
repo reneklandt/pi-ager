@@ -121,7 +121,7 @@
     <thead><tr>{% for s in sql_spalten %}<th>{{ s }}</th>{% endfor %}</tr></thead>
     <tbody>{% for z in sql_zeilen %}<tr>{% for x in z %}<td class="zahl">{{ '–' if x is none else x }}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
-  <p class="leise klein">{{ sql_zeilen|length }} Zeilen{% if sql_gekuerzt %}, gekürzt{% endif %}.</p>
+  <p class="leise klein">{{ "1 Zeile" if sql_zeilen|length == 1 else sql_zeilen|length ~ " Zeilen" }}{% if sql_gekuerzt %}, gekürzt{% endif %}.</p>
   {% endif %}
 </div>
 <div class="knopfreihe"><a class="knopf" href="{{ url_for('system') }}">Zurück</a></div>
