@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.6.6 (2026-12-21)
+- System → Device: the “Raspberry Pi” card spans the full width, the values are side by side, restart, shutdown and log at the top right
+- System load: history and process list can be collapsed (remembered in the browser); the current values stay visible. Collapsed, the page does not fetch what it does not show
+
 ## 4.1.3-mod 1.6.5 (2026-12-21)
 - The backup on the NAS is encrypted with the password of the web interface (AES-256-GCM, key derived with scrypt). It contains entered credentials (e-mail, Telegram, MQTT, hotspot), and an NFS share is often readable for the whole home network. The key is created on login and when the password is set and stays on the Pi only (`/etc/pi-ager/sicherung.key`, never part of a backup). After the update log out and in again once; until then the NAS backup is unencrypted, but only readable for its owner
 - Decrypt under System → Update and backup → Data backup (upload file, enter password) or with `python3 -m piager.werkzeuge.verschluesselung entschluesseln`. After a password change older backups need the old password; without the password a backup cannot be opened

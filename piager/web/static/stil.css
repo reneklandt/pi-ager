@@ -474,7 +474,21 @@ canvas.diagramm.hoch { height: 380px; }
 .versionsgeschichte li { margin: .15rem 0; }
 div.notiz { font-size: .9rem; max-height: 22rem; overflow: auto; }
 /* System → Gerät → Systemlast */
-#systemlast .karte-kopf h2 { margin-right: auto; }
+#pi .karte-kopf h2 { margin-right: auto; }
+#pi .kopf-knoepfe { margin: 0; }
+.pi-werte { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .6rem 1.4rem; margin: .3rem 0 .4rem; }
+.pi-werte div { min-width: 0; }
+.pi-werte dt { font-size: .85rem; color: var(--leise); }
+.pi-werte dd { margin: .1rem 0 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+details.einklappbar-teil { border-top: 1px solid var(--linie); margin-top: .6rem; }
+details.einklappbar-teil > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: .6rem; padding: .55rem 0; }
+details.einklappbar-teil > summary::-webkit-details-marker { display: none; }
+details.einklappbar-teil > summary::before { content: "›"; font-weight: 700; font-size: 1.25rem; line-height: 1; color: var(--akzent);
+  transition: transform .15s; }
+details.einklappbar-teil[open] > summary::before { transform: rotate(90deg); }
+details.einklappbar-teil > summary h3 { margin: 0; }
+#last-verlauf .diagramm-steuerung { justify-content: space-between; margin-bottom: .3rem; }
+#last-verlauf .legende { margin-top: 0; }
 canvas.diagramm.niedrig { height: 220px; }
 .last-jetzt { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; margin: .2rem 0 .4rem; }
 .last-jetzt div { display: flex; flex-direction: column; }

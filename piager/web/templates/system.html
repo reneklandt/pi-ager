@@ -19,39 +19,43 @@
   <section class="systembereich" id="bereich-geraet">
   <h1 id="geraet">Gerät</h1>
   <div class="raster">
-  <div class="karte" id="pi">
-    <h2>Raspberry Pi</h2>
-    <table>
-      <tr><td>Modell</td><td>{{ info.modell or '–' }}</td></tr>
-      <tr><td>CPU-Temperatur</td><td>{{ '%.1f °C'|format(info.cpu_temp) if info.cpu_temp is not none else '–' }}</td></tr>
-      <tr><td>Laufzeit</td><td>{{ info.laufzeit or '–' }}</td></tr>
-      <tr><td>Speicher</td><td>{{ info.speicher or '–' }}</td></tr>
-      <tr><td>Software</td><td>{{ version }}</td></tr>
-    </table>
+  <div class="karte breit" id="pi">
+    <div class="karte-kopf"><h2>Raspberry Pi</h2>
+      <div class="knopfreihe kopf-knoepfe">
+        {% if update_bereit %}
+        <form method="post" action="{{ url_for('system_auftrag', aktion='neustart') }}" data-bestaetigen="Raspberry Pi jetzt neu starten?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>
+        <form method="post" action="{{ url_for('system_auftrag', aktion='herunterfahren') }}" data-bestaetigen="Raspberry Pi herunterfahren? Er startet erst wieder, wenn der Strom kurz getrennt wird."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Herunterfahren</button></form>
+        {% endif %}
+        <a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a>
+      </div></div>
+    <dl class="pi-werte">
+      <div><dt>Modell</dt><dd>{{ info.modell or '–' }}</dd></div>
+      <div><dt>CPU-Temperatur</dt><dd>{{ '%.1f °C'|format(info.cpu_temp) if info.cpu_temp is not none else '–' }}</dd></div>
+      <div><dt>Laufzeit</dt><dd>{{ info.laufzeit or '–' }}</dd></div>
+      <div><dt>Speicher</dt><dd>{{ info.speicher or '–' }}</dd></div>
+      <div><dt>Software</dt><dd>{{ version }}</dd></div>
+    </dl>
     {{ hilfe('Wie im Original unter Admin. Vor Neustart und Herunterfahren werden die Daten gesichert. Nach dem Herunterfahren erst den Strom trennen, wenn die grüne LED des Pi nicht mehr blinkt.') }}
-    {% if update_bereit %}
-    <div class="knopfreihe">
-      <form method="post" action="{{ url_for('system_auftrag', aktion='neustart') }}" data-bestaetigen="Raspberry Pi jetzt neu starten?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Neu starten</button></form>
-      <form method="post" action="{{ url_for('system_auftrag', aktion='herunterfahren') }}" data-bestaetigen="Raspberry Pi herunterfahren? Er startet erst wieder, wenn der Strom kurz getrennt wird."><input type="hidden" name="csrf" value="{{ csrf }}"><button class="gefahr">Herunterfahren</button></form>
-    </div>
-    {% endif %}
-    <div class="knopfreihe"><a class="knopf" href="{{ url_for('protokoll') }}">Protokoll ansehen</a></div>
   </div>
   <div class="karte breit" id="systemlast">
-    <div class="karte-kopf"><h2>Systemlast</h2>
+    <h2>Systemlast</h2>
+    <div class="last-jetzt" id="last-jetzt"></div>
+    <details class="einklappbar-teil" id="last-verlauf" open>
+      <summary><h3>Verlauf</h3></summary>
       <div class="diagramm-steuerung"><label>Zeitraum <select id="last-zeitraum">
         <option value="1">1 Stunde</option><option value="6" selected>6 Stunden</option><option value="24">24 Stunden</option>
-      </select></label></div></div>
-    <div class="last-jetzt" id="last-jetzt"></div>
-    <div class="legende" data-fuer="diagramm-last"></div>
-    <div class="diagramm-box"><canvas class="diagramm niedrig" id="diagramm-last"></canvas><div class="tooltip" data-fuer="diagramm-last" hidden></div></div>
-    {{ hilfe('CPU: Anteil der Rechenzeit über alle Kerne. RAM: belegter Arbeitsspeicher ohne Puffer und Zwischenspeicher. Last: Durchschnitt der laufenden und wartenden Prozesse über eine Minute, geteilt durch die Zahl der Kerne; über 100 % warten Prozesse auf Rechenzeit oder die SD-Karte. Gemessen wird alle 30 Sekunden, der Verlauf reicht bis 24 Stunden zurück und beginnt nach einem Neustart des Pi neu.') }}
-    <h3>Prozesse mit der meisten Last</h3>
-    <div class="tabelle-rollen"><table class="prozesse">
-      <thead><tr><th>Prozess</th><th class="breit-nur">Dienst</th><th class="breit-nur">Nutzer</th><th class="zahl breit-nur">PID</th><th class="zahl">CPU</th><th class="zahl">RAM</th></tr></thead>
-      <tbody id="prozesse"><tr><td colspan="6" class="leise">wird gemessen …</td></tr></tbody>
-    </table></div>
-    <p class="leise" id="prozesse-info"></p>
+      </select></label><div class="legende" data-fuer="diagramm-last"></div></div>
+      <div class="diagramm-box"><canvas class="diagramm niedrig" id="diagramm-last"></canvas><div class="tooltip" data-fuer="diagramm-last" hidden></div></div>
+      {{ hilfe('CPU: Anteil der Rechenzeit über alle Kerne. RAM: belegter Arbeitsspeicher ohne Puffer und Zwischenspeicher. Last: Durchschnitt der laufenden und wartenden Prozesse über eine Minute, geteilt durch die Zahl der Kerne; über 100 % warten Prozesse auf Rechenzeit oder die SD-Karte. Gemessen wird alle 30 Sekunden, der Verlauf reicht bis 24 Stunden zurück und beginnt nach einem Neustart des Pi neu.') }}
+    </details>
+    <details class="einklappbar-teil" id="last-prozesse" open>
+      <summary><h3>Prozesse mit der meisten Last</h3></summary>
+      <div class="tabelle-rollen"><table class="prozesse">
+        <thead><tr><th>Prozess</th><th class="breit-nur">Dienst</th><th class="breit-nur">Nutzer</th><th class="zahl breit-nur">PID</th><th class="zahl">CPU</th><th class="zahl">RAM</th></tr></thead>
+        <tbody id="prozesse"><tr><td colspan="6" class="leise">wird gemessen …</td></tr></tbody>
+      </table></div>
+      <p class="leise" id="prozesse-info"></p>
+    </details>
   </div>
   <div class="karte">
     <h2>Betriebsstunden</h2>

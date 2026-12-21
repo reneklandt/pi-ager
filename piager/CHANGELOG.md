@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.6.6 (21.12.2026)
+- System → Gerät: Die Karte „Raspberry Pi“ geht über die ganze Breite, die Werte stehen nebeneinander, Neustart, Herunterfahren und Protokoll oben rechts
+- Systemlast: Verlauf und Prozessliste lassen sich einklappen (wird im Browser gemerkt); die aktuellen Werte bleiben sichtbar. Eingeklappt fragt die Seite nichts ab, was sie nicht anzeigt
+
 ## 4.1.3-mod 1.6.5 (21.12.2026)
 - Die Sicherung auf dem NAS wird mit dem Passwort der Weboberfläche verschlüsselt (AES-256-GCM, Schlüssel per scrypt abgeleitet). Sie enthält eingetragene Zugangsdaten (E-Mail, Telegram, MQTT, Hotspot), und eine NFS-Freigabe ist oft für das ganze Heimnetz lesbar. Der Schlüssel entsteht bei der Anmeldung und beim Setzen des Passworts und liegt nur auf dem Pi (`/etc/pi-ager/sicherung.key`, nie in einer Sicherung). Nach dem Update daher einmal ab- und wieder anmelden; bis dahin ist die NAS-Sicherung unverschlüsselt, aber nur für den Eigentümer lesbar
 - Entschlüsseln unter System → Update und Sicherung → Datensicherung (Datei hochladen, Passwort eingeben) oder mit `python3 -m piager.werkzeuge.verschluesselung entschluesseln`. Ältere Sicherungen brauchen nach einer Passwortänderung das alte Passwort; ohne Passwort lässt sich die Sicherung nicht öffnen

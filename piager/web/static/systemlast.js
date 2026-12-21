@@ -20,6 +20,17 @@ let aus;
 try { aus = new Set(JSON.parse(localStorage.getItem('piager-last-aus') || '[]')); } catch (e) { aus = new Set(); }
 
 const sichtbar = () => karte.offsetParent !== null && !document.hidden;
+// Verlauf und Prozesse einklappbar; der Zustand wird im Browser gemerkt, eingeklappt wird nichts abgefragt
+const teile = {verlauf: document.getElementById('last-verlauf'), prozesse: document.getElementById('last-prozesse')};
+const offen = k => !teile[k] || teile[k].open;
+try {
+  const gemerkt = JSON.parse(localStorage.getItem('piager-last-offen') || '{}');
+  for (const k in teile) if (teile[k] && typeof gemerkt[k] === 'boolean') teile[k].open = gemerkt[k];
+} catch (e) { /* privat */ }
+for (const k in teile) if (teile[k]) teile[k].addEventListener('toggle', () => {
+  try { localStorage.setItem('piager-last-offen', JSON.stringify({verlauf: offen('verlauf'), prozesse: offen('prozesse')})); } catch (e) { /* privat */ }
+  if (teile[k].open) { if (k === 'verlauf') verlauf(); else prozesse(); }
+});
 
 function legende() {
   const box = karte.querySelector('.legende[data-fuer="diagramm-last"]');
@@ -39,7 +50,7 @@ function legende() {
 }
 
 function zeichnen() {
-  if (!sichtbar()) return;
+  if (!sichtbar() || !offen('verlauf') || canvas.offsetParent === null) return;
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight || 220;
   canvas.width = w * dpr; canvas.height = h * dpr;
   const c = canvas.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
@@ -121,7 +132,8 @@ function kachel(wert, text) {
 async function verlauf() {
   if (!sichtbar()) return;
   let j;
-  try { j = await (await fetch('/api/systemlast?stunden=' + wahl.value, {cache: 'no-store'})).json(); } catch (e) { return; }
+  const stunden = offen('verlauf') ? wahl.value : '0.25';     // eingeklappt: nur die aktuellen Werte
+  try { j = await (await fetch('/api/systemlast?stunden=' + stunden, {cache: 'no-store'})).json(); } catch (e) { return; }
   S.daten = j.daten || []; S.bis = j.bis || Date.now() / 1000; S.von = j.von || S.bis - wahl.value * 3600;
   const a = j.aktuell;
   if (a) {
@@ -161,7 +173,7 @@ const kopf = karte.querySelectorAll('table.prozesse th');
 });
 
 async function prozesse() {
-  if (!sichtbar()) return;
+  if (!sichtbar() || !offen('prozesse')) return;
   try { prozDaten = await (await fetch('/api/prozesse?anzahl=12', {cache: 'no-store'})).json(); } catch (e) { return; }
   tabelle();
 }

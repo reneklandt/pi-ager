@@ -43,8 +43,8 @@
       if (n) simHinweis(n); else hinweis(H.aus);
       return Promise.resolve(new Response(JSON.stringify({ok: true}), {headers: {'Content-Type': 'application/json'}}));
     }
-    const sl = u.match(/^\/api\/systemlast\?stunden=(\d+)/);
-    if (sl) return orig(oben + 'api/systemlast-' + sl[1] + '.json');
+    const sl = u.match(/^\/api\/systemlast\?stunden=([\d.]+)/);
+    if (sl) return orig(oben + 'api/systemlast-' + (['1', '6', '24'].includes(sl[1]) ? sl[1] : '1') + '.json');
     if (u.startsWith('/api/prozesse')) return orig(oben + 'api/prozesse.json');
     if (u.startsWith('/api/bluetooth')) return orig(oben + 'api/bluetooth.json');
     if (u.startsWith('/api/zustand')) return orig(oben + (en ? 'api/zustand-en.json' : 'api/zustand.json'));

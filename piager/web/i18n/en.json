@@ -1,5 +1,6 @@
 {
 "texte": {
+"Verlauf": "History",
 "Regelmäßige Sicherung auf eine NFS-Freigabe (Original pi-ager_backup.sh). Gesichert werden Einstellungen, Reifetabellen, Gelerntes und Messwerte; auf Wunsch zusätzlich ein Abbild der SD-Karte. Die Sicherung wird mit dem Passwort der Weboberfläche verschlüsselt (AES-256), weil sie Zugangsdaten enthält und eine NFS-Freigabe oft für das ganze Heimnetz lesbar ist. Entschlüsseln: System → Update und Sicherung → Datensicherung.": "Regular backup to an NFS share (original pi-ager_backup.sh). Backed up are settings, curing schedules, learned values and readings; optionally also an image of the SD card. The backup is encrypted with the password of the web interface (AES-256), because it contains credentials and an NFS share is often readable for the whole home network. Decrypting: System → Update and backup → Data backup.",
 "Verschlüsselt": "Encrypted",
 "mit dem Passwort der Weboberfläche (AES-256), Schlüssel seit": "with the password of the web interface (AES-256), key since",
