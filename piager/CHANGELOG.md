@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.11 (22.12.2026)
+- Sensoren: In der Liste der gefundenen Bluetooth-Geräte war der Knopf „Firmware und Einstellung“ seit 1.8.3 rechts abgeschnitten. Die Knöpfe stehen jetzt unter dem jeweiligen MiThermometer, auch am Handy
+- MiThermometer: Ist die Firmware schon aktuell, bleibt der Knopf zum Flashen sichtbar, ausgegraut mit „Firmware ist aktuell“, statt zu verschwinden
+
 ## 4.1.3-mod 1.8.10 (22.12.2026)
 - Schrank-Kalibrierung: Die Reihenfolge richtet sich nach der Außentemperatur. Ist es außen kälter als bei den meisten Temperaturen, wird von kalt nach warm gemessen. Die Temperaturen nahe am Betrieb kommen so zuerst, und was die Heizung nicht schafft, steht am Ende statt am Anfang. Ist es außen warm oder gibt es keinen Außensensor, bleibt es bei warm nach kalt
 - Schrank-Kalibrierung: Von kalt nach warm entfällt der Heiztest am Schluss, wenn der Nachlauf der Heizung schon beim Halten gemessen wurde

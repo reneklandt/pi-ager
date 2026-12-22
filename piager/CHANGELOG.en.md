@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.11 (22.12.2026)
+- Sensors: in the list of Bluetooth devices found, the button “Firmware and settings” was cut off on the right since 1.8.3. The buttons are now below the respective MiThermometer, also on the phone
+- MiThermometer: if the firmware is already up to date, the flash button stays visible, greyed out with “Firmware is up to date”, instead of disappearing
+
 ## 4.1.3-mod 1.8.10 (22.12.2026)
 - Cabinet calibration: the order depends on the outside temperature. If it is colder outside than most of the temperatures, it measures from cold to warm. The temperatures close to normal operation come first, and what the heater cannot reach is at the end instead of the beginning. If it is warm outside or there is no outside sensor, it stays warm to cold
 - Cabinet calibration: from cold to warm the heating test at the end is skipped if the heater run-on was already measured while holding

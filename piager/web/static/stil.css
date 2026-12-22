@@ -595,3 +595,8 @@ table.prozesse td { white-space: nowrap; }
   .kachel { padding: .75rem .8rem; }
 }
 @media (max-width: 420px) { .kacheln { grid-template-columns: 1fr; } }
+/* Bluetooth-Liste: Knöpfe je MiThermometer in eigener Zeile darunter */
+.bt-werte { white-space: nowrap; }
+#bt-liste tr.bt-mit-knoepfen > td { border-bottom: 0; padding-bottom: .2rem; }
+#bt-liste tr.bt-knoepfe .knopfreihe, #bt-liste tr.bt-knoepfe form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .3rem; }
+@media (max-width: 640px) { #bt-liste { width: 100%; } #bt-liste .bt-werte { white-space: normal; } #bt-liste tr.bt-knoepfe button { flex: 0 1 auto; width: auto; } }

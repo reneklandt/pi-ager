@@ -5,15 +5,14 @@
     <div class="knopfreihe"><button type="button" id="bt-suchen">Geräte suchen (30 s)</button> <span class="leise" id="bt-stand">{% if bt.zeit %}Stand {{ bt.zeit|zeit }}{% endif %}</span></div>
     <div class="hinweis fehler" id="bt-fehler"{% if not bt.fehler %} hidden{% endif %}>{{ bt.fehler or '' }}</div>
     <div class="tabelle-scroll"><table id="bt-liste">
-      <thead><tr><th>Name</th><th>Adresse</th><th>Werte</th><th>Signal</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Werte</th><th>Signal</th></tr></thead>
       <tbody>{% for g in bt.geraete or [] %}
-        <tr><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span></td>
-          <td><code>{{ g.mac }}</code></td>
-          <td>{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
-          <td>{{ g.rssi }} dBm</td>
-          <td class="bt-aktionen">{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#bluetooth"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein" name="ort" value="aussen">Als Sensor außen</button> <button class="klein" name="ort" value="innen">Als Sensor innen</button></form>{% endif %}
-            {% if g.art in ('mi', 'werk') %}<button type="button" class="klein" data-mi-oeffnen="{{ g.mac }}" data-name="{{ g.name }}">Firmware und Einstellung</button>{% endif %}</td></tr>
-      {% else %}<tr class="leer-zeile"><td colspan="5" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
+        <tr{% if g.art in ('mi', 'werk') %} class="bt-mit-knoepfen"{% endif %}><td><b>{{ g.name or '–' }}</b> <span class="bt-art {{ g.art }}">{{ {'mi': 'MiThermometer', 'werk': 'Werksfirmware – erst flashen', 'sonstig': 'anderes Gerät'}.get(g.art, g.art) }}</span><br><code class="klein">{{ g.mac }}</code></td>
+          <td class="bt-werte">{% if g.temperatur is not none and g.temperatur is defined %}{{ g.temperatur|zahl1 }} °C · {{ g.feuchte|zahl1 }} %{% if g.akku %} · Akku {{ g.akku }}{% endif %}{% else %}–{% endif %}</td>
+          <td class="bt-werte">{{ g.rssi }} dBm</td></tr>
+        {% if g.art in ('mi', 'werk') %}<tr class="bt-knoepfe"><td colspan="3"><div class="knopfreihe">{% if g.art == 'mi' %}<form method="post" action="{{ url_for('bluetooth_uebernehmen') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="weiter" value="{{ request.path }}#bluetooth"><input type="hidden" name="mac" value="{{ g.mac }}"><input type="hidden" name="name" value="{{ g.name }}"><button class="klein" name="ort" value="aussen">Als Sensor außen</button> <button class="klein" name="ort" value="innen">Als Sensor innen</button></form>{% endif %}
+            <button type="button" class="klein" data-mi-oeffnen="{{ g.mac }}" data-name="{{ g.name }}">Firmware und Einstellung</button></div></td></tr>{% endif %}
+      {% else %}<tr class="leer-zeile"><td colspan="3" class="leise">Noch keine Geräte gefunden. „Geräte suchen“ drücken und den Sensor nahe an den Pi legen.</td></tr>{% endfor %}</tbody>
     </table></div>
     <div class="mi-werkzeug" id="mi-werkzeug" hidden>
       <h3>MiThermometer <span id="mi-name"></span> <code id="mi-mac"></code></h3>

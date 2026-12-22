@@ -2018,6 +2018,7 @@
 ]
 ],
 "js": {
+"Firmware ist aktuell ({v})": "Firmware is up to date ({v})",
 "Messung läuft bereits": "Measurement already running",
 "Während der Schrank-Kalibrierung nicht möglich": "Not possible during cabinet calibration",
 "Die Regelung muss laufen": "Control must be running",

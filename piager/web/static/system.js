@@ -83,10 +83,10 @@
     const tr = document.createElement('tr');
     const name = document.createElement('b'); name.textContent = g.name || '–';
     const art = document.createElement('span'); art.className = 'bt-art ' + g.art; art.textContent = ART[g.art] || g.art;
-    const mac = document.createElement('code'); mac.textContent = g.mac;
+    const mac = document.createElement('code'); mac.textContent = g.mac; mac.className = 'klein';
     let werte = '–';
     if (g.temperatur != null) werte = `${zahl(g.temperatur)} °C · ${zahl(g.feuchte)} %` + (g.akku ? ' · ' + T('Akku') + ' ' + g.akku : '');
-    let aktion = '';
+    const aktion = document.createElement('div'); aktion.className = 'knopfreihe';
     if (g.art === 'mi') {
       const f = document.createElement('form'); f.method = 'post'; f.action = '/system/bluetooth/uebernehmen';
       for (const [n, v] of [['csrf', CSRF], ['mac', g.mac], ['name', g.name || '']]) {
@@ -96,21 +96,24 @@
       for (const [ort, t] of [['aussen', T('Als Sensor außen')], ['innen', T('Als Sensor innen')]]) {
         const b = document.createElement('button'); b.className = 'klein'; b.name = 'ort'; b.value = ort; b.textContent = t; f.append(b, ' ');
       }
-      aktion = f;
+      aktion.append(f);
     }
-    let werkzeug = '';
-    if (g.art === 'mi' || g.art === 'werk') {
-      werkzeug = document.createElement('button'); werkzeug.type = 'button'; werkzeug.className = 'klein';
+    tr.append(zelle([name, ' ', art, document.createElement('br'), mac]), zelle(werte, 'bt-werte'), zelle((g.rssi ?? '–') + ' dBm', 'bt-werte'));
+    if (g.art === 'mi' || g.art === 'werk') {      // Knöpfe in eigener Zeile, sonst passen sie nicht neben die Werte
+      const werkzeug = document.createElement('button'); werkzeug.type = 'button'; werkzeug.className = 'klein';
       werkzeug.dataset.miOeffnen = g.mac; werkzeug.dataset.name = g.name || ''; werkzeug.textContent = T('Firmware und Einstellung');
+      aktion.append(werkzeug);
+      tr.className = 'bt-mit-knoepfen';
+      const z2 = document.createElement('tr'), td = zelle(aktion); z2.className = 'bt-knoepfe'; td.colSpan = 3; z2.append(td);
+      return [tr, z2];
     }
-    tr.append(zelle([name, ' ', art]), zelle(mac), zelle(werte), zelle((g.rssi ?? '–') + ' dBm'), zelle([aktion, ' ', werkzeug].filter(x => x !== ''), 'bt-aktionen'));
-    return tr;
+    return [tr];
   }
   async function abfragen(bis) {
     let j;
     try { j = await (await fetch('/api/bluetooth', {cache: 'no-store'})).json(); } catch (e) { j = null; }
     if (j) {
-      if ((j.geraete || []).length) tbody.replaceChildren(...j.geraete.map(zeile));
+      if ((j.geraete || []).length) tbody.replaceChildren(...j.geraete.flatMap(zeile));
       fehler.hidden = !j.fehler; fehler.textContent = j.fehler || '';
       const rest = Math.max(0, Math.round(bis - Date.now() / 1000));
       stand.textContent = rest > 0 ? T('Suche läuft … noch {n} s', {n: rest}) : T('Suche beendet, {n} Geräte', {n: (j.geraete || []).length});
@@ -146,9 +149,11 @@
     }
     if (i && i.werksfirmware) $('#mi-text').textContent = T('Xiaomi-Werksfirmware: einmalig mit dem Browser-Flasher flashen (Anleitung unten), danach geht alles hier.');
     box.querySelector('[data-mi=einstellen]').hidden = !(i && i.pvvx && i.werbeformat_ok === false);
-    box.querySelector('[data-mi=flashen]').hidden = !(i && i.update_moeglich);
-    box.querySelector('[data-mi=flashen]').textContent = T('Firmware auf {v} aktualisieren', {v: (i && i.firmware_neu) || '5.9'});
+    const fl = box.querySelector('[data-mi=flashen]');
+    fl.hidden = !(i && (i.update_moeglich || i.aktuell));
+    fl.textContent = i && i.aktuell ? T('Firmware ist aktuell ({v})', {v: i.version}) : T('Firmware auf {v} aktualisieren', {v: (i && i.firmware_neu) || '5.9'});
     box.querySelectorAll('[data-mi]').forEach(b => { b.disabled = !!s.laeuft; });
+    if (i && i.aktuell) fl.disabled = true;                 // nichts zu flashen, aber sichtbar, warum
   }
   async function abfragen() {
     clearTimeout(timer);
