@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.9 (22.12.2026)
+- Cabinet calibration: the run-on from approaching no longer counts for the start values. Compressor or heater run for a long time without a break there, so the run-on is larger than in normal operation. It is still shown in the log and table, and one more normal cycle is measured instead. If there are not yet two counted cycles at the maximum duration, the step runs up to twice as long
+- Cabinet calibration: if the compressor cools down to a temperature that the heater then holds (or vice versa), the first cycle no longer counts because it still contains the run-on of the other device
+
 ## 4.1.3-mod 1.8.8 (22.12.2026)
 - Cabinet calibration: if the cabinet holds a temperature by itself because it is almost equally warm outside, this step ends early (everything off for one hour, and no switching foreseeable from the outside temperature or the trend). The humidifier test is still done first. Messages, log and table show “holds by itself”. Previously the Pi-Ager waited there up to the maximum duration (4 hours) for cooling cycles that never come
 - Cabinet calibration: for such steps a single run-on from approaching is no longer applied as a start value, because it is larger than during normal cycling

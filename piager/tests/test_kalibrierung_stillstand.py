@@ -71,7 +71,7 @@ class StillstandTest(unittest.TestCase):
 
     def test_haelt_von_selbst(self):
         """Stufe nahe an der Aussentemperatur (Garage 6,6 °C): vorzeitig beenden statt 4 h auf Takte warten"""
-        k, _ = self.lauf('10, 6', 12, 6.6, heiz_max=15.0, kuehl_min=-5, tau_h=2.0)
+        k, _ = self.lauf('10, 6', 12, 6.6, heiz_max=15.0, kuehl_min=-5, tau_h=2.0, hoechstdauer=300)
         erg = {s['soll']: s for s in k.ergebnis['stufen']}
         self.assertEqual(erg[10]['status'], 'fertig')
         self.assertEqual(erg[6]['status'], 'hält von selbst')
@@ -79,8 +79,8 @@ class StillstandTest(unittest.TestCase):
         self.assertLess(erg[6]['dauer_min'], 200)
         self.assertIn('6 °C hält der Schrank von selbst (Schrank', k.hinweise[-1])
         self.assertIn('außen 6,6 °C)', k.hinweise[-1])
+        self.assertEqual(erg[6]['nach_aus'], [])                         # Anfahren zaehlt nicht
         k.ergebnis['stufen'] = [erg[6]]
-        erg[6].update(nach_aus=[1.2], nach_ein=[])                       # nur vom Anfahren
         self.assertEqual(k.startwerte(1.6, 5)[0], {})
 
     def test_lange_kompressorpause_ist_kein_selbsthalten(self):
@@ -90,6 +90,47 @@ class StillstandTest(unittest.TestCase):
         self.assertEqual(s['status'], 'fertig')
         self.assertGreater(max(s['pause_min']), 60)
         self.assertGreaterEqual(len(s['nach_ein']), 2)
+
+    def traeger_lauf(self, stufen, t, ta):
+        """Schrank mit traegem Verdampfer/Heizkoerper: Nachlauf waechst mit der Laufzeit"""
+        k = self.sk.SchrankKalibrierung()
+        k.starten(0, {'stufen': stufen, 'zyklen': 3, 'hysterese': 1.6, 'hoechstdauer': 720, 'heiztest': False,
+                      'befeuchter': False}, t)
+        z, g = 0, t
+        while k.aktiv and z < 40 * 3600:
+            an_k, an_h, _ = k.schritt(z, t, 60.0, ta, PT, 95)
+            g += ((-20 if an_k else 40 if an_h else t) - g) * (1 - math.exp(-10 / 900))
+            t += (g - t) * (1 - math.exp(-10 / 1500)) + (ta - t) * (1 - math.exp(-10 / 6000))
+            z += 10
+        self.assertFalse(k.aktiv)
+        return k, ' | '.join(p['text'] for p in k.ergebnis['protokoll'])
+
+    def test_nachlauf_vom_anfahren_zaehlt_nicht(self):
+        k, texte = self.traeger_lauf('2', 18, 9)
+        s = k.ergebnis['stufen'][0]
+        self.assertEqual((s['geraet'], s['anfahren_mit']), ('kuehlen', 'kuehlen'))
+        self.assertGreater(s['nach_anfahren'], max(s['nach_aus']))       # langer Lauf: groesserer Nachlauf
+        self.assertGreaterEqual(len(s['nach_aus']), 3)                   # trotzdem drei normale Takte
+        self.assertIn('Nachlauf vom Anfahren', texte)
+        self.assertIn('nicht gewertet (langer Lauf)', texte)
+        werte = [w['kuehlen_aus'] for w in k.startwerte(1.6, 5)[0].values()]
+        self.assertAlmostEqual(werte[0], min(1.28, sum(s['nach_aus']) / len(s['nach_aus'])), places=2)
+
+    def test_zeitlimit_wartet_auf_zwei_takte(self):
+        k, _ = self.lauf('2', 5, 6.6, heiz_max=15.0, kuehl_min=-8, tau_h=4.0, hoechstdauer=120)
+        s = k.ergebnis['stufen'][0]
+        self.assertGreaterEqual(min(len(s['nach_aus']), len(s['nach_ein'])), 1)
+        self.assertGreater(s['dauer_min'], 200)
+        self.assertIn('Zeitlimit beim Halten verlängert', ' '.join(p['text'] for p in k.ergebnis['protokoll']))
+
+    def test_erster_takt_nach_anfahren_mit_anderem_geraet(self):
+        k, texte = self.traeger_lauf('14', 20, 7)                        # Kompressor kuehlt herunter, Heizung haelt
+        s = k.ergebnis['stufen'][0]
+        self.assertEqual((s['anfahren_mit'], s['geraet']), ('kuehlen', 'heizen'))
+        self.assertIn('nicht gewertet (erster Takt nach Gerätewechsel)', texte)
+        self.assertGreaterEqual(len(s['nach_ein']), 3)
+        self.assertLess(max(s['nach_ein']) - min(s['nach_ein']), 0.2)    # kein Ausreisser vom Kompressor
+        self.assertLess(max(s['nach_aus']) - min(s['nach_aus']), 0.2)
 
     def test_neustart_danach(self):
         k = self.sk.SchrankKalibrierung()

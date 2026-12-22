@@ -10,7 +10,8 @@ von warm nach kalt. Ablauf je Temperaturstufe:
    Je Takt: Nachlauf nach dem Abschalten (wie weit die Temperatur ueber den Ausschaltpunkt hinauslaeuft),
    Nachlauf nach dem Einschalten (wie weit sie noch in die alte Richtung laeuft), Lauf- und Pausenzeit,
    Aenderungsrate mit laufendem Geraet und in der Pause, groesste tatsaechliche Schwankung (max. Hysterese)
-   und die Feuchteaenderung je Takt.
+   und die Feuchteaenderung je Takt. Der Nachlauf vom Anfahren (langer Dauerlauf, groesser als beim Takten) und der
+   erste Nachlauf nach einem Geraetewechsel stehen im Protokoll, zaehlen aber nicht fuer die Startwerte.
 3. Befeuchter (optional): in einer Pause kurz befeuchten (+3 %), danach den Nachlauf (Spitze) messen.
 Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, Nachlauf der Heizung messen.
 Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
@@ -111,6 +112,7 @@ SPALTEN = (('Temperatur °C', lambda s: s['soll']), ('außen °C', lambda s: s.g
            ('Pause min', lambda s: _mittel(s.get('pause_min'))), ('Rate an °C/min', lambda s: _mittel(s.get('rate_an'))),
            ('Rate aus °C/min', lambda s: _mittel(s.get('rate_aus'))),
            ('Feuchte je Takt %', lambda s: _mittel(s.get('rh_aenderung'))),
+           ('Nachlauf Anfahren °C', lambda s: s.get('nach_anfahren')),
            ('Befeuchter-Nachlauf %', lambda s: s.get('bef_nachlauf')), ('Dauer min', lambda s: s.get('dauer_min')),
            ('Status', lambda s: s.get('status')))
 
@@ -132,7 +134,7 @@ def bericht_csv(daten):
     hz = daten.get('heiztest')
     if hz:
         zeilen.append(';'.join(['Heiztest auf ' + _wert(hz['ziel']), '', 'heizen', _wert(hz.get('dauer_min')),
-                                _wert(hz.get('rate')), 'heizen', _wert(hz.get('nachlauf'))] + [''] * 9
+                                _wert(hz.get('rate')), 'heizen', _wert(hz.get('nachlauf'))] + [''] * 10
                                + [_wert(hz.get('status'))]))
     return '\r\n'.join(zeilen) + '\r\n'
 
@@ -323,7 +325,7 @@ class SchrankKalibrierung:
                          f'(Schrank {t:.1f} °C)')
         self.stufen_erg.append({'soll': self.stufen[self.idx], 'start_t': round(t, 2), 'anfahren_mit': None,
                                 'anfahren_min': None, 'anfahren_rate': None, 'geraet': None,
-                                'nach_aus': [], 'nach_ein': [], 'lauf_min': [], 'pause_min': [],
+                                'nach_anfahren': None, 'nach_aus': [], 'nach_ein': [], 'lauf_min': [], 'pause_min': [],
                                 'rate_an': [], 'rate_aus': [], 'rh_aenderung': [], 't_min': None, 't_max': None,
                                 'bef_nachlauf': None, 'bef_rate': None, 'ta': [], 'status': 'läuft'})
         self.phase = 'anfahren'
@@ -336,8 +338,9 @@ class SchrankKalibrierung:
         self._verlauf = []                # (zeit, t) der letzten WECHSEL_TREND Sekunden
         self._anf_verlauf = []            # (zeit, t) der letzten ANFAHR_TREND Sekunden beim Anfahren
         self._ruhe = []                   # (zeit, t) beim Halten, seit alles aus ist (hoechstens RUHE_FENSTER)
-        self._nach_wechsel = False
-        self._verlaengert = False
+        self._nach_wechsel = 0            # so viele Nachlaeufe zaehlen noch nicht (Geraetewechsel)
+        self._vom_anfahren = False        # laufende Nachlaufmessung gehoert noch zum Anfahren
+        self._verlaengert = self._halten_laenger = False
 
     @property
     def _s(self):
@@ -418,7 +421,8 @@ class SchrankKalibrierung:
                 return self.k, self.h, self.b
         if self.aktiv and ((self.phase == 'anfahren' and jetzt - self._stufe_start > grenze
                             and not self._anfahren_verlaengern(jetzt, t, grenze))
-                           or (self.phase == 'halten' and jetzt - self._halten_start > grenze)):
+                           or (self.phase == 'halten' and jetzt - self._halten_start > grenze
+                               and not self._halten_verlaengern(jetzt, grenze))):
             self._s['status'] = 'Zeitlimit'
             self._stufe_fertig(jetzt, t)
         if self.aktiv and self.phase == 'heiztest' and jetzt - self._stufe_start > grenze:
@@ -441,7 +445,9 @@ class SchrankKalibrierung:
                 self._angekommen(jetzt, t)
                 if s['geraet'] == 'kuehlen':
                     self._beob = ('kuehlen_aus', jetzt, t, aus)
-                    self._aus_zeit = jetzt
+                    self._aus_zeit, self._vom_anfahren = jetzt, True
+                else:
+                    self._nach_wechsel = 2       # der Kompressor-Nachlauf steckt im ersten Takt der Heizung
                 self._zu_halten(jetzt)
         elif mit == 'heizen':
             self._setze(jetzt, 'kuehlen', False)
@@ -452,9 +458,13 @@ class SchrankKalibrierung:
                 self._angekommen(jetzt, t)
                 if s['geraet'] == 'heizen':
                     self._beob = ('heizen_aus', jetzt, t, ein)
-                    self._aus_zeit = jetzt
+                    self._aus_zeit, self._vom_anfahren = jetzt, True
+                else:
+                    self._nach_wechsel = 2
                 self._zu_halten(jetzt)
         else:
+            # nach einer Unterbrechung kann der Kompressor gerade erst ausgegangen sein
+            self._nach_wechsel = 2 if s['geraet'] == 'heizen' and jetzt - self._k_aus_seit < NACHLAUF_HOECHST else 0
             self._angekommen(jetzt, t)
             self._zu_halten(jetzt)
 
@@ -520,6 +530,15 @@ class SchrankKalibrierung:
             self._log(jetzt, f'Zeitlimit beim Anfahren verlängert: noch {rest:.1f} °C, etwa {rest / rate / 60:.0f} min')
         return moeglich
 
+    def _halten_verlaengern(self, jetzt, grenze):
+        """Zeitlimit beim Halten bis 2 x verlaengern, solange noch keine zwei gewerteten Takte da sind"""
+        if min(len(self._s['nach_aus']), len(self._s['nach_ein'])) >= 2 or jetzt - self._halten_start > 2 * grenze:
+            return False
+        if not self._halten_laenger:
+            self._halten_laenger = True
+            self._log(jetzt, 'Zeitlimit beim Halten verlängert: noch keine zwei gewerteten Takte')
+        return True
+
     def _angekommen(self, jetzt, t):
         s = self._s
         dauer = (jetzt - self._stufe_start) / 60
@@ -555,15 +574,18 @@ class SchrankKalibrierung:
             self._beob, self._an_zeit, self._aus_zeit = None, None, None
             self._extrem_an = self._extrem_aus = None
             self._halten_start = jetzt
-            self._nach_wechsel = True                # erster Nachlauf danach ist Drift, nicht das Geraet
+            self._nach_wechsel = 1                   # erster Nachlauf danach ist Drift, nicht das Geraet
             self._log(jetzt, f'Schrank läuft von selbst weg ({t:.1f} °C): halten jetzt mit '
                              f"{'Heizung' if neu == 'heizen' else 'Kompressor'}")
             g = neu
         ende = self._beobachten(jetzt, t)
         if ende:
             art, wert, extrem = ende
-            if self._nach_wechsel:
-                self._nach_wechsel = False
+            if self._vom_anfahren:
+                s['nach_anfahren'] = wert
+                self._log(jetzt, f'Nachlauf vom Anfahren: {wert:.2f} °C, nicht gewertet (langer Lauf)')
+            elif self._nach_wechsel:
+                self._nach_wechsel -= 1
                 self._log(jetzt, f"Nachlauf nach {'Aus' if art.endswith('_aus') else 'Ein'} {wert:.2f} °C "
                                  f"nicht gewertet (erster Takt nach Gerätewechsel)")
             elif not self._stoerung:
@@ -576,7 +598,7 @@ class SchrankKalibrierung:
                 self._extrem_aus = (jetzt, extrem)
             else:
                 self._extrem_an = (jetzt, extrem)
-            self._stoerung = False
+            self._stoerung = self._vom_anfahren = False
         # Zweipunktregelung mit dem Haltegeraet
         war = self._laeuft(g)
         soll_an = (t >= ein) if g == 'kuehlen' else (t <= aus)
@@ -595,7 +617,7 @@ class SchrankKalibrierung:
                     s['rate_aus'].append(round(abs(t - self._extrem_aus[1]) / ((jetzt - self._extrem_aus[0]) / 60), 4))
             self._an_zeit, self._rh_an = jetzt, rh
             self._beob = (f'{g}_ein', jetzt, t, ein if g == 'kuehlen' else aus)
-            self._stoerung = False
+            self._stoerung = self._vom_anfahren = False
         elif war and not jetzt_an:                    # ausgeschaltet
             if self._an_zeit is not None:
                 s['lauf_min'].append(round((jetzt - self._an_zeit) / 60, 1))
@@ -758,8 +780,6 @@ class SchrankKalibrierung:
             g = s.get('geraet') or 'kuehlen'
             for art in ('aus', 'ein'):
                 liste = s.get(f'nach_{art}') or []
-                if s.get('status') == HAELT and len(liste) < 2:
-                    continue              # nur der Nachlauf vom Anfahren, der ist groesser als beim Takten
                 if liste:
                     sammel.setdefault((st, f'{g}_{art}'), []).append(sum(liste) / len(liste))
             if s.get('bef_nachlauf') is not None:

@@ -47,7 +47,7 @@
       <thead><tr><th>Temperatur</th><th class="kal-extra">Anfahren</th><th>Gehalten mit</th><th>Nachlauf<br>nach Aus</th><th>Nachlauf<br>nach Ein</th><th>Schwankung<br>(max. Hysterese)</th><th class="kal-extra">Lauf / Pause</th><th class="kal-extra">Rate an / aus</th><th class="kal-extra">Feuchte<br>je Takt</th><th class="kal-extra">Befeuchter<br>Nachlauf</th><th>Status</th></tr></thead>
       <tbody>{% for s in zeilen %}
         <tr><td><b>{{ '%g'|format(s.soll) }} °C</b>{% if s.ta_mittel is not none %}<br><span class="leise klein">außen {{ '%.0f'|format(s.ta_mittel) }} °C</span>{% endif %}</td>
-          <td class="kal-extra">{% if s.anfahren_min is not none %}{{ s.anfahren_min|zahl1 }} min{% if s.anfahren_rate %}<br><span class="leise klein">{{ s.anfahren_rate|zahl2 }} °C/min</span>{% endif %}{% else %}–{% endif %}</td>
+          <td class="kal-extra">{% if s.anfahren_min is not none %}{{ s.anfahren_min|zahl1 }} min{% if s.anfahren_rate %}<br><span class="leise klein">{{ s.anfahren_rate|zahl2 }} °C/min</span>{% endif %}{% if s.nach_anfahren is not none and s.nach_anfahren is defined %}<br><span class="leise klein">Nachlauf {{ s.nach_anfahren|zahl2 }} °C</span>{% endif %}{% else %}–{% endif %}</td>
           <td>{{ {'kuehlen': 'Kompressor', 'heizen': 'Heizung'}.get(s.geraet, '–') }}{% if s.wechsel %}<br><span class="leise klein">gewechselt</span>{% endif %}</td>
           <td>{{ s.nach_aus|mittel(2, ' °C') }}</td><td>{{ s.nach_ein|mittel(2, ' °C') }}</td>
           <td>{{ (s.hysterese_ist|zahl2 ~ ' °C') if s.hysterese_ist is not none else '–' }}</td>

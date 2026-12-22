@@ -1,5 +1,6 @@
 {
 "texte": {
+"Zeitlimit beim Halten verlängert: noch keine zwei gewerteten Takte": "Time limit for holding extended: not yet two counted cycles",
 "Gemessen am": "Measured on",
 "Höchster Wert": "Highest value",
 "Mittel der letzten 15 min": "Average of the last 15 min",
@@ -1410,6 +1411,14 @@
 "Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.": "To delete several rows, enter “From” and “To”."
 },
 "muster": [
+[
+"Nachlauf vom Anfahren: (?P<a>[\\d.,]+) °C, nicht gewertet \\(langer Lauf\\)",
+"Run-on from approaching: {a} °C, not counted (long run)"
+],
+[
+"Nachlauf (?P<a>[\\d.,]+) °C",
+"run-on {a} °C"
+],
 [
 "(?P<a>[\\d.,-]+) °C hält der Schrank von selbst \\(Schrank (?P<b>[\\d.,-]+) °C, außen (?P<c>[\\d.,-]+) °C\\)",
 "{a} °C: the cabinet holds it by itself (cabinet {b} °C, outside {c} °C)"
