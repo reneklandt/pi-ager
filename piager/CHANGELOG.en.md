@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.7 (22.12.2026)
+- Cabinet calibration: if the cabinet makes no further progress while approaching a temperature (less than 0.5 °C in 30 minutes, after 45 minutes at the earliest), it moves on to the next reachable temperature by itself. Further temperatures that the same device cannot reach either are skipped right away. This is shown in the messages, the log and as “not reachable” in the table; it does not affect the start values. Previously the Pi-Ager waited up to the maximum duration (4 hours) per temperature
+
 ## 4.1.3-mod 1.8.6 (22.12.2026)
 - Measure maximum humidity: the last result stays on the page permanently, with date and time, highest value, average, temperature and applied saturation. Previously it was gone after a restart
 

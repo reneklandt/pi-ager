@@ -534,7 +534,8 @@
 "Gewicht liegt auf": "Weight is on",
 "Gewünschte Temperatur im Schrank. Die Regelung hält sie innerhalb der Hysterese.": "Desired temperature in the chamber. The control keeps it within the hysteresis.",
 "Gewünschte relative Luftfeuchte im Schrank.": "Desired relative humidity in the chamber.",
-"Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist.": "Applies separately to approaching and holding. If the chamber does not reach a temperature in this time or does not cycle, it continues with what has been measured so far.",
+"Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist. Steigt oder fällt die Temperatur beim Anfahren praktisch nicht mehr (unter 0,5 °C in 30 min), geht es schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter.": "Applies separately to approaching and holding. If the chamber does not reach a temperature in this time or does not cycle, it continues with what has been measured so far. If the temperature practically stops rising or falling while approaching (less than 0.5 °C in 30 min), it moves on to the next reachable temperature earlier by itself.",
+"nicht erreichbar": "not reachable",
 "GitHub verweigert den Zugriff – Token fehlt, abgelaufen oder ohne Leserecht.": "GitHub denies access – token missing, expired or without read permission.",
 "Gleich nach dem Aufhängen schon Gewichtsverlust?": "Weight loss shown right after hanging up?",
 "Gleitender Mittelwert für Grenzwertmeldungen und die Abweichung von der Reifetabelle (wie im Original). Die Regelung selbst arbeitet mit dem aktuellen Messwert.": "Moving average for limit messages and the deviation from the curing schedule (as in the original). The control itself works with the current reading.",
@@ -1408,6 +1409,38 @@
 "Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.": "To delete several rows, enter “From” and “To”."
 },
 "muster": [
+[
+"(?P<a>[\\d.,-]+) °C nicht erreichbar: Heizung kommt nicht über (?P<b>[\\d.,]+) °C hinaus, auch (?P<c>.+) °C ausgelassen",
+"{a} °C not reachable: heater does not get above {b} °C, {c} °C skipped as well"
+],
+[
+"(?P<a>[\\d.,-]+) °C nicht erreichbar: Heizung kommt nicht über (?P<b>[\\d.,]+) °C hinaus",
+"{a} °C not reachable: heater does not get above {b} °C"
+],
+[
+"(?P<a>[\\d.,-]+) °C nicht erreichbar: Kompressor kommt nicht unter (?P<b>[\\d.,]+) °C, auch (?P<c>.+) °C ausgelassen",
+"{a} °C not reachable: compressor does not get below {b} °C, {c} °C skipped as well"
+],
+[
+"(?P<a>[\\d.,-]+) °C nicht erreichbar: Kompressor kommt nicht unter (?P<b>[\\d.,]+) °C",
+"{a} °C not reachable: compressor does not get below {b} °C"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C nicht erreichbar: Heizung kommt nicht über (?P<b>[\\d.,]+) °C hinaus, auch (?P<c>.+) °C ausgelassen",
+"Calibration: {a} °C not reachable: heater does not get above {b} °C, {c} °C skipped as well"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C nicht erreichbar: Heizung kommt nicht über (?P<b>[\\d.,]+) °C hinaus",
+"Calibration: {a} °C not reachable: heater does not get above {b} °C"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C nicht erreichbar: Kompressor kommt nicht unter (?P<b>[\\d.,]+) °C, auch (?P<c>.+) °C ausgelassen",
+"Calibration: {a} °C not reachable: compressor does not get below {b} °C, {c} °C skipped as well"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C nicht erreichbar: Kompressor kommt nicht unter (?P<b>[\\d.,]+) °C",
+"Calibration: {a} °C not reachable: compressor does not get below {b} °C"
+],
 [
 "„(?P<a>.+)“ als Sensor innen eingetragen\\. Die Werte erscheinen nach spätestens einer Minute\\.",
 "“{a}” entered as inside sensor. The values appear within a minute."

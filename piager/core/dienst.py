@@ -663,6 +663,8 @@ class Dienst:
         elif self.laeuft and sensor_ok and self.skal.laeuft:
             # Schrank-Kalibrierung: eigene Zweipunktregelung je Stufe, Abtauen und Lernen ruhen
             k, h, bef = self.skal.schritt(jetzt, t, rh, ta, pt, pf['saettigung'], tuer_offen)
+            while self.skal.hinweise:
+                self._skal_meldung(jetzt, self.skal.hinweise.pop(0))
             for geraet, an in (('kuehlen', k), ('heizen', h)):
                 if an != getattr(self.temp, geraet):
                     self.temp._seit[geraet] = jetzt

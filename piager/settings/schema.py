@@ -601,7 +601,9 @@ GRUPPEN = (
                           'wird das abgeschaltet, weil dann meist schon Ware im Schrank hängt.'),
                Feld('hoechstdauer', 'int', 240, 'Höchstdauer je Temperatur', min=30, max=720, einheit='min', experte=True,
                     hilfe='Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser '
-                          'Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist.'),
+                          'Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist. Steigt oder '
+                          'fällt die Temperatur beim Anfahren praktisch nicht mehr (unter 0,5 °C in 30 min), geht es '
+                          'schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter.'),
            )),
     Gruppe('wlan', 'WLAN',
            'Funknetz des Pi-Ager: Netze suchen, verbinden, gespeicherte Netze vergessen. Wie im Original unter '

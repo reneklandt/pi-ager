@@ -14,6 +14,8 @@ von warm nach kalt. Ablauf je Temperaturstufe:
 3. Befeuchter (optional): in einer Pause kurz befeuchten (+3 %), danach den Nachlauf (Spitze) messen.
 Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, Nachlauf der Heizung messen.
 Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
+Kommt der Schrank beim Anfahren nicht mehr weiter (Heizung oder Kompressor schaffen die Temperatur nicht), geht es
+von selbst mit der naechsten erreichbaren Temperatur weiter; die Stufe steht als "nicht erreichbar" im Ergebnis.
 
 Die Ergebnisse werden Startwerte der lernenden Regelung (temperatur.gelernt je Aussentemperatur-Stufe,
 feuchte.gelernt je Solltemperatur-Stufe). Die Werte davor werden aufgehoben und lassen sich zuruecksetzen.
@@ -45,6 +47,10 @@ WECHSEL_TREND = 600   # s: und die Temperatur muss in dieser Zeit weiter weggela
 ANFAHR_TREND = 1800   # s: Rate fuers Verlaengern des Anfahrens (bis 2 x Hoechstdauer, wenn das Ziel absehbar ist)
 
 
+STILLSTAND_AB = 2700  # s: fruehestens so lange nach Beginn des Anfahrens gilt eine Temperatur als nicht erreichbar
+STILLSTAND_T = 0.5    # °C: weniger Fortschritt zum Ziel in ANFAHR_TREND ...
+STILLSTAND_REST = 3600    # s: ... und bei dieser Rate laenger als das bis zum Ziel
+NICHT_ERREICHBAR = 'nicht erreichbar'
 PROTOKOLL_MAX = 400
 AUTO_WEITER = ('Sensor ausgefallen', 'Neustart', 'Netzausfall')    # Pausen, nach denen es von selbst weitergeht
 
@@ -202,6 +208,7 @@ class SchrankKalibrierung:
         self.protokoll = []
         self.k = self.h = self.b = False
         self._k_seit = self._k_aus_seit = -1e9
+        self.hinweise = []                # Texte fuer die Meldungen, holt der Dienst ab
         self._lauf_laden()
 
     @property
@@ -383,6 +390,7 @@ class SchrankKalibrierung:
         self._pt = pt
         if tuer:
             self._stoerung = True
+            self._anf_verlauf = []        # offene Tuer: Stillstand beim Anfahren neu beurteilen
         z, ein, aus = self._band()
         if ta is not None and self.phase != 'heiztest':
             self._s['ta'] = (self._s['ta'] + [ta])[-200:]
@@ -397,6 +405,10 @@ class SchrankKalibrierung:
         grenze = self.p['hoechstdauer'] * 60
         if self.phase == 'anfahren':
             self._anf_verlauf = [v for v in self._anf_verlauf if v[0] >= jetzt - ANFAHR_TREND] + [(jetzt, t)]
+            if self._stillstand(jetzt, t):
+                self._s['status'] = NICHT_ERREICHBAR
+                self._unerreichbar(jetzt, t)
+                return self.k, self.h, self.b
         if self.aktiv and ((self.phase == 'anfahren' and jetzt - self._stufe_start > grenze
                             and not self._anfahren_verlaengern(jetzt, t, grenze))
                            or (self.phase == 'halten' and jetzt - self._halten_start > grenze)):
@@ -439,12 +451,56 @@ class SchrankKalibrierung:
             self._angekommen(jetzt, t)
             self._zu_halten(jetzt)
 
+    def _anfahr_ziel(self):
+        s = self._s
+        z, ein, aus = self._band()
+        return (aus if s['geraet'] == 'kuehlen' else z) if s['anfahren_mit'] == 'kuehlen' else \
+            (ein if s['geraet'] == 'heizen' else z)
+
+    def _stillstand(self, jetzt, t):
+        """True, wenn die Temperatur beim Anfahren praktisch nicht mehr naeher ans Ziel kommt"""
+        mit = self._s['anfahren_mit']
+        dt = jetzt - self._anf_verlauf[0][0]
+        if mit not in ('kuehlen', 'heizen') or jetzt - self._stufe_start < STILLSTAND_AB or dt < ANFAHR_TREND * 0.9:
+            return False
+        weg = (t - self._anf_verlauf[0][1]) * (1 if mit == 'heizen' else -1)
+        rest = abs(t - self._anfahr_ziel())
+        return weg < STILLSTAND_T and (weg <= 0 or rest / (weg / dt) > STILLSTAND_REST)
+
+    def _unerreichbar(self, jetzt, t):
+        """Stufe beenden und weitere Stufen auslassen, die mit demselben Geraet noch weiter weg liegen"""
+        s, h2 = self._s, self.p['hysterese'] / 2.0
+        mit, ta = s['anfahren_mit'], (s['ta'] or [None])[-1]
+        geraet = 'Heizung' if mit == 'heizen' else 'Kompressor'
+        self.k = self._kompressor(jetzt, False)
+        self.h = False
+
+        def zu_weit(z):
+            if mit == 'heizen':           # wird z mit der Heizung gehalten, muss auch der Ausschaltpunkt erreichbar sein
+                return t < (z + h2 if ta is not None and ta < z - RICHTUNG_ABSTAND else z - h2)
+            return t > (z + h2 if ta is not None and ta < z - RICHTUNG_ABSTAND else z - h2)
+        weg = []
+        while self.idx + 1 + len(weg) < len(self.stufen) and zu_weit(self.stufen[self.idx + 1 + len(weg)]):
+            weg.append(self.stufen[self.idx + 1 + len(weg)])
+        text = f"{s['soll']:g} °C nicht erreichbar: {geraet} kommt nicht über {t:.1f} °C hinaus" if mit == 'heizen' else \
+            f"{s['soll']:g} °C nicht erreichbar: {geraet} kommt nicht unter {t:.1f} °C"
+        if weg:
+            text += f", auch {', '.join(f'{z:g}' for z in weg)} °C ausgelassen"
+        self._log(jetzt, text)
+        self.hinweise.append('Kalibrierung: ' + re.sub(r'(\d)\.(\d)', r'\1,\2', text))
+        s['dauer_min'] = round((jetzt - self._stufe_start) / 60, 1)
+        leer = {k: ([] if isinstance(v, list) else None) for k, v in s.items()}
+        for z in weg:
+            self.stufen_erg.append(dict(leer, soll=z, start_t=round(t, 2), status=NICHT_ERREICHBAR, dauer_min=0,
+                                        **{k: [] for k in ('nach_aus', 'nach_ein', 'lauf_min', 'pause_min', 'rate_an',
+                                                           'rate_aus', 'rh_aenderung', 'ta')}))
+            self.idx += 1
+        self._stufe_fertig(jetzt, t, still=True)
+
     def _anfahren_verlaengern(self, jetzt, t, grenze):
         """Zeitlimit beim Anfahren bis 2 x verlaengern, wenn das Ziel bei der Rate der letzten 30 min erreichbar ist"""
         s = self._s
-        z, ein, aus = self._band()
-        ziel = (aus if s['geraet'] == 'kuehlen' else z) if s['anfahren_mit'] == 'kuehlen' else \
-            (ein if s['geraet'] == 'heizen' else z)
+        ziel = self._anfahr_ziel()
         dt = jetzt - self._anf_verlauf[0][0]
         if s['anfahren_mit'] not in ('kuehlen', 'heizen') or dt < ANFAHR_TREND * 0.8:
             return False
@@ -581,15 +637,16 @@ class SchrankKalibrierung:
                 self._log(jetzt, f"Befeuchter-Nachlauf {s['bef_nachlauf']:.1f} %")
                 self._stufe_fertig(jetzt, t)
 
-    def _stufe_fertig(self, jetzt, t):
+    def _stufe_fertig(self, jetzt, t, still=False):
         self.b = False
         self._beob = None
         s = self._s
         if s['status'] == 'läuft':
             s['status'] = 'fertig'
-        s['dauer_min'] = round((jetzt - self._stufe_start) / 60, 1)
-        schw = f", Schwankung {s['t_max'] - s['t_min']:.2f} °C" if s['t_min'] is not None else ''
-        self._log(jetzt, f"Stufe {s['soll']:g} °C {s['status']} nach {s['dauer_min']:.0f} min{schw}")
+        if not still:                     # nicht erreichbare Stufen sind schon eingetragen und protokolliert
+            s['dauer_min'] = round((jetzt - self._stufe_start) / 60, 1)
+            schw = f", Schwankung {s['t_max'] - s['t_min']:.2f} °C" if s['t_min'] is not None else ''
+            self._log(jetzt, f"Stufe {s['soll']:g} °C {s['status']} nach {s['dauer_min']:.0f} min{schw}")
         self.idx += 1
         if self.idx < len(self.stufen):
             self._lauf_speichern()
