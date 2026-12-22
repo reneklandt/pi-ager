@@ -19,7 +19,7 @@ SPRACHEN = (('auto', 'wie im Browser eingestellt'), ('de', 'Deutsch'), ('en', 'E
 PFAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'i18n')
 
 _TAG = re.compile(r'(<[^>]*>)')
-_ATTR = re.compile(r'''(\s(?:title|placeholder|alt|aria-label|data-frage|data-titel|data-bestaetigen)=")([^"]*)(")''')
+_ATTR = re.compile(r'''(\s(?:title|placeholder|alt|aria-label|data-frage|data-titel|data-bestaetigen2?)=")([^"]*)(")''')
 _KOMMA = re.compile(r'(?<=\d),(?=\d)')
 _ROH = ('script', 'style', 'textarea', 'pre')
 

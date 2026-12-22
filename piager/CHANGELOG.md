@@ -2,6 +2,13 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.3 (22.12.2026)
+- MiThermometer auch innen: eigenes Feld für Name oder MAC direkt unter „Sensor im Schrank“ und unter „Außensensor“. Zwei MiThermometer (innen und außen) laufen gleichzeitig, die Gerätesuche hat dafür „Als Sensor außen“ und „Als Sensor innen“. Eine bestehende Einstellung wird übernommen
+- MiThermometer flashen: Der Pi fragt vorher beim Hersteller (pvvx auf GitHub) nach der neuesten Firmware, prüft sie und überträgt diese. Ohne Internet nimmt er die mitgelieferte 5.9
+- MiThermometer flashen: Die Meldung „ATT error: 0x0e“ erschien, obwohl die Firmware vollständig übertragen war, weil der Sensor beim Schlussbefehl sofort neu startet. Jetzt entscheidet die Versionsabfrage danach. Bricht die Verbindung mittendrin ab, folgt ein zweiter Versuch
+- Fußleiste steht auf kurzen Seiten am unteren Rand des Fensters
+- Englisch: fehlende Übersetzungen bei „Gelerntes zurücksetzen“ und „Kalibrierung läuft“
+
 ## 4.1.3-mod 1.8.2 (22.12.2026)
 - Messung der maximalen Feuchte: Kompressor und Heizung ruhen währenddessen, weil Kühlen entfeuchtet und den Befeuchter sperrt. Sie greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht. Bisher lief die Temperaturregelung normal weiter und verfälschte den Messwert nach unten
 - Startseite: Während einer Kalibrierung steht bei Temperatur und Feuchte „Soll –“, die Überschrift der Regelung zeigt „Kalibrierung läuft“

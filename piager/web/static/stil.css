@@ -228,6 +228,9 @@ canvas.diagramm.spuren { height: 270px; }
 .feld select { width: 100%; text-overflow: ellipsis; }
 pre.protokoll { max-height: 70vh; overflow: auto; background: var(--grund); padding: .8rem; border-radius: 10px; font-size: .8rem; white-space: pre-wrap; word-break: break-word; }
 footer.fuss { max-width: 1200px; margin: 0 auto; padding: 0 1rem 2rem; color: var(--leise); font-size: .8rem; text-align: center; }
+/* kurze Seiten: Fußleiste am unteren Rand des Fensters */
+body { min-height: 100vh; min-height: 100dvh; }
+footer.fuss { position: sticky; top: 100vh; top: 100dvh; }
 footer.fuss a { color: inherit; }
 .karte.doppelt { grid-column: span 2; }
 @media (max-width: 640px) { .karte.doppelt { grid-column: auto; } }

@@ -167,6 +167,9 @@ def bereinigen(daten):
     for g in schema.GRUPPEN:
         quelle = ergebnis.get(g.name) if isinstance(ergebnis.get(g.name), dict) else {}
         ziel = dict(quelle)
+        if (g.name == 'sensoren' and 'mithermometer_innen' not in quelle and quelle.get('innen') == 'mithermometer'
+                and quelle.get('aussen') != 'mithermometer'):      # bis 1.8.2 gab es nur ein Feld fuer beide Orte
+            ziel['mithermometer_innen'] = quelle['mithermometer_innen'] = quelle.get('mithermometer', '')
         for f in g.felder:
             if f.name in quelle:
                 try:

@@ -174,11 +174,14 @@ def mi_akku_schwach(akku, bisher=False):
 
 
 class MiThermometer:
+    def __init__(self, datei='mithermometer.json'):
+        self.datei = datei
+
     akku = None                                  # {'v': 2.95, 'prozent': 87} aus der letzten Werbung
 
     def lesen_werte(self):
         try:
-            with open(os.path.join(pfade.run(), 'mithermometer.json')) as f:
+            with open(os.path.join(pfade.run(), self.datei)) as f:
                 d = json.load(f)
         except (OSError, ValueError):
             raise SensorFehler('keine Daten')
@@ -225,7 +228,7 @@ def erzeugen(typ, hw=None, aussen=False):
     if typ == 'sht75':
         return SHT75()
     if typ == 'mithermometer':
-        return MiThermometer()
+        return MiThermometer() if aussen else MiThermometer('mithermometer_innen.json')
     raise ValueError(f'unbekannter Sensortyp {typ}')
 
 

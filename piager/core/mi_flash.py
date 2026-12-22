@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-MiThermometer mit pvvx-Firmware vom Pi aus pruefen, einstellen und auf die mitgelieferte Firmware aktualisieren.
+MiThermometer mit pvvx-Firmware vom Pi aus pruefen, einstellen und auf die neueste Firmware aktualisieren.
+
+Vor dem Pruefen und Flashen wird die Versionsliste des Herstellers (firmware.json auf GitHub) abgefragt und eine neuere
+Firmware geladen. Ohne Internet oder bei einer ungueltigen Datei gilt die mitgelieferte.
 
 Neu, nicht im Original (dort nur ueber den Browser-Flasher TelinkMiFlasher.html von pvvx). Das Protokoll ist
 dem Flasher entnommen (github.com/pvvx/ATC_MiThermometer, freie Lizenz):
@@ -22,9 +25,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import struct
 import threading
 import time
+import urllib.request
 import zlib
 
 from . import pfade
@@ -38,6 +43,7 @@ MI_DIENST = 'ebe0ccb0-7a0a-4b0c-8a1a-6ff2997da3a6'
 
 FIRMWARE_VERSION = 0x59                    # mitgelieferte pvvx-Firmware 5.9 (Dezember 2026)
 FIRMWARE_ORDNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'firmware', 'mi')
+FIRMWARE_QUELLE = 'https://raw.githubusercontent.com/pvvx/ATC_MiThermometer/master/'
 # Hardware-Kennung (aus der Konfiguration) -> Firmware-Datei; nur LYWSD03MMC, das Modell des Originals
 FIRMWARE_DATEI = {0: 'ATC_v59.bin', 3: 'ATC_v59.bin', 4: 'ATC_v59.bin', 5: 'ATC_v59.bin', 10: 'ATC_v59.bin',
                   14: 'ATC_v59.bin'}
@@ -204,6 +210,46 @@ def auftrag_holen():
     return a
 
 
+def _laden(pfad, hoechstens):
+    a = urllib.request.Request(FIRMWARE_QUELLE + pfad, headers={'User-Agent': 'pi-ager'})
+    with urllib.request.urlopen(a, timeout=15) as r:
+        daten = r.read(hoechstens + 1)
+    if len(daten) > hoechstens:
+        raise Fehler('Datei zu groß')
+    return daten
+
+
+def neueste_version(laden=None):
+    """(Version, {hw: Pfad}) laut Hersteller, nur fuer unterstuetzte Hardware; ohne Internet die mitgelieferte und {}"""
+    try:
+        d = json.loads((laden or _laden)('firmware.json', 200000))
+        version, dateien = int(d['version']), d['custom']
+        pfade_hw = {hw: dateien[hw] for hw in FIRMWARE_DATEI if hw < len(dateien)
+                    and re.fullmatch(r'bin/ATC_v%x\.bin' % version, str(dateien[hw]))}
+        if version > FIRMWARE_VERSION and pfade_hw:
+            return version, pfade_hw
+    except Exception as e:
+        log.warning('Firmware-Liste nicht abrufbar, nehme die mitgelieferte: %s', e)
+    return FIRMWARE_VERSION, {}
+
+
+def firmware_holen(hw, laden=None):
+    """(Version, Daten) der neuesten Firmware: vom Hersteller, sonst die mitgelieferte"""
+    version, dateien = neueste_version(laden)
+    if hw in dateien:
+        try:
+            daten = (laden or _laden)(dateien[hw], 0x20000)
+            firmware_pruefen(daten)
+            return version, daten
+        except Exception as e:
+            log.warning('Firmware %s nicht nutzbar, nehme die mitgelieferte: %s', dateien[hw], e)
+    return FIRMWARE_VERSION, firmware_fuer(hw)[1]
+
+
+def version_text(v):
+    return f'{v >> 4}.{v & 0x0F}'
+
+
 def auftrag_wartet():
     return os.path.exists(os.path.join(pfade.run(), 'mi_auftrag.json'))
 
@@ -252,7 +298,7 @@ async def _konfig_holen(client):
     return konfiguration_lesen(daten)
 
 
-def _bewerten(dienste, k):
+def _bewerten(dienste, k, neu=FIRMWARE_VERSION):
     """Ergebnis der Pruefung fuer die Weboberflaeche"""
     info = {'ota': OTA_DIENST in dienste, 'pvvx': CUSTOM_DIENST in dienste,
             'werksfirmware': MI_DIENST in dienste and CUSTOM_DIENST not in dienste}
@@ -260,24 +306,26 @@ def _bewerten(dienste, k):
         info.update(version=k['version'], ver=k['ver'], hw=k['hw'], hardware=hardware_name(k['hw']),
                     werbeformat=WERBEFORMATE.get(k['werbeformat'], str(k['werbeformat'])),
                     werbeformat_ok=k['werbeformat'] == WERBEFORMAT_PIAGER,
-                    firmware_neu=f'{FIRMWARE_VERSION >> 4}.{FIRMWARE_VERSION & 0x0F}',
-                    update_moeglich=info['ota'] and k['hw'] in FIRMWARE_DATEI and k['ver'] < FIRMWARE_VERSION,
-                    aktuell=k['ver'] >= FIRMWARE_VERSION)
+                    firmware_neu=version_text(neu),
+                    update_moeglich=info['ota'] and k['hw'] in FIRMWARE_DATEI and k['ver'] < neu,
+                    aktuell=k['ver'] >= neu)
     return info
 
 
 async def pruefen(mac, melden):
+    melden('version', 'Suche nach neuer Firmware …')
+    neu, _ = await asyncio.to_thread(neueste_version)
     melden('verbinden', 'Verbinde mit dem Sensor …')
     client = await _verbinden(mac)
     try:
         dienste = _dienste(client)
         k = await _konfig_holen(client) if CUSTOM_DIENST in dienste else None
-        return _bewerten(dienste, k)
+        return _bewerten(dienste, k, neu)
     finally:
         await client.disconnect()
 
 
-async def einstellen(mac, melden):
+async def einstellen(mac, melden, neu=FIRMWARE_VERSION):
     """Werbeformat auf pvvx custom stellen (das Format des Originals); alles andere bleibt"""
     melden('verbinden', 'Verbinde mit dem Sensor …')
     client = await _verbinden(mac)
@@ -293,12 +341,13 @@ async def einstellen(mac, melden):
             k = await _konfig_holen(client)
             if k['werbeformat'] != WERBEFORMAT_PIAGER:
                 raise Fehler('Der Sensor hat die Einstellung nicht übernommen')
-        return _bewerten(_dienste(client), k)
+        return _bewerten(_dienste(client), k, neu)
     finally:
         await client.disconnect()
 
 
-async def flashen(mac, melden):
+async def _uebertragen(mac, melden):
+    """Firmware uebertragen; (Version, Info): Info gesetzt = es gab nichts zu tun"""
     melden('verbinden', 'Verbinde mit dem Sensor …')
     client = await _verbinden(mac)
     try:
@@ -309,11 +358,12 @@ async def flashen(mac, melden):
         if OTA_DIENST not in dienste or CUSTOM_DIENST not in dienste:
             raise Fehler('Keine pvvx-Firmware mit OTA gefunden – bitte den Browser-Flasher nehmen')
         k = await _konfig_holen(client)
-        if k['ver'] >= FIRMWARE_VERSION:
-            return dict(_bewerten(dienste, k), hinweis='Firmware ist bereits aktuell')
-        _, daten = firmware_fuer(k['hw'])
+        melden('version', 'Suche nach neuer Firmware …')
+        neu, daten = await asyncio.to_thread(firmware_holen, k['hw'])
+        if k['ver'] >= neu:
+            return neu, dict(_bewerten(dienste, k, neu), hinweis='Firmware ist bereits aktuell')
         pakete = ota_pakete(daten)
-        melden('flashen', f"Firmware {k['version']} → {FIRMWARE_VERSION >> 4}.{FIRMWARE_VERSION & 0x0F} wird übertragen …", 0)
+        melden('flashen', f"Firmware {k['version']} → {version_text(neu)} wird übertragen …", 0)
         await client.write_gatt_char(OTA_MERKMAL, b'\x00\xff', response=True)
         await client.write_gatt_char(OTA_MERKMAL, b'\x01\xff', response=True)
         await asyncio.sleep(0.3)
@@ -329,18 +379,45 @@ async def flashen(mac, melden):
             if prozent != zuletzt:
                 melden('flashen', f'Übertragen: {nr + 1} von {len(pakete)} Blöcken', prozent)
                 zuletzt = prozent
-        await client.write_gatt_char(OTA_MERKMAL, ota_ende(len(pakete)), response=True)
+        try:
+            await client.write_gatt_char(OTA_MERKMAL, ota_ende(len(pakete)), response=True)
+        except Exception as e:
+            # Der Sensor startet beim Schlussbefehl sofort neu und bestaetigt ihn oft nicht mehr: BlueZ meldet dann
+            # „ATT error: 0x0e“, obwohl das Flashen geklappt hat (22.12.2026). Ob es stimmt, zeigt die Version danach.
+            log.info('MiThermometer %s: Schlussbefehl nicht bestätigt (%s), prüfe die Version', mac, e)
+        return neu, None
     finally:
         try:
             await client.disconnect()
         except Exception:
             pass
-    melden('neustart', 'Übertragen. Der Sensor startet neu, Werbeformat wird geprüft …', 100)
+
+
+async def flashen(mac, melden):
+    for versuch in (1, 2):
+        try:
+            neu, info = await _uebertragen(mac, melden)
+            break
+        except Fehler:
+            raise
+        except Exception as e:               # Funkabbruch: der Sensor behaelt die alte Firmware, von vorn beginnen
+            if versuch == 2:
+                raise Fehler(f'Bluetooth-Verbindung beim Übertragen abgebrochen ({e}). Der Sensor behält seine '
+                             'bisherige Firmware. Bitte näher an den Pi legen und erneut versuchen.')
+            log.warning('MiThermometer %s: Übertragung abgebrochen (%s), zweiter Versuch', mac, e)
+            melden('verbinden', 'Verbindung abgebrochen, zweiter Versuch …')
+            await asyncio.sleep(5)
+    if info:
+        return info
+    melden('neustart', 'Übertragen. Der Sensor startet neu, Version und Werbeformat werden geprüft …', 100)
     await asyncio.sleep(15)
     try:
-        return dict(await einstellen(mac, melden), hinweis='Firmware aktualisiert')
-    except Exception as e:                   # Flashen hat geklappt, nur das Nachpruefen nicht
+        info = await einstellen(mac, melden, neu)
+    except Exception as e:                   # nur das Nachpruefen ging nicht
         return {'hinweis': f'Firmware übertragen. Nachprüfen ging nicht ({e}) – „Prüfen“ in einer Minute erneut drücken.'}
+    if not info.get('aktuell'):
+        raise Fehler(f"Der Sensor hat die neue Firmware nicht übernommen (weiter {info.get('version')}). Bitte erneut versuchen.")
+    return dict(info, hinweis='Firmware aktualisiert')
 
 
 AKTIONEN = {'pruefen': pruefen, 'einstellen': einstellen, 'flashen': flashen}

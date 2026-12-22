@@ -1018,14 +1018,20 @@ def erzeugen():
             flash('Ungültiges Gerät.', 'fehler')
             return redirect(_weiter(url_for('einstellungen', gruppe='sensoren') + '#bluetooth'))
         sen = store.laden()['sensoren']
+        if request.form.get('ort') == 'innen':
+            store.aendern({'sensoren': {'mithermometer_innen': kennung}})
+            flash(f'„{kennung}“ als Sensor innen eingetragen. ' + (
+                'Die Werte erscheinen nach spätestens einer Minute.' if sen.get('innen') == 'mithermometer' else
+                'Zum Verwenden oben bei „Sensor im Schrank“ noch „Xiaomi MiThermometer (BLE)“ wählen und speichern.'))
+            return redirect(_weiter(url_for('einstellungen', gruppe='sensoren') + '#bluetooth'))
         neu = {'mithermometer': kennung}
-        if 'mithermometer' not in (sen.get('innen'), sen.get('aussen')):
+        if sen.get('aussen') != 'mithermometer':
             if sen.get('aussen') in (None, '', 'aus'):
                 neu['aussen'] = 'mithermometer'
                 flash(f'„{kennung}“ ist jetzt der Außensensor. Die Werte erscheinen nach spätestens einer Minute.')
             else:
                 flash(f'„{kennung}“ eingetragen. Unter Einstellungen → Sensoren noch „Xiaomi MiThermometer (BLE)“ '
-                      'als Sensor innen oder außen wählen.')
+                      'als Außensensor wählen.')
         else:
             flash(f'„{kennung}“ eingetragen. Die Werte erscheinen nach spätestens einer Minute.')
         store.aendern({'sensoren': neu})

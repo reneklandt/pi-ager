@@ -2,6 +2,13 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.3 (22.12.2026)
+- MiThermometer inside as well: separate field for name or MAC directly below “Sensor in the cabinet” and below “Outside sensor”. Two MiThermometers (inside and outside) work at the same time; the device search offers “As outside sensor” and “As inside sensor”. An existing setting is carried over
+- Flashing the MiThermometer: the Pi first asks the vendor (pvvx on GitHub) for the latest firmware, checks it and transfers it. Without internet it uses the included 5.9
+- Flashing the MiThermometer: the message “ATT error: 0x0e” appeared although the firmware had been transferred completely, because the sensor restarts immediately on the final command. Now the version query afterwards decides. If the connection drops midway, a second attempt follows
+- The footer sits at the bottom of the window on short pages
+- English: missing translations for “Reset learned values” and “Calibration running”
+
 ## 4.1.3-mod 1.8.2 (22.12.2026)
 - Maximum humidity measurement: compressor and heater rest meanwhile, because cooling dehumidifies and locks out the humidifier. They only step in if the temperature deviates from the setpoint by more than 2 °C. Previously temperature control continued normally and pushed the measured value down
 - Overview: during a calibration temperature and humidity show “Setpoint –”, the control heading shows “Calibration running”

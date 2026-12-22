@@ -13,7 +13,7 @@ Formate der Service-Data 0x181A:
 Zusaetzlich (neu, nicht im Original): BTHome v2 unverschluesselt (Service-Data UUID 0xFCD2) - neuere
 pvvx-Firmware sendet das ab Werk. Teilpakete werden je Sensor zusammengefuehrt.
 
-Die Werte landen in /run/pi-ager/mithermometer.json; der Regeldienst liest sie dort (sensoren.MiThermometer).
+Die Werte landen in /run/pi-ager/mithermometer.json (außen) und mithermometer_innen.json; der Regeldienst liest sie dort (sensoren.MiThermometer).
 Der Dienst wartet still, solange kein Sensor auf "mithermometer" steht.
 
 Geraeteliste (neu, im Original nur ueber die Kommandozeile): Waehrend der Dienst lauscht, merkt er sich alle
@@ -96,16 +96,20 @@ def _schreiben(werte, name='mithermometer.json'):
 
 
 def _gesucht():
-    """MAC des eingestellten Sensors oder None (kein Sensor auf mithermometer)"""
+    """{MAC: [Dateien]} der eingestellten Sensoren (innen und außen), leer ohne MiThermometer"""
     try:
         from ..settings import store
         s = store.laden()['sensoren']
     except Exception as e:                               # Einstellungen kurz nicht lesbar
         log.warning('Einstellungen nicht lesbar: %s', e)
-        return None
-    if 'mithermometer' not in (s.get('innen'), s.get('aussen')):
-        return None
-    return adresse(s.get('mithermometer', ''))
+        return {}
+    ziele = {}
+    for ort, feld, datei in (('innen', 'mithermometer_innen', 'mithermometer_innen.json'),
+                             ('aussen', 'mithermometer', 'mithermometer.json')):
+        mac = adresse(s.get(feld, '')) if s.get(ort) == 'mithermometer' else None
+        if mac:
+            ziele.setdefault(mac, []).append(datei)
+    return ziele
 
 
 SUCHDAUER = 30
@@ -299,7 +303,7 @@ class _Abbruch:
 
 def dienst():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
-    letzte = {'zeit': 0}
+    letzte = {}                                          # MAC -> Zeit der letzten Protokollzeile
     liste = Liste()
     # EIN Event-Loop für die ganze Laufzeit: bleak hält je Loop eine D-Bus-Verbindung. Mit asyncio.run() je Suche
     # blieb jede Minute eine Verbindung offen, und dbus-daemon staute die Bluetooth-Meldungen dafür (>200 MB).
@@ -308,16 +312,17 @@ def dienst():
     abbruch = [None]
 
     def empfangen(mac, w):
-        if mac == ziel[0]:
+        if mac in ziel[0]:
             if abbruch[0]:
                 abbruch[0].empfangen = time.time()
             w['zeit'] = time.time()
-            _schreiben(w)
-            if time.time() - letzte['zeit'] > 600:
+            for datei in ziel[0][mac]:
+                _schreiben(w, datei)
+            if time.time() - letzte.get(mac, 0) > 600:
                 log.info('MiThermometer %s: %.1f °C, %.1f %%, Akku %s', mac, w['temperatur'], w['feuchte'], _akku(w))
-                letzte['zeit'] = time.time()
+                letzte[mac] = time.time()
 
-    ziel = [None]
+    ziel = [{}]
     fehler = 0
     from . import mi_flash
     while True:

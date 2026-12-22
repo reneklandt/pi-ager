@@ -93,7 +93,9 @@
         const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.append(i);
       }
       const w = document.createElement('input'); w.type = 'hidden'; w.name = 'weiter'; w.value = location.pathname + '#bluetooth'; f.append(w);
-      const b = document.createElement('button'); b.className = 'klein'; b.textContent = T('Übernehmen'); f.append(b);
+      for (const [ort, t] of [['aussen', T('Als Sensor außen')], ['innen', T('Als Sensor innen')]]) {
+        const b = document.createElement('button'); b.className = 'klein'; b.name = 'ort'; b.value = ort; b.textContent = t; f.append(b, ' ');
+      }
       aktion = f;
     }
     let werkzeug = '';

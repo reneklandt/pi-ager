@@ -1,5 +1,16 @@
 {
 "texte": {
+"MiThermometer innen (Name oder MAC)": "MiThermometer inside (name or MAC)",
+"MiThermometer außen (Name oder MAC)": "MiThermometer outside (name or MAC)",
+"Name des Sensors im Schrank, z. B. ATC_C4C134, oder seine MAC A4:C1:38:… Alles Weitere wie beim MiThermometer außen. „Geräte suchen“ weiter unten zeigt Sensoren in Reichweite.": "Name of the sensor in the cabinet, e.g. ATC_C4C134, or its MAC A4:C1:38:… Everything else as for the MiThermometer outside. “Search devices” further down shows sensors in range.",
+"Der Pi verbindet sich dafür kurz per Bluetooth mit dem Sensor; solange kommen keine Messwerte (höchstens einige Minuten, beim Flashen etwa 3 bis 6 Minuten). Vor dem Flashen lädt der Pi die neueste pvvx-Firmware für den LYWSD03MMC von GitHub. Ohne Internet nimmt er die mitgelieferte 5.9. Sensoren mit Xiaomi-Werksfirmware flasht man einmalig mit dem Browser-Flasher (Anleitung unten), danach geht alles hier.": "For this the Pi briefly connects to the sensor via Bluetooth; meanwhile no readings arrive (a few minutes at most, about 3 to 6 minutes when flashing). Before flashing, the Pi downloads the latest pvvx firmware for the LYWSD03MMC from GitHub. Without internet it uses the included 5.9. Sensors with Xiaomi factory firmware are flashed once with the browser flasher (guide below); after that everything works here.",
+"Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Als Sensor außen“ und „Als Sensor innen“ tragen den Sensor oben ein. Außen wird er gleich verwendet, falls noch kein Außensensor gewählt ist.": "Shown are devices with a name and all sensors that send values. “Factory firmware” means: the sensor is a Xiaomi thermometer but must first be flashed as described below. “As outside sensor” and “As inside sensor” enter the sensor above. Outside it is used right away if no outside sensor is selected yet.",
+"Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Als Sensor außen“ oder „Als Sensor innen“ drücken, fertig. Von Hand geht es auch: unter": "Press “Search devices” above. The sensor appears as “MiThermometer” with its values. Press “As outside sensor” or “As inside sensor”, done. It also works by hand: under",
+"bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen und darunter den Namen (oder die MAC) eintragen. Nach spätestens einer Minute erscheinen die Werte.": "select “Xiaomi MiThermometer (BLE)” as inside or outside sensor and enter the name (or the MAC) below it. The values appear within a minute.",
+"Als Sensor außen": "As outside sensor",
+"Als Sensor innen": "As inside sensor",
+"Sensor innen:": "Inside sensor:",
+"Sensor außen:": "Outside sensor:",
 "Alle Bereiche": "All sections",
 "Zugang": "Access",
 "Wartung": "Maintenance",
@@ -346,7 +357,6 @@
 "Der BotFather antwortet mit dem": "The BotFather replies with the",
 "Der Display-Dienst ist aus (oben einschalten). Übertragen geht trotzdem, zum Beispiel vor dem ersten Einschalten.": "The display service is off (switch it on above). Transferring works anyway, for example before switching it on for the first time.",
 "Der Entfeuchter läuft so lange nach, damit er beim kurzen Feuchteabfall durch das Kühlen nicht abschaltet.": "The dehumidifier runs on for this long so that it does not switch off during the short drop in humidity caused by cooling.",
-"Der Pi verbindet sich dafür kurz per Bluetooth mit dem Sensor; solange kommen keine Messwerte (höchstens einige Minuten, beim Flashen etwa 3 bis 6 Minuten). Mitgeliefert ist die pvvx-Firmware 5.9 für den LYWSD03MMC. Sensoren mit Xiaomi-Werksfirmware flasht man einmalig mit dem Browser-Flasher (Anleitung unten), danach geht alles hier.": "For this the Pi briefly connects to the sensor via Bluetooth; meanwhile no readings arrive (a few minutes at most, about 3 to 6 minutes when flashing). Included is the pvvx firmware 5.9 for the LYWSD03MMC. Sensors with Xiaomi factory firmware are flashed once with the browser flasher (guide below); after that everything works here.",
 "Der Pi-Ager fährt die Temperaturen nacheinander an, meist 20–35 Stunden. Unterbrechen geht jederzeit.": "The Pi-Ager runs through the temperatures one after another, usually 20–35 hours. You can interrupt at any time.",
 "Der Pi-Ager fährt nacheinander die Temperaturen an, wie im Original nach der Tabelle „Versatz nach Solltemperatur“ (Kennlinie: 22, 18, 14, 10, 6 und 2 °C) oder nach einer eigenen Liste unter Einstellungen → Kalibrierung, und hält jede für einige Kühltakte. Gehalten wird wie in der Regelung mit dem Kompressor, wenn es draußen wärmer ist, sonst mit der Heizung. Dabei misst er, wie lange das Abkühlen dauert, wie weit die Temperatur nach dem Ab- und Einschalten noch weiterläuft, wie groß die Schwankung tatsächlich ist, die Lauf- und Pausenzeiten und wie sich die Feuchte während eines Kühltakts ändert. Je Temperatur wird kurz befeuchtet und der Nachlauf des Befeuchters gemessen, zum Schluss der Nachlauf der Heizung. Die Nachläufe werden Startwerte der lernenden Regelung, die danach wie gewohnt weiterlernt. Dauer je Temperatur 1–4 Stunden, mit der Kennlinie meist 20–35 Stunden. Unterbrechen ist jederzeit möglich: Die Regelung übernimmt, fertige Temperaturen bleiben erhalten. Das Protokoll zeigt jeden Schritt, der Bericht enthält Tabelle und Protokoll zum Aufheben. Am besten mit leerem Schrank, Tür geschlossen. Sollwerte und Reifetabelle ruhen solange, die Regelung läuft danach normal weiter.": "The Pi-Ager runs through the temperatures one after another, as in the original according to the table “Offset by target temperature” (curve: 22, 18, 14, 10, 6 and 2 °C) or according to an own list under Settings → Calibration, and holds each for a few cooling cycles. Holding works as in normal control with the compressor if it is warmer outside, otherwise with the heater. It measures how long cooling down takes, how far the temperature continues after switching off and on, how large the swing actually is, the run and pause times and how the humidity changes during a cooling cycle. Per temperature it humidifies briefly and measures the humidifier run-on, finally the heater run-on. The run-on values become start values of the learning control, which then continues learning as usual. Duration 1–4 hours per temperature, with the curve usually 20–35 hours. It can be interrupted at any time: control takes over, completed temperatures are kept. The log shows every step, the report contains the table and log to keep. Best with an empty chamber and the door closed. Target values and curing schedule pause meanwhile; control then continues normally.",
 "Der Pi-Ager misst bei jedem Kühlvorgang, wie schnell die Temperatur fällt, und rechnet die Erwärmung in der Pause davor dazu (Wärme von außen). Sinkt dieser Wert gegenüber den ersten Kühlvorgängen nach dem letzten Abtauen deutlich, sitzt Eis am Verdampfer – dann wird abgetaut. Kühlvorgänge mit offener Tür oder laufender Abluft zählen nicht.": "The Pi-Ager measures how fast the temperature falls during each cooling cycle and adds the warming in the pause before (heat from outside). If this value drops clearly compared with the first cooling cycles after the last defrost, there is ice on the evaporator – then it defrosts. Cooling cycles with the door open or exhaust air running do not count.",
@@ -517,7 +527,6 @@
 "Gewicht liegt auf": "Weight is on",
 "Gewünschte Temperatur im Schrank. Die Regelung hält sie innerhalb der Hysterese.": "Desired temperature in the chamber. The control keeps it within the hysteresis.",
 "Gewünschte relative Luftfeuchte im Schrank.": "Desired relative humidity in the chamber.",
-"Gezeigt werden Geräte mit Namen und alle Sensoren, die Werte senden. „Werksfirmware“ heißt: Der Sensor ist ein Xiaomi-Thermometer, muss aber erst wie unten beschrieben geflasht werden. „Übernehmen“ trägt den Sensor unter Einstellungen → Sensoren ein und macht ihn zum Außensensor, falls noch keiner gewählt ist.": "Shown are devices with a name and all sensors that send values. “Factory firmware” means: the sensor is a Xiaomi thermometer but must first be flashed as described below. “Use” enters the sensor under Settings → Sensors and makes it the outside sensor if none is selected yet.",
 "Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist.": "Applies separately to approaching and holding. If the chamber does not reach a temperature in this time or does not cycle, it continues with what has been measured so far.",
 "GitHub verweigert den Zugriff – Token fehlt, abgelaufen oder ohne Leserecht.": "GitHub denies access – token missing, expired or without read permission.",
 "Gleich nach dem Aufhängen schon Gewichtsverlust?": "Weight loss shown right after hanging up?",
@@ -602,8 +611,6 @@
 "Kalibrieren": "Calibrate",
 "Kalibrierung": "Calibration",
 "Kalibrierung beendet": "Calibration finished",
-"Kalibrierung läuft (maximale Feuchte)": "Calibration running (maximum humidity)",
-"Messung der maximalen Feuchte läuft: Der Befeuchter läuft durchgehend, bis die Feuchte nicht mehr steigt (30 bis 180 min). Sollwerte ruhen solange; Kompressor und Heizung greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht.": "Maximum humidity measurement running: the humidifier runs continuously until the humidity stops rising (30 to 180 min). Setpoints rest meanwhile; compressor and heater only step in if the temperature deviates from the setpoint by more than 2 °C.",
 "Kalibrierung fortsetzen? Die angefangene Temperatur wird wiederholt.": "Resume calibration? The temperature in progress is repeated.",
 "Kalibrierung ganz abbrechen? Fertige Temperaturen bleiben als Ergebnis sichtbar, werden aber nicht übernommen.": "Cancel calibration completely? Completed temperatures remain visible as a result but are not applied.",
 "Kalibrierung läuft bereits oder ist unterbrochen – fortsetzen oder abbrechen": "Calibration already running or interrupted – resume or cancel",
@@ -711,7 +718,6 @@
 "Messwerte aufbewahren": "Keep readings for",
 "Messwerte des gewählten Zeitraums als Tabelle (Excel/LibreOffice)": "Readings of the selected period as a table (Excel/LibreOffice)",
 "Messwerte speichern alle": "Save readings every",
-"MiThermometer (Name oder MAC)": "MiThermometer (name or MAC)",
 "MiThermometer in Gebrauch": "MiThermometer in use",
 "MiThermometer suchen, flashen und einstellen": "Find, flash and configure MiThermometer",
 "Mindestlaufzeit Kompressor": "Minimum compressor run time",
@@ -794,7 +800,6 @@
 "Nur wichtige Einstellungen": "Important settings only",
 "Nächster Lauf:": "Next run:",
 "Oben die": "Above, enter the",
-"Oben „Geräte suchen“ drücken. Der Sensor erscheint als „MiThermometer“ mit seinen Werten. „Übernehmen“ drücken, fertig. Von Hand geht es auch: unter": "Press “Search devices” above. The sensor appears as “MiThermometer” with its values. Press “Use”, done. It also works by hand: under",
 "Obere Temperaturgrenze": "Upper temperature limit",
 "Ohne Gewähr. Arbeiten an 230 V nur durch eine Elektrofachkraft.": "No warranty. Work on 230 V only by a qualified electrician.",
 "Ohne Internet am Pi: Paket": "Without internet on the Pi: download the package",
@@ -1180,7 +1185,6 @@
 "dasselbe für den Außensensor": "the same for the outside sensor",
 "dauerhaft an": "permanently on",
 "dauert je nach Kartengröße und Netz lange, über WLAN deutlich länger als über LAN. Anders als im Original bleibt die Regelung dabei an; während eine Reifetabelle läuft, wird kein Abbild erstellt.": "takes a long time depending on card size and network, much longer over Wi-Fi than over LAN. Unlike the original, control stays on meanwhile; no image is made while a curing table is running.",
-"den Namen bei „MiThermometer“ eintragen (oder die MAC) und bei Sensor innen oder außen „Xiaomi MiThermometer (BLE)“ wählen. Nach spätestens einer Minute erscheinen die Werte.": "enter the name at “MiThermometer” (or the MAC) and select “Xiaomi MiThermometer (BLE)” as inside or outside sensor. The values appear within a minute.",
 "dreimal durch das Loch des Sensors": "three times through the hole of the sensor",
 "drücken, als Namen „Pi-Ager“ eintragen (Beschreibung und Bild sind optional) und anlegen.": ", enter “Pi-Ager” as name (description and image are optional) and create it.",
 "eigene Liste": "own list",
@@ -1397,6 +1401,14 @@
 "Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.": "To delete several rows, enter “From” and “To”."
 },
 "muster": [
+[
+"„(?P<a>.+)“ als Sensor innen eingetragen\\. Die Werte erscheinen nach spätestens einer Minute\\.",
+"“{a}” entered as inside sensor. The values appear within a minute."
+],
+[
+"„(?P<a>.+)“ als Sensor innen eingetragen\\. Zum Verwenden oben .+",
+"“{a}” entered as inside sensor. To use it, select “Xiaomi MiThermometer (BLE)” under “Sensor im Schrank” above and save."
+],
 ["Seite (?P<a>\\d+) von (?P<b>\\d+) · (?P<c>\\d+) Zeilen", "Page {a} of {b} · {c} rows"],
 ["(?P<a>\\d+) Zeilen,", "{a} rows,"],
 ["(?P<a>\\d+) Zeilen\\.", "{a} rows."],
@@ -1451,8 +1463,8 @@
 "“{a}” entered. The values appear within a minute."
 ],
 [
-"„(?P<a>.+)“ eingetragen\\. Unter Einstellungen → Sensoren noch „Xiaomi MiThermometer \\(BLE\\)“ als Sensor innen oder außen wählen\\.",
-"“{a}” entered. Now select “Xiaomi MiThermometer (BLE)” as inside or outside sensor under Settings → Sensors."
+"„(?P<a>.+)“ eingetragen\\. Unter Einstellungen → Sensoren noch „Xiaomi MiThermometer \\(BLE\\)“ als Außensensor wählen\\.",
+"“{a}” entered. Now select “Xiaomi MiThermometer (BLE)” as outside sensor under Settings → Sensors."
 ],
 [
 "„(?P<a>.+)“ ist jetzt der Außensensor\\. Die Werte erscheinen nach spätestens einer Minute\\.",
@@ -1932,6 +1944,13 @@
 ]
 ],
 "js": {
+"Kalibrierung läuft (maximale Feuchte)": "Calibration running (maximum humidity)",
+"Messung der maximalen Feuchte läuft: Der Befeuchter läuft durchgehend, bis die Feuchte nicht mehr steigt (30 bis 180 min). Sollwerte ruhen solange; Kompressor und Heizung greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht.": "Maximum humidity measurement running: the humidifier runs continuously until the humidity stops rising (30 to 180 min). Setpoints rest meanwhile; compressor and heater only step in if the temperature deviates from the setpoint by more than 2 °C.",
+"Als Sensor außen": "As outside sensor",
+"Als Sensor innen": "As inside sensor",
+"Suche nach neuer Firmware …": "Looking for new firmware …",
+"Übertragen. Der Sensor startet neu, Version und Werbeformat werden geprüft …": "Transferred. The sensor restarts, version and advertising format are being checked …",
+"Verbindung abgebrochen, zweiter Versuch …": "Connection lost, second attempt …",
 "Fliegenjagd im Reifeschrank": "Fly hunt in the curing chamber",
 "Fliegen antippen, bevor sie die Salami erreichen. Goldene Fliegen zählen 5 Punkte.": "Tap the flies before they reach the salami. Golden flies count 5 points.",
 "Punkte {p} · Leben {l} · Rekord {r}": "Score {p} · Lives {l} · Record {r}",

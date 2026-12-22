@@ -355,11 +355,14 @@ GRUPPEN = (
                           'Einbauort (Erfahrung aus dem Forum): etwa auf halber Höhe in der Nähe des Fleisches, nicht '
                           'ganz oben (zwischen oben und unten liegen oft 3–4 °C) und nicht am Verdampfer, an der '
                           'Heizung oder im Nebel des Befeuchters. Kabel nicht parallel zu 230-V-Leitungen führen.'),
+               Feld('mithermometer_innen', 'str', '', 'MiThermometer innen (Name oder MAC)',
+                    hilfe='Name des Sensors im Schrank, z. B. ATC_C4C134, oder seine MAC A4:C1:38:… Alles Weitere wie '
+                          'beim MiThermometer außen. „Geräte suchen“ weiter unten zeigt Sensoren in Reichweite.'),
                Feld('aussen', 'choice', 'aus', 'Außensensor', auswahl=(('aus', 'kein Außensensor'),) + SENSOREN,
                     hilfe='Zweiter Sensor außerhalb des Schranks. Ein I²C-Sensor braucht eine andere I²C-Adresse als der innere '
                           '(also meist eine andere Bauart). Das Xiaomi MiThermometer (Bluetooth) geht unabhängig vom '
                           'inneren Sensor, wie im Original.'),
-               Feld('mithermometer', 'str', '', 'MiThermometer (Name oder MAC)', legacy='@atc_device_name',
+               Feld('mithermometer', 'str', '', 'MiThermometer außen (Name oder MAC)', legacy='@atc_device_name',
                     hilfe='Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 '
                           '(steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die '
                           'ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx), „atc1441“ oder „BTHome“ ohne '
@@ -743,9 +746,8 @@ _LAYOUT = {
         ('Wartung und Verlauf', ('uv_wartung_stunden', 'verlauf_tage')),
     ),
     'sensoren': (
-        ('Sensor im Schrank', ('innen', 'feuchte_versatz_innen')),
-        ('Sensor außen', ('aussen', 'feuchte_versatz_aussen')),
-        ('MiThermometer', ('mithermometer',)),
+        ('Sensor im Schrank', ('innen', 'mithermometer_innen', 'feuchte_versatz_innen')),
+        ('Sensor außen', ('aussen', 'mithermometer', 'feuchte_versatz_aussen')),
         ('Messung', ('mittelung', 'anzeige_mittel')),
     ),
     'benachrichtigung': (
@@ -810,7 +812,7 @@ _WENN = {
                                                         'abtropfen')}},
     'grenzen': {'befeuchter_toleranz': 'befeuchter_ueberwachung', 'befeuchter_wartezeit': 'befeuchter_ueberwachung'},
     'sensoren': {'feuchte_versatz_aussen': 'aussen!=aus',
-                 'mithermometer': 'innen=mithermometer | aussen=mithermometer'},
+                 'mithermometer_innen': 'innen=mithermometer', 'mithermometer': 'aussen=mithermometer'},
     'fuehler': {'strom_pruefen': 'fleisch4=18,19', 'strom_schwelle': 'strom_pruefen & fleisch4=18,19',
                 'strom_wiederholen': 'strom_pruefen & fleisch4=18,19'},
     'waagen': {f'waage{n}_{k}': f'waage{n}_aktiv' for n in (1, 2)
