@@ -31,11 +31,14 @@ function regeltabelle(z, m, s, fs, fi) {
   const aktiv = new Set(AKTIV[z.modus] || []);
   if (fi.entfeuchtung_vorhanden === false) aktiv.delete('entfeuchten');
   const abtauen = z.abtauen && z.abtauen.phase && z.abtauen.phase !== 'aus';
+  // Kalibrierung (Wunsch 22.12.2026): ruhende Sollwerte als – zeigen. Schrank-Kalibrierung: beide,
+  // und Messung der maximalen Feuchte (Kompressor und Heizung ruhen dabei bis ±2 °C)
+  const sollT = kalLaeuft(z) || feuchteMessung(z) ? null : m.soll_t, sollRh = kalLaeuft(z) || feuchteMessung(z) ? null : m.soll_rh;
   const werte = {
-    kuehlen: {ist: m.t, soll: m.soll_t, ein: s.kuehlen_ein, aus: s.kuehlen_aus, e: '°C', n: 2},
-    heizen: {ist: m.t, soll: m.soll_t, ein: s.heizen_ein, aus: s.heizen_aus, e: '°C', n: 2},
-    befeuchten: {ist: m.rh, soll: m.soll_rh, ein: fs.bef_ein, aus: fs.bef_aus, e: '%', n: 1},
-    entfeuchten: {ist: m.rh, soll: m.soll_rh, ein: fs.ent_ein, aus: fs.ent_aus, e: '%', n: 1}};
+    kuehlen: {ist: m.t, soll: sollT, ein: s.kuehlen_ein, aus: s.kuehlen_aus, e: '°C', n: 2},
+    heizen: {ist: m.t, soll: sollT, ein: s.heizen_ein, aus: s.heizen_aus, e: '°C', n: 2},
+    befeuchten: {ist: m.rh, soll: sollRh, ein: fs.bef_ein, aus: fs.bef_aus, e: '%', n: 1},
+    entfeuchten: {ist: m.rh, soll: sollRh, ein: fs.ent_ein, aus: fs.ent_aus, e: '%', n: 1}};
   rows.forEach(tr => {
     const k = tr.dataset.regel, w = werte[k], f = n => tr.querySelector(`[data-feld="${n}"]`);
     tr.hidden = !aktiv.has(k);
@@ -59,8 +62,14 @@ function regeltabelle(z, m, s, fs, fi) {
     f('zusatz').textContent = kalLaeuft(z) ? '' : (k === 'kuehlen' && ri === 'kuehlen') || (k === 'heizen' && ri === 'heizen') ? T('Hauptrichtung') : '';
   });
   const kal = kalLaeuft(z) ? z.schrankkalibrierung : null;
-  setze('modus-kurz', kal ? '· ' + T('Kalibrierung') : (MODI[z.modus] ? '· ' + MODI[z.modus] : ''));
+  const fm = !kal && feuchteMessung(z);
+  setze('modus-kurz', kal ? '· ' + T('Kalibrierung läuft') : fm ? '· ' + T('Kalibrierung läuft (maximale Feuchte)')
+    : (MODI[z.modus] ? '· ' + MODI[z.modus] : ''));
   const ri = (z.temperatur || {}).richtung;
+  if (fm) {
+    setze('richtung-text', T('Messung der maximalen Feuchte läuft: Der Befeuchter läuft durchgehend, bis die Feuchte nicht mehr steigt (30 bis 180 min). Sollwerte ruhen solange; Kompressor und Heizung greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht.'));
+    return;
+  }
   if (kal) {
     setze('richtung-text', T('Kalibrierung läuft: {phase} {ziel} °C (Stufe {stufe} von {stufen}). ', {phase: kal.phase_name, ziel: zahl(kal.ziel, 0), stufe: Math.min(kal.stufe, kal.stufen), stufen: kal.stufen}) +
       T('Sollwerte, Reifetabelle, Abtauen und Lernen ruhen solange. Fortschritt und Ergebnis unter System → Schrank kalibrieren.'));
@@ -106,6 +115,7 @@ function kompressorText(k) {
 }
 
 function kalLaeuft(z) { const k = z.schrankkalibrierung || {}; return k.aktiv && !k.pausiert; }
+function feuchteMessung(z) { return !!(z.kalibrierung || {}).aktiv; }
 
 function zeit(t) { return new Date(t * 1000).toLocaleString(LOKAL, {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}); }
 
@@ -126,7 +136,8 @@ async function laden() {
   const gross = (mw, akt) => (reif && mw != null ? mw : akt);
   const akt = (k, wert, einheit, stellen) => setze(k, reif && wert != null ? T('aktuell {wert} {einheit}', {wert: zahl(wert, stellen), einheit}) : '');
   setze('t', zahl(gross(m1.t, m.t))); setze('rh', zahl(gross(m1.rh, m.rh), 0));
-  setze('soll_t', zahl(m.soll_t)); setze('soll_rh', zahl(m.soll_rh, 0));
+  setze('soll_t', kalLaeuft(z) || feuchteMessung(z) ? '–' : zahl(m.soll_t));
+  setze('soll_rh', kalLaeuft(z) || feuchteMessung(z) ? '–' : zahl(m.soll_rh, 0));
   setze('abs_innen', zahl(gross(m1.abs, z.abs_innen)));
   setze('t_aussen', zahl(gross(m1.ta, m.t_aussen))); setze('rh_aussen', zahl(gross(m1.rha, m.rh_aussen), 0));
   setze('abs_aussen', zahl(gross(m1.abs_a, z.abs_aussen)));

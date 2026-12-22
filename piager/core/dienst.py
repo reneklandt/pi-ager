@@ -31,7 +31,10 @@ from ..settings import store
 log = logging.getLogger('piager')
 PENDEL_GRENZE = 24        # Be-/Entfeuchten-Wechsel in 24 h, ab denen der Hinweis kommt (Modell Winter: ~35/24 h)
 GERAETE = tuple(hardware.RELAIS)
+GERAETE_NAMEN = {'heizung': 'Heizung', 'kuehlen': 'Kühlung', 'befeuchter': 'Befeuchter', 'abluft': 'Abluft',
+                 'umluft': 'Umluft', 'uv': 'UV-Licht', 'licht': 'Licht', 'entfeuchter': 'Entfeuchter'}
 NOTBETRIEB_FENSTER = 6 * 3600     # s: Kuehlanteil aus den letzten 6 h
+MF_SPIELRAUM = 2.0                # °C: Messung max. Feuchte - Kompressor/Heizung erst ab dieser Abweichung vom Soll
 BEFEHL_PRUEFEN = 0.15                 # s: so oft wird zwischen zwei Zyklen nach Befehlen gesehen
 
 
@@ -84,6 +87,45 @@ def verriegeln(r):
             r[b] = False
     return r
 
+def _wert_text(f, wert):
+    if f is not None and f.typ == 'bool':
+        return 'an' if wert else 'aus'
+    if f is not None and f.typ == 'choice':
+        return next((str(t) for v, t in f.auswahl if v == wert), str(wert))
+    text = str(wert)
+    return text if len(text) <= 40 else text[:37] + '…'
+
+
+def einstellungs_aenderungen(alt, neu, hoechstens=6):
+    """Kurzer Text, was sich zwischen zwei Einstellungsstaenden geaendert hat; Kennwoerter und Adressen mit
+    Zugangsdaten ohne Wert. Leer, wenn nichts Sichtbares geaendert wurde."""
+    from ..settings import schema
+    teile = []
+    for gruppe in sorted(set(alt) | set(neu)):
+        a, n = alt.get(gruppe), neu.get(gruppe)
+        if not isinstance(a, dict) or not isinstance(n, dict):
+            if a != n and gruppe not in ('stand', 'version', 'schema_version'):
+                teile.append(gruppe)
+            continue
+        for name in sorted(set(a) | set(n)):
+            if a.get(name) == n.get(name):
+                continue
+            try:
+                f = schema.feld(gruppe, name)
+            except KeyError:
+                f = None
+            label = f.label if f is not None else f'{gruppe}.{name}'
+            geheim = (f is not None and f.typ == 'secret') or any(
+                isinstance(x, str) and '://' in x and '@' in x for x in (a.get(name), n.get(name)))
+            if geheim or (f is not None and f.typ == 'ereignisse') or isinstance(n.get(name), (dict, list)):
+                teile.append(f'{label} geändert')
+            else:
+                teile.append(f'{label} {_wert_text(f, a.get(name))} → {_wert_text(f, n.get(name))}')
+    if len(teile) > hoechstens:
+        teile = teile[:hoechstens] + [f'und {len(teile) - hoechstens} weitere']
+    return '; '.join(teile)
+
+
 class Dienst:
     def __init__(self, hw=None):
         self.hw = hw or hardware.erzeugen()
@@ -127,6 +169,7 @@ class Dienst:
         self.handbetrieb = {}            # {'licht': (an, bis)}
         self.webcam_licht_bis = 0.0      # Kurzlicht fuer Webcam-Bilder, getrennt vom Licht-Knopf
         self.relaistest = None           # (geraet, bis)
+        self._kal_gemeldet = None        # zuletzt gemeldetes Ergebnis der Feuchtemessung
         self.meldungen = meldungslog.letzte(50)   # [{'zeit', 'art', 'text', 'aktiv'}], dauerhaft in meldungen.jsonl
         # art -> seit; dauerhaft, damit ein Neustart (Update, Stromausfall) bestehende Stoerungen nicht erneut
         # meldet und verschickt (am echten Pi-Ager 18.12.2026: „Batterie schwach“ nach jedem Update)
@@ -273,6 +316,27 @@ class Dienst:
         self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         log.info(text)
 
+    def _ereignis(self, jetzt, art, text):
+        """Bedienschritt oder Ablauf (Start, Stopp, Messung, Handbetrieb ...) als Eintrag unter Meldungen"""
+        self._meldung({'zeit': jetzt, 'art': art, 'aktiv': False, 'text': text})
+        log.info('%s: %s', art, text)
+
+    def _kal_pruefen(self, jetzt):
+        """Ende der Messung der maximalen Feuchte (fertig, Zeitgrenze oder abgebrochen) einmal melden"""
+        erg = self.kalib.ergebnis
+        if erg is None or erg is self._kal_gemeldet:
+            return
+        self._kal_gemeldet = erg
+        if erg.get('status') == 'abgebrochen':
+            text = f"Messung der maximalen Feuchte abgebrochen: {erg.get('grund', '')}"
+        else:
+            dauer = (erg['ende'] - erg['start']) / 60
+            text = (f"Messung der maximalen Feuchte {'beendet (Zeitgrenze)' if erg['status'] == 'zeitlimit' else 'fertig'}"
+                    f" nach {dauer:.0f} min: höchstens {erg['feuchte']:g} % bei {erg['temperatur']:g} °C"
+                    f" – Sättigung {erg['alt']} → {erg['neu']} %")
+        self._ereignis(jetzt, 'kalibrierung', text)
+        self.benachrichtigen('kalibrierung', text)
+
     def _skal_meldung(self, jetzt, text):
         self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False, 'text': text})
         log.info(text)
@@ -303,8 +367,13 @@ class Dienst:
     def _einstellungen(self):
         st = store.stand()
         if st != self.stand or self.einst is None:
+            alt = self.einst
             self.einst = store.laden()
             self.stand = st
+            if alt is not None:
+                aenderungen = einstellungs_aenderungen(alt, self.einst)
+                if aenderungen:
+                    self._ereignis(self.uhr(), 'einstellungen', 'Einstellungen geändert: ' + aenderungen)
             typen = (self.einst['sensoren']['innen'], self.einst['sensoren']['aussen'])
             if typen != self.sensortypen:
                 self.sensortypen = typen
@@ -320,9 +389,13 @@ class Dienst:
             n, w = b['befehl'], b.get('werte', {})
             log.info('Befehl %s %s', n, w)
             if n == 'start':
+                if not self.laeuft:
+                    self._ereignis(jetzt, 'betrieb', 'Regelung gestartet')
                 self.laeuft = True
                 self._betrieb_speichern()
             elif n == 'stop':
+                if self.laeuft:
+                    self._ereignis(jetzt, 'betrieb', 'Regelung gestoppt')
                 self.laeuft = False
                 self.kalib.abbrechen(jetzt, 'Regelung gestoppt')
                 self._skal_pause(jetzt, 'Regelung gestoppt')
@@ -330,15 +403,27 @@ class Dienst:
             elif n == 'reifetabelle_start':
                 try:
                     reifetabelle.starten(w['name'], jetzt, int(w.get('ab_schritt', 1)), float(w.get('ab_stunde', 0)))
+                    self._ereignis(jetzt, 'betrieb', f"Reifetabelle {w['name']} gestartet"
+                                   + (f" ab Schritt {int(w['ab_schritt'])}" if int(w.get('ab_schritt', 1)) > 1 else ''))
                     self.laeuft = True
                     self._betrieb_speichern()
                 except (KeyError, ValueError, OSError, store.Fehler) as e:
                     self.melden('reifetabelle', True, f'Start nicht möglich: {e}')
             elif n == 'reifetabelle_stop':
+                if reifetabelle.laden():
+                    self._ereignis(jetzt, 'betrieb', 'Reifetabelle beendet')
                 reifetabelle.stoppen()
             elif n == 'kalibrierung_start':
-                if self.laeuft:
+                if self.skal.aktiv:
+                    self._ereignis(jetzt, 'kalibrierung', 'Messung der maximalen Feuchte nicht gestartet: '
+                                   'Schrank-Kalibrierung läuft oder ist unterbrochen')
+                elif self.laeuft and not self.kalib.aktiv:
                     self.kalib.starten(jetzt)
+                    self._ereignis(jetzt, 'kalibrierung', 'Messung der maximalen Feuchte gestartet: Befeuchter läuft, '
+                                   'bis die Feuchte nicht mehr steigt (30 bis 180 min); Kompressor und Heizung '
+                                   'ruhen, solange die Temperatur höchstens 2 °C vom Soll abweicht')
+                elif not self.laeuft:
+                    self._ereignis(jetzt, 'kalibrierung', 'Messung der maximalen Feuchte nicht gestartet: Regelung ist aus')
             elif n == 'kalibrierung_abbruch':
                 self.kalib.abbrechen(jetzt)
             elif n == 'schrankkalibrierung_start':
@@ -346,6 +431,8 @@ class Dienst:
                 if t is None:
                     self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
                                            'text': 'Kalibrierung nicht gestartet: keine Temperatur vom Schranksensor'})
+                elif self.kalib.aktiv:
+                    self._skal_meldung(jetzt, 'Kalibrierung nicht gestartet: Messung der maximalen Feuchte läuft noch')
                 else:
                     self._skal_starten(jetzt, t, 'Knopf')
             elif n == 'schrankkalibrierung_abbruch':
@@ -368,18 +455,31 @@ class Dienst:
                 pt, pf = kennlinie.anwenden(e['temperatur'], e['feuchte'], e['betrieb']['soll_temperatur'])
                 if self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'], pf['hysterese_befeuchten']):
                     self.gelerntes_sichern()
+                    self._ereignis(jetzt, 'kalibrierung', 'Kalibrierergebnis als Startwerte übernommen')
             elif n == 'schrankkalibrierung_rueckgaengig':
                 if self.skal.rueckgaengig(self.temp, self.feuchte):
                     self.gelerntes_sichern()
+                    self._ereignis(jetzt, 'kalibrierung', 'Startwerte von vor der Kalibrierung wiederhergestellt')
             elif n == 'relaistest' and w.get('geraet') in GERAETE and not self.laeuft:
-                self.relaistest = (w['geraet'], jetzt + min(60, max(1, int(w.get('sekunden', 10)))))
+                sek = min(60, max(1, int(w.get('sekunden', 10))))
+                if not self.relaistest or self.relaistest[0] != w['geraet']:     # Verlaengern ohne neuen Eintrag
+                    self._ereignis(jetzt, 'relaistest', f"Relaistest {GERAETE_NAMEN.get(w['geraet'], w['geraet'])} ({sek} s)")
+                self.relaistest = (w['geraet'], jetzt + sek)
+            elif n == 'relaistest':
+                if self.laeuft and w.get('geraet') in GERAETE:
+                    self._ereignis(jetzt, 'relaistest', 'Relaistest nicht möglich: Regelung läuft')
             elif n == 'relaistest_abbruch':
+                if self.relaistest:
+                    self._ereignis(jetzt, 'relaistest', 'Relaistest beendet')
                 self.relaistest = None
             elif n == 'licht' and w.get('webcam'):
                 # Webcam-Bild: Licht kurz an, ohne den Handbetrieb (Licht-Knopf) zu beruehren
                 self.webcam_licht_bis = max(self.webcam_licht_bis, jetzt + min(120, max(1, int(w.get('sekunden', 15)))))
             elif n in ('licht', 'uv'):
+                name = 'Licht' if n == 'licht' else 'UV-Licht'
                 if w.get('an') is None:
+                    if n in self.handbetrieb:
+                        self._ereignis(jetzt, 'handbetrieb', f'{name} wieder nach Einstellung')
                     self.handbetrieb.pop(n, None)
                     if n == 'licht':
                         self.webcam_licht_bis = 0.0
@@ -388,15 +488,19 @@ class Dienst:
                         dauer = min(120, max(1, int(w['sekunden'])))
                     else:
                         dauer = min(1440, max(1, int(w.get('minuten', 30)))) * 60
+                    if w.get('sekunden') is None:
+                        self._ereignis(jetzt, 'handbetrieb', f"{name} von Hand {'an' if w['an'] else 'aus'} für {dauer // 60} min")
                     self.handbetrieb[n] = (bool(w['an']), jetzt + dauer)
             elif n == 'gelerntes_vergessen':
                 self.temp.gelernt.clear()
                 self.feuchte.gelernt.clear()
                 self.abtau.laden({'vorgaenge': [], 'bezug': None, 'letztes_ende': None, 'anzahl': self.abtau.anzahl})
                 self.gelerntes_sichern()
+                self._ereignis(jetzt, 'betrieb', 'Gelernte Werte zurückgesetzt')
             elif n == 'stunden_zuruecksetzen' and w.get('geraet') in GERAETE:
                 self.stunden[w['geraet']] = 0
                 _json_speichern(self.p_stunden, self.stunden)
+                self._ereignis(jetzt, 'wartung', f"Betriebsstunden {GERAETE_NAMEN.get(w['geraet'], w['geraet'])} zurückgesetzt")
                 self.melden('wartung', False)
             elif n == 'sollwerte':
                 # Display (Original Nextion Seite 17/19): nicht, solange eine Reifetabelle die Sollwerte setzt
@@ -407,6 +511,8 @@ class Dienst:
                     except store.Fehler as fehler:
                         log.warning('Sollwerte vom Display abgelehnt: %s', fehler)
             elif n in ('waage_tara', 'waage_kalibrieren'):
+                if n == 'waage_tara':
+                    self._ereignis(jetzt, 'waage', f"Waage {w.get('waage', '')} tariert")
                 self.zub.befehl(n, w)
             elif n == 'summer_aus':
                 self.summer.dauernd(False)
@@ -418,6 +524,7 @@ class Dienst:
         dt = 0.0 if self._letzter_zyklus is None else min(300.0, max(0.0, jetzt - self._letzter_zyklus))
         self._letzter_zyklus = jetzt
         self.befehle()
+        self._kal_pruefen(jetzt)
         e = self._einstellungen()
         try:
             self.zub.einstellen(e)
@@ -571,16 +678,20 @@ class Dienst:
         elif self.laeuft and sensor_ok:
             # Abtauen (Original nach Zeit, neu nach Kuehlleistung) hat Vorrang vor der Temperaturregelung
             abt_aktiv, abt_sperre, abt_heizen, abt_umluft = self.abtau.schritt(jetzt, t, soll_t, e['abtauen'], True)
+            # Messung der maximalen Feuchte (Hinweis 22.12.2026): Kuehlen entfeuchtet und sperrt den Befeuchter,
+            # Heizen senkt die relative Feuchte - beide ruhen, bis die Temperatur mehr als MF_SPIELRAUM vom Soll abweicht
+            mf_sperre = self.kalib.aktiv and abs(t - soll_t) <= MF_SPIELRAUM
             kuehlen, heizen = self.temp.schritt(jetzt, t, ta, soll_t, dict(pt, lernen=False) if tuer_offen else pt, modus,
-                                                gesperrt=abt_sperre)
+                                                gesperrt=abt_sperre or mf_sperre)
             if abt_aktiv:
                 heizen = abt_heizen
             r['kuehlen'], r['heizung'] = kuehlen, heizen
-            info_t = self.temp.info
+            info_t = dict(self.temp.info, feuchtemessung=True) if mf_sperre else self.temp.info
 
             # Feuchte (beim Abtauen pausiert)
             aussen_abs = abs_feuchte(ta, rha) if ta is not None and rha is not None else None
             kal = self.kalib.schritt(jetzt, rh, t)
+            self._kal_pruefen(jetzt)
             bef, abl, ent = self.feuchte.schritt(jetzt, rh, t, soll_rh, pf, modus, kuehlen or abt_aktiv, aussen_abs,
                                                  pt['lern_intervall'], kalibrierung=kal, soll_t=soll_t, aussen_t=ta,
                                                  heizbetrieb=self.temp.richtung == 'heizen' and (ta is None or ta <= soll_t - 3))

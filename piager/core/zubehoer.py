@@ -58,7 +58,8 @@ class Zubehoer:
         an = e.get('anbindung', {})
         self.mqtt.einstellen({'aktiv': an.get('mqtt_aktiv'), 'broker': (an.get('mqtt_broker') or '').strip(),
                               'port': an.get('mqtt_port', 1883), 'benutzer': an.get('mqtt_benutzer'),
-                              'passwort': an.get('mqtt_passwort'), 'praefix': an.get('mqtt_praefix')}, self.uhr)
+                              'passwort': an.get('mqtt_passwort'), 'praefix': an.get('mqtt_praefix'),
+                              'webcam': an.get('webcam_aktiv'), 'erkennung': an.get('mqtt_erkennung')}, self.uhr)
 
     def befehl(self, n, w):
         nr = int(w.get('waage', 0) or 0)

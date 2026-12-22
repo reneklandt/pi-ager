@@ -2,6 +2,17 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.2 (22.12.2026)
+- Messung der maximalen Feuchte: Kompressor und Heizung ruhen währenddessen, weil Kühlen entfeuchtet und den Befeuchter sperrt. Sie greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht. Bisher lief die Temperaturregelung normal weiter und verfälschte den Messwert nach unten
+- Startseite: Während einer Kalibrierung steht bei Temperatur und Feuchte „Soll –“, die Überschrift der Regelung zeigt „Kalibrierung läuft“
+- Kalibrierung: „Kalibrierung starten“ und „Messung starten“ sind ausgegraut, solange eine Messung oder Kalibrierung läuft, und nach dem Klick bis zum Neuladen gesperrt. Der Regeldienst lehnt einen gleichzeitigen oder doppelten Start zusätzlich ab
+- „Gelerntes zurücksetzen“ erst nach zwei Rückfragen
+- Waagen: Nullpunkt und Referenzwert lassen sich mit beliebig vielen Nachkommastellen speichern. Bisher bemängelte der Browser die drei Stellen, die Tara einträgt
+- Meldungen zeigen jetzt auch Bedienschritte und Abläufe: Regelung gestartet/gestoppt, Reifetabelle, Start, Ende und Ergebnis der Feuchtemessung, Relaistest je Gerät, Licht/UV von Hand, Waage tariert, Betriebsstunden und Gelerntes zurückgesetzt sowie geänderte Einstellungen (Kennwörter nur als „geändert“)
+- Webcam: „Neues Bild“ gibt es nur noch angemeldet, ohne Anmeldung zeigt die Startseite das letzte Bild
+- MQTT: Home Assistant richtet den Pi-Ager von selbst als Gerät ein (Autodiscovery), mit allen vorhandenen Werten und dem Webcam-Bild. Wer die Werte schon von Hand angelegt hat, stellt unter Einstellungen → MQTT auf „nur Webcam-Bild“ oder „aus“
+- MQTT: Jedes neue Webcam-Bild geht nach `<Name>/webcam/bild`
+
 ## 4.1.3-mod 1.8.1 (21.12.2026)
 - Einstellungen: Das „i“ für die Hilfe steht immer direkt hinter dem Namen des Felds, auch wenn der Name umbricht. Bisher rutschte es bei langen Namen allein in die nächste Zeile oder an den rechten Rand
 

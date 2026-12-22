@@ -3,6 +3,7 @@
 <div class="raster abstand-unten">
   {% set sk = zustand.schrankkalibrierung or {} %}{% set erg = kal_datei or sk.ergebnis or {} %}{% set kp = e.kalibrierung %}
   {% set fertig_n = (sk.fertige or [])|length %}
+  {% set mf_aktiv = zustand.kalibrierung and zustand.kalibrierung.aktiv %}
   <div class="karte breit kal-karte" id="kalibrierung" data-aktiv="{{ '1' if sk.aktiv and not sk.pausiert else '0' }}"
        data-stand="{{ sk.aktiv }}|{{ sk.pausiert }}|{{ (sk.fertige or [])|length }}|{{ sk.phase }}">
     <div class="karte-kopf"><h2>Schrank kalibrieren</h2>
@@ -75,7 +76,7 @@
       {% if sk.aktiv and not sk.pausiert %}<button data-aktion="schrankkalibrierung_pause" data-bestaetigen="Kalibrierung unterbrechen? Die Regelung übernimmt mit den Sollwerten, fertige Temperaturen bleiben erhalten.">Unterbrechen</button>{% endif %}
       {% if sk.aktiv and sk.pausiert %}<button class="haupt" data-aktion="schrankkalibrierung_weiter" data-bestaetigen="Kalibrierung fortsetzen? Die angefangene Temperatur wird wiederholt.">Fortsetzen</button>{% endif %}
       {% if sk.aktiv %}<button class="gefahr" data-aktion="schrankkalibrierung_abbruch" data-bestaetigen="Kalibrierung ganz abbrechen? Fertige Temperaturen bleiben als Ergebnis sichtbar, werden aber nicht übernommen.">Abbrechen</button>
-      {% else %}<button class="haupt" data-aktion="schrankkalibrierung_start" data-bestaetigen="Kalibrierung starten? Der Schrank fährt viele Stunden lang verschiedene Temperaturen an. Am besten ohne Ware und mit geschlossener Tür.">Kalibrierung starten</button>{% endif %}
+      {% else %}<button class="haupt" data-aktion="schrankkalibrierung_start" data-neu-laden="1"{% if mf_aktiv %} disabled title="Erst wenn die Messung der maximalen Feuchte fertig ist"{% endif %} data-bestaetigen="Kalibrierung starten? Der Schrank fährt viele Stunden lang verschiedene Temperaturen an. Am besten ohne Ware und mit geschlossener Tür.">Kalibrierung starten</button>{% endif %}
       {% if not sk.aktiv and erg.status == 'fertig' and not erg.uebernommen %}<button data-aktion="schrankkalibrierung_uebernehmen">Als Startwerte übernehmen</button>{% endif %}
       {% if not sk.aktiv and erg.uebernommen %}<button data-aktion="schrankkalibrierung_rueckgaengig" data-bestaetigen="Startwerte der Kalibrierung zurücknehmen und das vorher Gelernte wiederherstellen?">Übernahme rückgängig</button>{% endif %}
       {% if sk.aktiv or erg %}<a class="knopf" href="{{ url_for('kalibrierung_bericht', art='txt') }}">Bericht (Text)</a><a class="knopf" href="{{ url_for('kalibrierung_bericht', art='csv') }}">Tabelle (CSV)</a>{% endif %}
@@ -86,12 +87,14 @@
     <h2>Maximale Feuchte messen</h2>
     <p>Status: <b>{{ 'läuft seit %s min'|format(zustand.kalibrierung.seit_min) if zustand.kalibrierung and zustand.kalibrierung.aktiv else 'bereit' }}</b></p>
     {% if zustand.kalibrierung and zustand.kalibrierung.ergebnis %}<p class="leise">Letztes Ergebnis: {{ zustand.kalibrierung.ergebnis.status }}{% if zustand.kalibrierung.ergebnis.neu %}, {{ zustand.kalibrierung.ergebnis.feuchte }} % bei {{ zustand.kalibrierung.ergebnis.temperatur }} °C → übernommen {{ zustand.kalibrierung.ergebnis.neu }} %{% endif %}</p>{% endif %}
-    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen; Entfeuchtung ist währenddessen aus.') }}
-    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt">Messung starten</button><button data-aktion="kalibrierung_abbruch">Abbrechen</button></div>
+    {{ hilfe('Der Befeuchter läuft dauerhaft, bis die Feuchte nicht mehr steigt (30 bis 180 Minuten). Der erreichte Wert wird als „Maximal erreichbare Feuchte“ übernommen. Die Regelung muss laufen. Entfeuchtung ist währenddessen aus. Kompressor und Heizung ruhen, weil Kühlen entfeuchtet und den Befeuchter sperrt; sie greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht.') }}
+    <div class="knopfreihe"><button data-aktion="kalibrierung_start" class="haupt" data-neu-laden="1"
+        {% if mf_aktiv %} disabled title="Messung läuft bereits"{% elif sk.aktiv %} disabled title="Während der Schrank-Kalibrierung nicht möglich"{% elif not zustand.laeuft %} disabled title="Die Regelung muss laufen"{% endif %}>Messung starten</button><button data-aktion="kalibrierung_abbruch" data-neu-laden="1"{% if not mf_aktiv %} disabled{% endif %}>Abbrechen</button></div>
+    {% if sk.aktiv and not mf_aktiv %}<p class="leise klein">Während der Schrank-Kalibrierung nicht möglich.</p>{% elif not zustand.laeuft and not mf_aktiv %}<p class="leise klein">Die Regelung muss laufen.</p>{% endif %}
   </div>
   <div class="karte" id="gelerntes">
     <h2>Gelerntes zurücksetzen</h2>
     {{ hilfe('Setzt die gelernten Verschiebungen der Schaltpunkte und den Bezug der Abtauerkennung zurück, z. B. nach einem Umbau oder Wechsel des Kühlschranks.') }}
-    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes wirklich zurücksetzen?">Zurücksetzen</button></div>
+    <div class="knopfreihe"><button class="gefahr" data-aktion="gelerntes_vergessen" data-bestaetigen="Gelerntes zurücksetzen? Die gelernten Verschiebungen der Schaltpunkte und der Bezug der Abtauerkennung werden gelöscht." data-bestaetigen2="Wirklich zurücksetzen? Das lässt sich nicht rückgängig machen.">Zurücksetzen</button></div>
   </div>
 </div>

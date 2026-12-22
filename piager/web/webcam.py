@@ -160,9 +160,10 @@ def bild_zeit(ziel):
         return None
 
 
-def bild(einst, ziel, licht=None, neu=False):
+def bild(einst, ziel, licht=None, neu=False, aufnehmen=True):
     """einst: Einstellungen „anbindung“; licht: Funktion ohne Argumente, die bei Bedarf das Licht einschaltet;
-    neu: neues Bild aufnehmen (sonst das zuletzt gespeicherte zeigen)"""
+    neu: neues Bild aufnehmen (sonst das zuletzt gespeicherte zeigen);
+    aufnehmen: False = nur das gespeicherte Bild zeigen, nie aufnehmen (nicht angemeldet)"""
     if os.environ.get('PIAGER_HARDWARE') == 'sim':
         return _platzhalter('Simulation', 'hier erscheint das Bild der Webcam')
     art = einst.get('webcam_art') or 'usb'
@@ -172,6 +173,8 @@ def bild(einst, ziel, licht=None, neu=False):
         alt = bild_zeit(ziel)
         if alt and not neu:
             return _senden(ziel)              # letztes Bild bleibt stehen
+        if not aufnehmen:
+            return _senden(ziel) if alt else _platzhalter('Noch kein Bild', 'Aufnehmen nach dem Anmelden')
         if not alt or time.time() - alt >= 5:
             if licht:
                 try:

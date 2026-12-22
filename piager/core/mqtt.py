@@ -4,17 +4,87 @@ MQTT wie im Original (pi_ager_cl_mqtt.py): alle 5 s verbinden, unter <hostname>/
 veroeffentlichen und wieder trennen. Gleiche Schluessel und Werte wie das Original, damit
 bestehende Auswertungen (Home Assistant, Node-RED) weiterlaufen.
 
+Ist eine Webcam eingeschaltet, geht jedes neue Bild (webcam.jpg) nach <name>/webcam/bild.
+Home-Assistant-Erkennung (MQTT Discovery, homeassistant/<art>/<name>_<schluessel>/config): alle vorhandenen Werte
+und das Bild erscheinen dort von selbst als ein Geraet. Einstellung mqtt_erkennung: alles, bild oder aus.
+
 Laeuft in einem eigenen Faden des Regeldienstes; ein nicht erreichbarer Broker stoert die Regelung nie.
 """
+import json
 import logging
+import os
+import re
 import socket
 import threading
+import time
+
+from . import pfade
 
 log = logging.getLogger('piager.mqtt')
 GERAET_SCHLUESSEL = (('heizung', 'status_heater'), ('kuehlen', 'status_cooling_compressor'),
                      ('befeuchter', 'status_humidifier'), ('abluft', 'status_exhaust_air'),
                      ('umluft', 'status_circulating_air'), ('uv', 'status_uv'), ('licht', 'status_light'),
                      ('entfeuchter', 'status_dehumidifier'))
+
+# Home-Assistant-Erkennung: Schluessel -> (Art, Name, Zusatz)
+_TEMP = {'device_class': 'temperature', 'unit_of_measurement': '°C', 'state_class': 'measurement'}
+_FEUCHTE = {'device_class': 'humidity', 'unit_of_measurement': '%', 'state_class': 'measurement'}
+_ABS = {'unit_of_measurement': 'g/m³', 'state_class': 'measurement', 'icon': 'mdi:water'}
+_GEWICHT = {'device_class': 'weight', 'unit_of_measurement': 'g', 'state_class': 'measurement'}
+_AN = {'payload_on': '1', 'payload_off': '0'}
+_LAEUFT = dict(_AN, device_class='running')
+ENTITAETEN = {
+    'status_piager': ('binary_sensor', 'Regelung', _LAEUFT),
+    'temperature_avg': ('sensor', 'Temperatur', _TEMP),
+    'humidity_avg': ('sensor', 'Luftfeuchte', _FEUCHTE),
+    'humidity_abs_avg': ('sensor', 'Absolute Feuchte', _ABS),
+    'sensor_extern_temperature': ('sensor', 'Temperatur außen', _TEMP),
+    'sensor_extern_humidity': ('sensor', 'Luftfeuchte außen', _FEUCHTE),
+    'sensor_extern_humidity_abs': ('sensor', 'Absolute Feuchte außen', _ABS),
+    'temperature_mean': ('sensor', 'Temperatur Mittel', _TEMP),
+    'humidity_mean': ('sensor', 'Luftfeuchte Mittel', _FEUCHTE),
+    'humidity_abs_mean': ('sensor', 'Absolute Feuchte Mittel', _ABS),
+    **{f'temperature_meat{i}': ('sensor', f'Fleischfühler {i}', _TEMP) for i in range(1, 5)},
+    'scale1': ('sensor', 'Waage 1', _GEWICHT), 'scale2': ('sensor', 'Waage 2', _GEWICHT),
+    'status_heater': ('binary_sensor', 'Heizung', _LAEUFT),
+    'status_cooling_compressor': ('binary_sensor', 'Kompressor', _LAEUFT),
+    'status_humidifier': ('binary_sensor', 'Befeuchter', _LAEUFT),
+    'status_dehumidifier': ('binary_sensor', 'Entfeuchter', _LAEUFT),
+    'status_exhaust_air': ('binary_sensor', 'Abluft', _LAEUFT),
+    'status_circulating_air': ('binary_sensor', 'Umluft', _LAEUFT),
+    'status_uv': ('binary_sensor', 'UV', _LAEUFT),
+    'status_light': ('binary_sensor', 'Licht', dict(_AN, device_class='light')),
+    'power_monitor_state': ('binary_sensor', 'Netzspannung', {'device_class': 'power', 'payload_on': 'powergood',
+                                                              'payload_off': 'powerfail'}),
+    'UPS_battery_state': ('binary_sensor', 'USV-Akku', {'device_class': 'battery', 'payload_on': 'low',
+                                                       'payload_off': 'ok'}),
+    'compressor_duty': ('sensor', 'Kompressor Laufzeitanteil', {'unit_of_measurement': '%', 'state_class': 'measurement',
+                                                               'icon': 'mdi:percent'}),
+    'compressor_cycles': ('sensor', 'Kompressor Zyklen', {'state_class': 'measurement', 'icon': 'mdi:counter'}),
+    'compressor_last_run': ('sensor', 'Kompressor letzter Lauf', {'device_class': 'duration',
+                                                                  'unit_of_measurement': 'min'}),
+    'event': ('sensor', 'Meldungen', {'icon': 'mdi:message-alert'}),
+}
+
+
+def erkennung(praefix, werte, einst):
+    """{Thema: Inhalt} fuer Home Assistant; leerer Inhalt entfernt eine frueher angelegte Entitaet"""
+    art_e = einst.get('erkennung') or 'aus'
+    kennung = re.sub(r'[^A-Za-z0-9_-]', '_', praefix)
+    geraet = {'identifiers': [f'piager_{kennung}'], 'name': 'Pi-Ager', 'manufacturer': 'Pi-Ager'}
+    aus = {}
+    for k, (art, name, zusatz) in ENTITAETEN.items():
+        thema = f'homeassistant/{art}/{kennung}_{k}/config'
+        if art_e != 'alles':
+            aus[thema] = ''
+        elif werte.get(k) is not None:                 # nur was es an diesem Pi-Ager gibt
+            aus[thema] = json.dumps(dict(zusatz, name=name, unique_id=f'{kennung}_{k}', device=geraet,
+                                         state_topic=f'{praefix}/status/{k}', expire_after=60), ensure_ascii=False)
+    bild = einst.get('webcam') and art_e in ('alles', 'bild')
+    aus[f'homeassistant/image/{kennung}_webcam/config'] = json.dumps(
+        {'name': 'Webcam', 'unique_id': f'{kennung}_webcam', 'image_topic': f'{praefix}/webcam/bild',
+         'content_type': 'image/jpeg', 'icon': 'mdi:webcam', 'device': geraet}, ensure_ascii=False) if bild else ''
+    return aus
 
 
 def nachrichten(z):
@@ -63,6 +133,8 @@ class Mqtt:
         self.einst = {}
         self.zustand = None
         self.status = {'verbunden': None, 'fehler': None, 'zeit': None}
+        self._erkannt = (None, {})                 # ((Broker, Name), {Thema: gesendete Erkennung})
+        self._webcam_gesendet = None               # (Broker, Name, Bildzeit) des zuletzt gesendeten Bilds
         self._stop = threading.Event()
         self._faden = None
         self._lock = threading.Lock()
@@ -103,7 +175,48 @@ class Mqtt:
                 continue
             client.publish(f'{praefix}/status/{k}', str(v), qos=0, retain=False)
         client.loop(timeout=1.0)
-        client.disconnect()
+        try:
+            self._erkennung_senden(client, praefix, werte)
+            self._webcam_senden(client, praefix)
+        finally:
+            client.disconnect()
+
+    @staticmethod
+    def _abwarten(client, offen, was):
+        ende = time.monotonic() + 20
+        while not all(i.is_published() for i in offen):
+            if time.monotonic() > ende:
+                raise TimeoutError(f'{was} nicht bestätigt')
+            client.loop(timeout=0.5)
+
+    def _erkennung_senden(self, client, praefix, werte):
+        """Home-Assistant-Erkennung (retain): Einträge nur bei Änderung senden, nicht gewünschte entfernen"""
+        if not self.einst.get('erkennung'):            # nicht eingerichtet: nichts anlegen, nichts entfernen
+            return
+        ziel = (self.einst.get('broker'), praefix)
+        if self._erkannt[0] != ziel:
+            self._erkannt = (ziel, {})
+        neu = {t: d for t, d in erkennung(praefix, werte, self.einst).items() if self._erkannt[1].get(t) != d}
+        if not neu:
+            return
+        self._abwarten(client, [client.publish(t, d, qos=1, retain=True) for t, d in neu.items()], 'Erkennung')
+        self._erkannt[1].update(neu)
+
+    def _webcam_senden(self, client, praefix):
+        """Neues Webcam-Bild (retain) senden, jedes Bild nur einmal"""
+        if not self.einst.get('webcam'):
+            return
+        datei = os.path.join(pfade.var(), 'webcam.jpg')
+        try:
+            stand = (self.einst.get('broker'), praefix, os.path.getmtime(datei))
+            if stand == self._webcam_gesendet:
+                return
+            with open(datei, 'rb') as f:
+                daten = f.read()
+        except OSError:                                # noch kein Bild aufgenommen
+            return
+        self._abwarten(client, [client.publish(f'{praefix}/webcam/bild', daten, qos=1, retain=True)], 'Webcam-Bild')
+        self._webcam_gesendet = stand
 
     def _laufen(self):
         while not self._stop.is_set():

@@ -2,7 +2,8 @@
 """
 Messung der maximal erreichbaren Schrankfeuchte.
 
-Der Befeuchter laeuft dauerhaft (Entfeuchtung aus, Temperaturregelung normal), bis die Feuchte
+Der Befeuchter laeuft dauerhaft (Entfeuchtung aus; Kompressor und Heizung ruhen, solange die Temperatur
+hoechstens 2 °C vom Soll abweicht - dienst.MF_SPIELRAUM), bis die Feuchte
 nicht mehr steigt: Mittelwert der letzten 15 min um < 0,5 % gestiegen und Schwankung <= 3 %.
 Mindestens 30, hoechstens 180 min. Der Plateauwert wird als feuchte.saettigung uebernommen.
 """

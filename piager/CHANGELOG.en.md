@@ -2,6 +2,17 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.2 (22.12.2026)
+- Maximum humidity measurement: compressor and heater rest meanwhile, because cooling dehumidifies and locks out the humidifier. They only step in if the temperature deviates from the setpoint by more than 2 °C. Previously temperature control continued normally and pushed the measured value down
+- Overview: during a calibration temperature and humidity show “Setpoint –”, the control heading shows “Calibration running”
+- Calibration: “Start calibration” and “Start measurement” are greyed out while a measurement or calibration is running, and locked after a click until the page reloads. The control service also rejects simultaneous or repeated starts
+- “Reset learned values” only after two confirmations
+- Scales: zero point and reference value can be saved with any number of decimals. Previously the browser rejected the three decimals written by tare
+- Messages now also show operating steps and sequences: control started/stopped, curing schedule, start, end and result of the humidity measurement, relay test per device, light/UV by hand, scale tared, operating hours and learned values reset, and changed settings (passwords only as “changed”)
+- Webcam: “New picture” is only available when logged in; without login the overview shows the last picture
+- MQTT: Home Assistant sets up the Pi-Ager as a device automatically (autodiscovery), with all available values and the webcam picture. If you already created the values by hand, choose “webcam picture only” or “off” under Settings → MQTT
+- MQTT: every new webcam picture goes to `<Name>/webcam/bild`
+
 ## 4.1.3-mod 1.8.1 (21.12.2026)
 - Settings: the help “i” always sits right after the field name, even when the name wraps. So far it slipped onto its own line or to the right edge for long names
 

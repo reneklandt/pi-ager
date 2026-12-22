@@ -26,7 +26,7 @@ class Feld:
     hilfe: str = ''
     min: Optional[float] = None
     max: Optional[float] = None
-    schritt: Optional[float] = None
+    schritt: Optional[object] = None    # Zahl oder 'any' (beliebig viele Nachkommastellen, z. B. Waage)
     einheit: str = ''
     auswahl: tuple = ()           # ((wert, text), ...) bei typ 'choice'
     legacy: Optional[str] = None  # Schluessel in der alten Tabelle config
@@ -466,10 +466,10 @@ GRUPPEN = (
                     hilfe='Gewicht der Ware beim Einhängen. Daraus der Gewichtsverlust in % (Original: Abnahme). '
                           '0 = keine Berechnung.'),
                Feld(f'waage{nr}_referenz', 'float', 1.0, f'Waage {nr}: Referenzwert', min=-1e7, max=1e7, experte=True,
-                    legacy=f'@scale{nr}',
+                    schritt='any', legacy=f'@scale{nr}',
                     hilfe='Rohwert je Gramm. Wird beim Kalibrieren ermittelt, von Hand nur bei bekanntem Wert ändern.'),
                Feld(f'waage{nr}_nullpunkt', 'float', 0.0, f'Waage {nr}: Nullpunkt', min=-1e9, max=1e9, experte=True,
-                    legacy=f'@scale{nr}', hilfe='Wird mit Tara gesetzt.'),
+                    schritt='any', legacy=f'@scale{nr}', hilfe='Wird mit Tara gesetzt.'),
                Feld(f'waage{nr}_messungen', 'int', 20, f'Waage {nr}: Messungen für den Mittelwert', min=3, max=100,
                     experte=True, legacy=f'@scale{nr}',
                     hilfe='Gefiltert wird über so viele Werte (größter und kleinster weg, nur Werte innerhalb einer '
@@ -482,13 +482,19 @@ GRUPPEN = (
            (
                Feld('mqtt_aktiv', 'bool', False, 'MQTT senden', legacy='@mqtt',
                     hilfe='Alle 5 s alle Werte an einen MQTT-Broker (z. B. Home Assistant), Themen wie im Original: '
-                          '<Name>/status/temperature_avg, …/status_cooling_compressor, …/scale1 usw.'),
+                          '<Name>/status/temperature_avg, …/status_cooling_compressor, …/scale1 usw. Bei eingeschalteter Webcam '
+                          'geht jedes neue Bild nach <Name>/webcam/bild.'),
                Feld('mqtt_broker', 'str', '', 'MQTT: Broker', legacy='@mqtt',
                     hilfe='Name oder Adresse des Brokers.'),
                Feld('mqtt_port', 'int', 1883, 'MQTT: Port', min=1, max=65535, legacy='@mqtt'),
                Feld('mqtt_benutzer', 'str', '', 'MQTT: Benutzer', legacy='@mqtt'),
                Feld('mqtt_passwort', 'secret', '', 'MQTT: Passwort', legacy='@mqtt',
                     hilfe='Leer lassen = unverändert.'),
+               Feld('mqtt_erkennung', 'choice', 'alles', 'MQTT: Home Assistant automatisch einrichten',
+                    auswahl=(('alles', 'alle Werte und Webcam-Bild'), ('bild', 'nur Webcam-Bild'), ('aus', 'aus')),
+                    hilfe='Legt den Pi-Ager in Home Assistant von selbst als Gerät an (MQTT Discovery), ohne '
+                          'Eintrag in der configuration.yaml. „Nur Webcam-Bild“ passt, wenn die Werte dort schon '
+                          'von Hand eingerichtet sind. Umstellen entfernt nicht mehr gewünschte Einträge wieder.'),
                Feld('mqtt_praefix', 'str', '', 'MQTT: Name vor /status', experte=True,
                     hilfe='Leer = Rechnername wie im Original (z. B. pi-ager/status/…).'),
                Feld('webcam_aktiv', 'bool', False, 'Webcam',
@@ -763,7 +769,8 @@ _LAYOUT = {
                      'waage2_gain')),
     ),
     'anbindung': (
-        ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_praefix')),
+        ('MQTT', ('mqtt_aktiv', 'mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort', 'mqtt_erkennung',
+                  'mqtt_praefix')),
         ('Nextion-Display', ('display_aktiv', 'display_typ', 'display_werte', 'display_warnen', 'display_hell',
                              'display_nacht_hell', 'display_nacht_von', 'display_nacht_bis', 'display_schlaf',
                              'display_qr')),
@@ -809,7 +816,7 @@ _WENN = {
     'waagen': {f'waage{n}_{k}': f'waage{n}_aktiv' for n in (1, 2)
                for k in ('startgewicht', 'referenz', 'nullpunkt', 'messungen', 'gain')},
     'anbindung': {**{k: 'mqtt_aktiv' for k in ('mqtt_broker', 'mqtt_port', 'mqtt_benutzer', 'mqtt_passwort',
-                                               'mqtt_praefix')},
+                                               'mqtt_erkennung', 'mqtt_praefix')},
                   'display_typ': 'display_aktiv', 'display_werte': 'display_aktiv', 'display_warnen': 'display_aktiv',
                   'display_hell': 'display_aktiv', 'display_nacht_hell': 'display_aktiv',
                   'display_nacht_von': 'display_aktiv', 'display_nacht_bis': 'display_aktiv',

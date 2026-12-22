@@ -41,7 +41,9 @@ MELDUNGEN = {'sensor': 'Sensor', 'netz': 'Netz', 'akku': 'USV-Akku', 'tuer': 'T�
              'tabelle_abweichung': 'Abweichung Reifetabelle', 'schalter': 'Schalter', 'wartung': 'Wartung',
              'kalibrierung': 'Kalibrierung', 'kuehler_an': 'Kühlung (Strom)', 'kuehler_aus': 'Kompressor (Strom)',
              'schaltzustand': 'Schaltzustand',
-             'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher'}
+             'notbetrieb': 'Notbetrieb', 'sensor_aussen': 'Außensensor', 'fehler': 'Fehler', 'speicher': 'Speicher',
+             'betrieb': 'Betrieb', 'einstellungen': 'Einstellungen', 'relaistest': 'Relaistest',
+             'handbetrieb': 'Handbetrieb', 'waage': 'Waage'}
 # Bedienelemente auf den Einstellungsseiten, die die Suche zusätzlich zu den Feldern findet: (seite, sprung, text)
 WERKZEUGE = (('betrieb', '', 'Regelung starten'), ('betrieb', '', 'Regelung stoppen'),
              ('betrieb', '', 'Reifetabelle starten'), ('licht', '', 'Licht und UV schalten'),
@@ -1062,7 +1064,9 @@ def erzeugen():
         sprache_waehlen()
         e = store.laden()
         licht = lambda: webcam.licht_fuer_bild(e['licht'], an, austausch.zustand_lesen, austausch.befehl_senden)
-        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'), licht=licht, neu=request.args.get('neu') == '1')
+        # aufnehmen (und Licht einschalten) nur angemeldet, sonst das letzte Bild (Wunsch 22.12.2026)
+        return webcam.bild(an, os.path.join(store_var(), 'webcam.jpg'), licht=licht, neu=request.args.get('neu') == '1',
+                           aufnehmen=bool(angemeldet()))
 
     @app.route('/api/kameras')
     @login_noetig

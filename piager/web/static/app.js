@@ -24,11 +24,15 @@ function meldung(text, fehler) {
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-aktion]');
   if (!b) return;
+  if (b.disabled) return;
   if (b.dataset.bestaetigen && !confirm(b.dataset.bestaetigen)) return;
+  if (b.dataset.bestaetigen2 && !confirm(b.dataset.bestaetigen2)) return;   // zweite Rueckfrage
   b.disabled = true;
   const r = await sende('/aktion/' + b.dataset.aktion, b.dataset.werte ? JSON.parse(b.dataset.werte) : {});
-  b.disabled = false;
   if (r) meldung(r.ok ? T('Befehl gesendet: {was}', {was: b.textContent.trim()}) : T('Fehler'), !r.ok);
+  // Start/Abbruch von Messungen: Knopf bleibt gesperrt, die Seite zeigt nach dem naechsten Regeltakt den neuen Stand
+  if (r && r.ok && b.dataset.neuLaden) { setTimeout(() => location.reload(), 6000); return; }
+  b.disabled = false;
   if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => waageNeu(b.dataset.werte ? JSON.parse(b.dataset.werte).waage : 0), 2500);
 });
 
