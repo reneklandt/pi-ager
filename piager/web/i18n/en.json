@@ -1,5 +1,12 @@
 {
 "texte": {
+"Gemessen am": "Measured on",
+"Höchster Wert": "Highest value",
+"Mittel der letzten 15 min": "Average of the last 15 min",
+"Übernommen als Sättigung": "Applied as saturation",
+"(Zeitgrenze erreicht)": "(time limit reached)",
+"Noch nicht gemessen": "Not measured yet",
+"Letzte Messung abgebrochen:": "Last measurement cancelled:",
 "MiThermometer innen (Name oder MAC)": "MiThermometer inside (name or MAC)",
 "MiThermometer außen (Name oder MAC)": "MiThermometer outside (name or MAC)",
 "Name des Sensors im Schrank, z. B. ATC_C4C134, oder seine MAC A4:C1:38:… Alles Weitere wie beim MiThermometer außen. „Geräte suchen“ weiter unten zeigt Sensoren in Reichweite.": "Name of the sensor in the cabinet, e.g. ATC_C4C134, or its MAC A4:C1:38:… Everything else as for the MiThermometer outside. “Search devices” further down shows sensors in range.",

@@ -6,18 +6,45 @@ Der Befeuchter laeuft dauerhaft (Entfeuchtung aus; Kompressor und Heizung ruhen,
 hoechstens 2 °C vom Soll abweicht - dienst.MF_SPIELRAUM), bis die Feuchte
 nicht mehr steigt: Mittelwert der letzten 15 min um < 0,5 % gestiegen und Schwankung <= 3 %.
 Mindestens 30, hoechstens 180 min. Der Plateauwert wird als feuchte.saettigung uebernommen.
+Das letzte fertige Ergebnis steht dauerhaft in feuchtemessung.json (Anzeige mit Datum, auch nach einem Neustart).
 """
+import json
+import logging
 import os
 
 from ..settings import store
+from . import pfade
+
+log = logging.getLogger('piager.kalibrierung')
 
 TEMPO = max(1.0, float(os.environ.get('PIAGER_TEMPO', '1') or 1))
 FENSTER, MINDEST, HOECHST = 15 * 60, 30 * 60, 180 * 60
 ANSTIEG, STREUUNG = 0.5, 3.0
 
 
+def letzte_lesen():
+    """letztes fertiges Ergebnis oder None"""
+    try:
+        with open(os.path.join(pfade.var(), 'feuchtemessung.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) and d.get('ende') and d.get('feuchte') is not None else None
+    except (OSError, ValueError):
+        return None
+
+
+def letzte_schreiben(ergebnis):
+    try:
+        pfad = pfade.datei(pfade.var(), 'feuchtemessung.json')
+        with open(pfad + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(ergebnis, f)
+        os.replace(pfad + '.tmp', pfad)
+    except OSError as e:
+        log.warning('Ergebnis der Feuchtemessung nicht gespeichert: %s', e)
+
+
 class Kalibrierung:
     def __init__(self):
+        self.letzte = letzte_lesen()
         self.aktiv = False
         self.start = 0.0
         self.proben = []
@@ -64,8 +91,10 @@ class Kalibrierung:
         self.aktiv = False
         self.ergebnis = {'status': status, 'feuchte': round(rh, 1), 'hoechst': round(max(rh, self.hoechst or 0), 1), 'temperatur': round(t, 1), 'alt': alt, 'neu': neu,
                          'ende': jetzt, 'start': self.start}
+        self.letzte = self.ergebnis
+        letzte_schreiben(self.ergebnis)
         return False
 
     def info(self, jetzt):
         return {'aktiv': self.aktiv, 'seit_min': round((jetzt - self.start) / 60) if self.aktiv else None,
-                'ergebnis': self.ergebnis}
+                'ergebnis': self.ergebnis, 'letzte': self.letzte}

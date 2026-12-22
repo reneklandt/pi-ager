@@ -71,6 +71,15 @@ class KnoepfeSeiteTest(unittest.TestCase):
         self.assertIn('bestaetigen2', js)
         self.assertIn('neuLaden', js)
 
+    def test_letzte_feuchtemessung_mit_datum(self):
+        z = {'laeuft': True, 'kalibrierung': {'aktiv': False, 'ergebnis': None, 'letzte': {
+            'status': 'fertig', 'hoechst': 96.9, 'feuchte': 96.7, 'temperatur': 4.6, 'neu': 97, 'ende': 1797931375.0}}}
+        self.knopf(z, 'kalibrierung_start')
+        seite = self.c.get('/einstellungen/kalibrierung').get_data(as_text=True)
+        teil = seite[seite.index('id="mf-letzte"'):][:900]
+        for t in ('22.12.2026', '96,9 %', '96,7 % bei 4,6 °C', '97 %'):
+            self.assertIn(t, teil)
+
     def test_waage_nullpunkt_mit_drei_nachkommastellen(self):
         # Wunsch 22.12.2026: Tara speichert 3 Nachkommastellen, der Browser liess wegen step=0.1 nur eine zu
         from piager.settings import schema, store

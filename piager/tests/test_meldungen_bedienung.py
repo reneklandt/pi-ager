@@ -69,7 +69,12 @@ class MeldungenBedienungTest(unittest.TestCase):
         self.assertEqual(len(t), 1, self.texte('kalibrierung'))
         self.assertIn('höchster Wert 91.9 %, Mittel zum Schluss 91.4 % bei 3.2 °C', t[0])
         self.assertIn('Sättigung', t[0])
-        self.assertTrue(kalibrierung)
+        # bleibt mit Datum erhalten, auch nach einem Neustart des Dienstes und nach einem Abbruch
+        neu = kalibrierung.Kalibrierung()
+        self.assertEqual((neu.letzte['hoechst'], neu.letzte['feuchte'], neu.letzte['ende']), (91.9, 91.4, k.ergebnis['ende']))
+        neu.starten(1)
+        neu.abbrechen(2)
+        self.assertEqual(neu.info(3)['letzte']['hoechst'], 91.9)
 
     def test_relaistest_ein_eintrag_beim_verlaengern(self):
         for _ in range(3):

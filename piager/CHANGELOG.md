@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.6 (22.12.2026)
+- Maximale Feuchte messen: Das letzte Ergebnis bleibt dauerhaft auf der Seite stehen, mit Datum und Uhrzeit, höchstem Wert, Mittelwert, Temperatur und übernommener Sättigung. Bisher war es nach einem Neustart weg
+
 ## 4.1.3-mod 1.8.5 (22.12.2026)
 - Messung der maximalen Feuchte: Meldung und Seite nennen jetzt den höchsten gemessenen Wert und den Mittelwert der letzten 15 Minuten getrennt. Bisher stand der Mittelwert dort als „höchstens“
 

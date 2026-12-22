@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.6 (22.12.2026)
+- Measure maximum humidity: the last result stays on the page permanently, with date and time, highest value, average, temperature and applied saturation. Previously it was gone after a restart
+
 ## 4.1.3-mod 1.8.5 (22.12.2026)
 - Maximum humidity measurement: message and page now state the highest measured value and the average of the last 15 minutes separately. Previously the average was labelled “at most”
 
