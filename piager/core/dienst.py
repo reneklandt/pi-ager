@@ -332,7 +332,8 @@ class Dienst:
         else:
             dauer = (erg['ende'] - erg['start']) / 60
             text = (f"Messung der maximalen Feuchte {'beendet (Zeitgrenze)' if erg['status'] == 'zeitlimit' else 'fertig'}"
-                    f" nach {dauer:.0f} min: höchstens {erg['feuchte']:g} % bei {erg['temperatur']:g} °C"
+                    f" nach {dauer:.0f} min: höchster Wert {erg['hoechst']:g} %, Mittel zum Schluss "
+                    f"{erg['feuchte']:g} % bei {erg['temperatur']:g} °C"
                     f" – Sättigung {erg['alt']} → {erg['neu']} %")
         self._ereignis(jetzt, 'kalibrierung', text)
         self.benachrichtigen('kalibrierung', text)

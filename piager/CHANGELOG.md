@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.5 (22.12.2026)
+- Messung der maximalen Feuchte: Meldung und Seite nennen jetzt den höchsten gemessenen Wert und den Mittelwert der letzten 15 Minuten getrennt. Bisher stand der Mittelwert dort als „höchstens“
+
 ## 4.1.3-mod 1.8.4 (22.12.2026)
 - Home Assistant: Knopf „Neues Webcam-Bild“. Er schickt per MQTT einen Befehl an `<Name>/webcam/neu`, der Pi-Ager schaltet kurz das Licht ein, nimmt ein Bild auf und sendet es zurück. Nur mit eingeschalteter Webcam und wenn Home Assistant automatisch eingerichtet wird
 - Gesperrte Knöpfe sind sichtbar ausgegraut, in jedem Layout. Bisher waren „Kalibrierung starten“ und „Messung starten“ zwar gesperrt, sahen aber aus wie immer. Eine schon geöffnete Seite zieht jetzt innerhalb von 5 Sekunden mit

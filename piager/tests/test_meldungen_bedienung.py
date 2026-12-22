@@ -62,11 +62,12 @@ class MeldungenBedienungTest(unittest.TestCase):
         self.austausch.befehl_senden('kalibrierung_start')
         self.lauf()
         k = self.d.kalib
+        k.hoechst = 91.9
         k._fertig(self.d.uhr(), 91.4, 3.2, 'fertig')
         self.lauf(2)
         t = [x for x in self.texte('kalibrierung') if 'fertig' in x]
         self.assertEqual(len(t), 1, self.texte('kalibrierung'))
-        self.assertIn('höchstens 91.4 % bei 3.2 °C', t[0])
+        self.assertIn('höchster Wert 91.9 %, Mittel zum Schluss 91.4 % bei 3.2 °C', t[0])
         self.assertIn('Sättigung', t[0])
         self.assertTrue(kalibrierung)
 

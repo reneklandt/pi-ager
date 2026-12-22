@@ -21,10 +21,12 @@ class Kalibrierung:
         self.aktiv = False
         self.start = 0.0
         self.proben = []
+        self.hoechst = None         # hoechster Einzelwert der Messung
         self.ergebnis = None        # dict nach Ende
 
     def starten(self, jetzt):
         self.aktiv, self.start, self.proben, self.ergebnis = True, jetzt, [], None
+        self.hoechst = None
 
     def abbrechen(self, jetzt, grund='abgebrochen'):
         if self.aktiv:
@@ -38,6 +40,7 @@ class Kalibrierung:
         if rh is None or t is None:
             return True
         self.proben.append((jetzt, rh, t))
+        self.hoechst = rh if self.hoechst is None else max(self.hoechst, rh)
         self.proben = [p for p in self.proben if p[0] >= jetzt - 2 * FENSTER - 60]
         letzte = [p for p in self.proben if p[0] >= jetzt - FENSTER]
         davor = [p for p in self.proben if jetzt - 2 * FENSTER <= p[0] < jetzt - FENSTER]
@@ -59,7 +62,7 @@ class Kalibrierung:
         neu = int(min(100, max(50, round(rh))))
         store.aendern({'feuchte': {'saettigung': neu}})
         self.aktiv = False
-        self.ergebnis = {'status': status, 'feuchte': round(rh, 1), 'temperatur': round(t, 1), 'alt': alt, 'neu': neu,
+        self.ergebnis = {'status': status, 'feuchte': round(rh, 1), 'hoechst': round(max(rh, self.hoechst or 0), 1), 'temperatur': round(t, 1), 'alt': alt, 'neu': neu,
                          'ende': jetzt, 'start': self.start}
         return False
 

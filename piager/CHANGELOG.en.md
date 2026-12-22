@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.5 (22.12.2026)
+- Maximum humidity measurement: message and page now state the highest measured value and the average of the last 15 minutes separately. Previously the average was labelled “at most”
+
 ## 4.1.3-mod 1.8.4 (22.12.2026)
 - Home Assistant: button “Neues Webcam-Bild” (new webcam picture). It sends a command to `<Name>/webcam/neu` via MQTT; the Pi-Ager briefly switches on the light, takes a picture and sends it back. Only with the webcam enabled and Home Assistant being set up automatically
 - Locked buttons are visibly greyed out in every layout. Previously “Start calibration” and “Start measurement” were locked but looked as usual. A page that is already open now follows within 5 seconds

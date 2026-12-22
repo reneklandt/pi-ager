@@ -1527,6 +1527,10 @@
 ", {n} versions"
 ],
 [
+", höchster Wert (?P<h>[\\d,.]+) %, Mittel zum Schluss (?P<a>[\\d,.]+) % bei (?P<b>[\\d,.]+) °C → übernommen (?P<c>[\\d,.]+) %",
+", highest value {h} %, average at the end {a} % at {b} °C → applied {c} %"
+],
+[
 ", (?P<a>[\\d,.]+) % bei (?P<b>[\\d,.]+) °C → übernommen (?P<c>[\\d,.]+) %",
 ", {a} % at {b} °C → applied {c} %"
 ],
