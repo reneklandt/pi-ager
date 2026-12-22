@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.8 (22.12.2026)
+- Cabinet calibration: if the cabinet holds a temperature by itself because it is almost equally warm outside, this step ends early (everything off for one hour, and no switching foreseeable from the outside temperature or the trend). The humidifier test is still done first. Messages, log and table show “holds by itself”. Previously the Pi-Ager waited there up to the maximum duration (4 hours) for cooling cycles that never come
+- Cabinet calibration: for such steps a single run-on from approaching is no longer applied as a start value, because it is larger than during normal cycling
+
 ## 4.1.3-mod 1.8.7 (22.12.2026)
 - Cabinet calibration: if the cabinet makes no further progress while approaching a temperature (less than 0.5 °C in 30 minutes, after 45 minutes at the earliest), it moves on to the next reachable temperature by itself. Further temperatures that the same device cannot reach either are skipped right away. This is shown in the messages, the log and as “not reachable” in the table; it does not affect the start values. Previously the Pi-Ager waited up to the maximum duration (4 hours) per temperature
 

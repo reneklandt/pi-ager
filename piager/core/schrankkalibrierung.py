@@ -16,6 +16,8 @@ Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, N
 Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
 Kommt der Schrank beim Anfahren nicht mehr weiter (Heizung oder Kompressor schaffen die Temperatur nicht), geht es
 von selbst mit der naechsten erreichbaren Temperatur weiter; die Stufe steht als "nicht erreichbar" im Ergebnis.
+Haelt der Schrank eine Temperatur ohne Geraet (aussen fast gleich warm), gibt es nichts zu takten: Die Stufe endet
+vorzeitig als "hält von selbst", der Befeuchtertest wird vorher noch gemacht.
 
 Die Ergebnisse werden Startwerte der lernenden Regelung (temperatur.gelernt je Aussentemperatur-Stufe,
 feuchte.gelernt je Solltemperatur-Stufe). Die Werte davor werden aufgehoben und lassen sich zuruecksetzen.
@@ -51,6 +53,9 @@ STILLSTAND_AB = 2700  # s: fruehestens so lange nach Beginn des Anfahrens gilt e
 STILLSTAND_T = 0.5    # °C: weniger Fortschritt zum Ziel in ANFAHR_TREND ...
 STILLSTAND_REST = 3600    # s: ... und bei dieser Rate laenger als das bis zum Ziel
 NICHT_ERREICHBAR = 'nicht erreichbar'
+RUHE_FENSTER = 3600   # s: so lange muss beim Halten alles aus sein, bevor "hält von selbst" geprueft wird
+RUHE_REST = 10800     # s: ... und so lange braeuchte es bei dieser Rate noch bis zum naechsten Schalten
+HAELT = 'hält von selbst'
 PROTOKOLL_MAX = 400
 AUTO_WEITER = ('Sensor ausgefallen', 'Neustart', 'Netzausfall')    # Pausen, nach denen es von selbst weitergeht
 
@@ -330,6 +335,7 @@ class SchrankKalibrierung:
         self._bef = None
         self._verlauf = []                # (zeit, t) der letzten WECHSEL_TREND Sekunden
         self._anf_verlauf = []            # (zeit, t) der letzten ANFAHR_TREND Sekunden beim Anfahren
+        self._ruhe = []                   # (zeit, t) beim Halten, seit alles aus ist (hoechstens RUHE_FENSTER)
         self._nach_wechsel = False
         self._verlaengert = False
 
@@ -391,6 +397,7 @@ class SchrankKalibrierung:
         if tuer:
             self._stoerung = True
             self._anf_verlauf = []        # offene Tuer: Stillstand beim Anfahren neu beurteilen
+            self._ruhe = []
         z, ein, aus = self._band()
         if ta is not None and self.phase != 'heiztest':
             self._s['ta'] = (self._s['ta'] + [ta])[-200:]
@@ -602,13 +609,43 @@ class SchrankKalibrierung:
             self._beob = (f'{g}_aus', jetzt, t, aus if g == 'kuehlen' else ein)
             self._stoerung = False
         n = self.p['zyklen']
-        if len(s['nach_aus']) >= n and len(s['nach_ein']) >= n and not self._laeuft(g) and self._beob is None:
+        fertig = len(s['nach_aus']) >= n and len(s['nach_ein']) >= n and not self._laeuft(g) and self._beob is None
+        if not fertig and self._haelt_von_selbst(jetzt, t, ein, aus):
+            s['haelt'] = fertig = True
+            text = f"{s['soll']:g} °C hält der Schrank von selbst (Schrank {t:.1f} °C"
+            text += f", außen {s['ta'][-1]:.1f} °C)" if s['ta'] else ')'
+            self._log(jetzt, text)
+            self.hinweise.append('Kalibrierung: ' + re.sub(r'(\d)\.(\d)', r'\1,\2', text))
+        if fertig:
             if self.p['befeuchter'] and rh is not None:
                 self.phase = 'befeuchten'
                 self._bef = {'start': jetzt, 'rh0': rh, 'aus': None, 'rh_aus': None, 'spitze': rh}
                 self._log(jetzt, f'Befeuchtertest ab {rh:.0f} %')
             else:
                 self._stufe_fertig(jetzt, t)
+
+    def _haelt_von_selbst(self, jetzt, t, ein, aus):
+        """True, wenn seit RUHE_FENSTER alles aus ist und auf absehbare Zeit auch nichts schalten wird"""
+        s = self._s
+        if self.k or self.h or self._beob is not None:
+            self._ruhe = []
+            return False
+        self._ruhe = [v for v in self._ruhe if v[0] >= jetzt - RUHE_FENSTER] + [(jetzt, t)]
+        dt = jetzt - self._ruhe[0][0]
+        if dt < RUHE_FENSTER * 0.95 or not aus < t < ein:
+            return False
+        rate = (t - self._ruhe[0][1]) / dt                       # °C/s, positiv = waermer
+        # Schaltpunkt des Haltegeraets, in der Gegenrichtung der Punkt fuer den Geraetewechsel (einmal je Stufe)
+        if s['geraet'] == 'kuehlen':
+            oben, unten = ein, None if 'wechsel' in s else aus - WECHSEL
+        else:
+            oben, unten = None if 'wechsel' in s else ein + WECHSEL, aus
+        # ohne Geraet laeuft der Schrank auf die Aussentemperatur zu: liegt sie zwischen den Punkten, schaltet nie etwas
+        ta = s['ta'][-1] if s['ta'] else None
+        if ta is not None and (oben is None or ta < oben) and (unten is None or ta > unten):
+            return True
+        ziel = oben if rate > 0 else unten
+        return ziel is None or abs(rate) < 1e-7 or (ziel - t) / rate > RUHE_REST
 
     def _befeuchten(self, jetzt, t, rh, ein, aus, saettigung):
         s, b = self._s, self._bef
@@ -641,7 +678,9 @@ class SchrankKalibrierung:
         self.b = False
         self._beob = None
         s = self._s
-        if s['status'] == 'läuft':
+        if s.pop('haelt', False):
+            s['status'] = HAELT
+        elif s['status'] == 'läuft':
             s['status'] = 'fertig'
         if not still:                     # nicht erreichbare Stufen sind schon eingetragen und protokolliert
             s['dauer_min'] = round((jetzt - self._stufe_start) / 60, 1)
@@ -719,6 +758,8 @@ class SchrankKalibrierung:
             g = s.get('geraet') or 'kuehlen'
             for art in ('aus', 'ein'):
                 liste = s.get(f'nach_{art}') or []
+                if s.get('status') == HAELT and len(liste) < 2:
+                    continue              # nur der Nachlauf vom Anfahren, der ist groesser als beim Takten
                 if liste:
                     sammel.setdefault((st, f'{g}_{art}'), []).append(sum(liste) / len(liste))
             if s.get('bef_nachlauf') is not None:

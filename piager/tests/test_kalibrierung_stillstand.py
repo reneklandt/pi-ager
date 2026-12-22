@@ -19,10 +19,11 @@ class StillstandTest(unittest.TestCase):
         from piager.core import schrankkalibrierung as sk
         self.sk = sk
 
-    def lauf(self, stufen, t, ta, heiz_max, kuehl_min, tau_h=1.0, stunden=30, tuer=lambda z: False):
+    def lauf(self, stufen, t, ta, heiz_max, kuehl_min, tau_h=1.0, stunden=30, tuer=lambda z: False,
+             hoechstdauer=240):
         """einfacher Schrank: laeuft mit Zeitkonstante tau auf Heiz-/Kuehlgrenze bzw. Aussentemperatur zu"""
         k = self.sk.SchrankKalibrierung()
-        k.starten(0, {'stufen': stufen, 'zyklen': 2, 'hysterese': 1.6, 'hoechstdauer': 240, 'heiztest': False,
+        k.starten(0, {'stufen': stufen, 'zyklen': 2, 'hysterese': 1.6, 'hoechstdauer': hoechstdauer, 'heiztest': False,
                       'befeuchter': False}, t)
         z, verlauf = 0, []
         while k.aktiv and z < stunden * 3600:
@@ -45,7 +46,8 @@ class StillstandTest(unittest.TestCase):
         self.assertEqual((erg[18]['dauer_min'], erg[18]['nach_aus']), (0, []))
         self.assertEqual((erg[10]['status'], erg[10]['geraet']), ('fertig', 'heizen'))
         self.assertTrue(erg[10]['nach_aus'])
-        self.assertEqual(len(k.hinweise), 1)
+        self.assertEqual(sum('erreichbar' in h for h in k.hinweise), 1)
+        self.assertEqual(erg[6]['status'], 'hält von selbst')            # außen 6,5 °C
         self.assertIn('22 °C nicht erreichbar: Heizung kommt nicht über 14,', k.hinweise[0])
         self.assertIn('auch 18, 14 °C ausgelassen', k.hinweise[0])
         temp, _ = k.startwerte(1.6, 5)                                   # nur aus gemessenen Stufen
@@ -66,6 +68,28 @@ class StillstandTest(unittest.TestCase):
     def test_offene_tuer_zaehlt_nicht_als_stillstand(self):
         k, v = self.lauf('22, 10', 5, 6.5, heiz_max=15.0, kuehl_min=-5, tuer=lambda z: z < 3 * 3600)
         self.assertGreater(k.ergebnis['stufen'][0]['dauer_min'], 180)
+
+    def test_haelt_von_selbst(self):
+        """Stufe nahe an der Aussentemperatur (Garage 6,6 °C): vorzeitig beenden statt 4 h auf Takte warten"""
+        k, _ = self.lauf('10, 6', 12, 6.6, heiz_max=15.0, kuehl_min=-5, tau_h=2.0)
+        erg = {s['soll']: s for s in k.ergebnis['stufen']}
+        self.assertEqual(erg[10]['status'], 'fertig')
+        self.assertEqual(erg[6]['status'], 'hält von selbst')
+        self.assertNotIn('haelt', erg[6])
+        self.assertLess(erg[6]['dauer_min'], 200)
+        self.assertIn('6 °C hält der Schrank von selbst (Schrank', k.hinweise[-1])
+        self.assertIn('außen 6,6 °C)', k.hinweise[-1])
+        k.ergebnis['stufen'] = [erg[6]]
+        erg[6].update(nach_aus=[1.2], nach_ein=[])                       # nur vom Anfahren
+        self.assertEqual(k.startwerte(1.6, 5)[0], {})
+
+    def test_lange_kompressorpause_ist_kein_selbsthalten(self):
+        """gut gedaemmter Schrank bei 2 °C, Garage 6,6 °C: Pausen ueber eine Stunde, trotzdem alle Takte messen"""
+        k, v = self.lauf('2', 5, 6.6, heiz_max=15.0, kuehl_min=-8, tau_h=4.0, hoechstdauer=720)
+        s = k.ergebnis['stufen'][0]
+        self.assertEqual(s['status'], 'fertig')
+        self.assertGreater(max(s['pause_min']), 60)
+        self.assertGreaterEqual(len(s['nach_ein']), 2)
 
     def test_neustart_danach(self):
         k = self.sk.SchrankKalibrierung()

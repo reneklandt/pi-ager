@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.8 (22.12.2026)
+- Schrank-Kalibrierung: Hält der Schrank eine Temperatur von selbst, weil es außen fast gleich warm ist, endet diese Stufe vorzeitig (alles seit einer Stunde aus, und nach Außentemperatur oder Verlauf ist kein Schalten absehbar). Der Befeuchtertest wird vorher noch gemacht. In Meldungen, Protokoll und Tabelle steht „hält von selbst“. Bisher wartete der Pi-Ager dort bis zur Höchstdauer (4 Stunden) auf Kühltakte, die nicht kommen
+- Schrank-Kalibrierung: Bei solchen Stufen wird ein einzelner Nachlauf vom Anfahren nicht mehr als Startwert übernommen, weil er größer ist als beim normalen Takten
+
 ## 4.1.3-mod 1.8.7 (22.12.2026)
 - Schrank-Kalibrierung: Kommt der Schrank beim Anfahren einer Temperatur nicht mehr weiter (unter 0,5 °C Fortschritt in 30 Minuten, frühestens nach 45 Minuten), geht es von selbst mit der nächsten erreichbaren Temperatur weiter. Weitere Temperaturen, die mit demselben Gerät auch nicht zu schaffen sind, werden gleich ausgelassen. Das steht in den Meldungen, im Protokoll und als „nicht erreichbar“ in der Tabelle; auf die Startwerte hat es keinen Einfluss. Bisher wartete der Pi-Ager je Temperatur bis zur Höchstdauer (4 Stunden)
 

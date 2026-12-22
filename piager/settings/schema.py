@@ -603,7 +603,8 @@ GRUPPEN = (
                     hilfe='Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser '
                           'Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist. Steigt oder '
                           'fällt die Temperatur beim Anfahren praktisch nicht mehr (unter 0,5 °C in 30 min), geht es '
-                          'schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter.'),
+                          'schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter. Ebenso, wenn der Schrank '
+                          'eine Temperatur ohne Kühlen und Heizen hält, weil es außen fast gleich warm ist.'),
            )),
     Gruppe('wlan', 'WLAN',
            'Funknetz des Pi-Ager: Netze suchen, verbinden, gespeicherte Netze vergessen. Wie im Original unter '

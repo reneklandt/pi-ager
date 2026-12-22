@@ -534,7 +534,8 @@
 "Gewicht liegt auf": "Weight is on",
 "Gewünschte Temperatur im Schrank. Die Regelung hält sie innerhalb der Hysterese.": "Desired temperature in the chamber. The control keeps it within the hysteresis.",
 "Gewünschte relative Luftfeuchte im Schrank.": "Desired relative humidity in the chamber.",
-"Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist. Steigt oder fällt die Temperatur beim Anfahren praktisch nicht mehr (unter 0,5 °C in 30 min), geht es schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter.": "Applies separately to approaching and holding. If the chamber does not reach a temperature in this time or does not cycle, it continues with what has been measured so far. If the temperature practically stops rising or falling while approaching (less than 0.5 °C in 30 min), it moves on to the next reachable temperature earlier by itself.",
+"Gilt getrennt fürs Anfahren und fürs Halten. Erreicht der Schrank eine Temperatur in dieser Zeit nicht oder taktet nicht, geht es mit dem weiter, was bis dahin gemessen ist. Steigt oder fällt die Temperatur beim Anfahren praktisch nicht mehr (unter 0,5 °C in 30 min), geht es schon vorher von selbst mit der nächsten erreichbaren Temperatur weiter. Ebenso, wenn der Schrank eine Temperatur ohne Kühlen und Heizen hält, weil es außen fast gleich warm ist.": "Applies separately to approaching and holding. If the chamber does not reach a temperature in this time or does not cycle, it continues with what has been measured so far. If the temperature practically stops rising or falling while approaching (less than 0.5 °C in 30 min), it moves on to the next reachable temperature earlier by itself. The same applies if the cabinet holds a temperature without cooling or heating because it is almost equally warm outside.",
+"hält von selbst": "holds by itself",
 "nicht erreichbar": "not reachable",
 "GitHub verweigert den Zugriff – Token fehlt, abgelaufen oder ohne Leserecht.": "GitHub denies access – token missing, expired or without read permission.",
 "Gleich nach dem Aufhängen schon Gewichtsverlust?": "Weight loss shown right after hanging up?",
@@ -1409,6 +1410,22 @@
 "Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.": "To delete several rows, enter “From” and “To”."
 },
 "muster": [
+[
+"(?P<a>[\\d.,-]+) °C hält der Schrank von selbst \\(Schrank (?P<b>[\\d.,-]+) °C, außen (?P<c>[\\d.,-]+) °C\\)",
+"{a} °C: the cabinet holds it by itself (cabinet {b} °C, outside {c} °C)"
+],
+[
+"(?P<a>[\\d.,-]+) °C hält der Schrank von selbst \\(Schrank (?P<b>[\\d.,-]+) °C\\)",
+"{a} °C: the cabinet holds it by itself (cabinet {b} °C)"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C hält der Schrank von selbst \\(Schrank (?P<b>[\\d.,-]+) °C, außen (?P<c>[\\d.,-]+) °C\\)",
+"Calibration: {a} °C: the cabinet holds it by itself (cabinet {b} °C, outside {c} °C)"
+],
+[
+"Kalibrierung: (?P<a>[\\d.,-]+) °C hält der Schrank von selbst \\(Schrank (?P<b>[\\d.,-]+) °C\\)",
+"Calibration: {a} °C: the cabinet holds it by itself (cabinet {b} °C)"
+],
 [
 "(?P<a>[\\d.,-]+) °C nicht erreichbar: Heizung kommt nicht über (?P<b>[\\d.,]+) °C hinaus, auch (?P<c>.+) °C ausgelassen",
 "{a} °C not reachable: heater does not get above {b} °C, {c} °C skipped as well"
