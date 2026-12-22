@@ -798,7 +798,7 @@
 "Nullpunkt": "Zero point",
 "Nur bei Solltemperatur unter": "Only at target temperature below",
 "Nur bei gestoppter Regelung. Schaltet ein Relais für 10 Sekunden ein.": "Only with control stopped. Switches a relay on for 10 seconds.",
-"Nur bei „eigene Liste“. Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). Gemessen wird von warm nach kalt. Je Temperatur: Abkühlzeit, Nachlauf von Kompressor und Heizung, tatsächliche Schwankung (max. Hysterese), Lauf- und Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Je Temperatur 1–4 Stunden.": "Only with “own list”. Separated by commas, decimals with a point (e.g. 16, 12.5, 8). Measured from warm to cold. Per temperature: cooling time, run-on of compressor and heater, actual swing (max. hysteresis), run and pause times, humidity change while cooling and run-on of the humidifier. 1–4 hours per temperature.",
+"Nur bei „eigene Liste“. Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). Gemessen wird von warm nach kalt, bei kalter Umgebung von kalt nach warm. Je Temperatur: Abkühlzeit, Nachlauf von Kompressor und Heizung, tatsächliche Schwankung (max. Hysterese), Lauf- und Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Je Temperatur 1–4 Stunden.": "Only with “own list”. Separated by commas, decimals with a point (e.g. 16, 12.5, 8). Measured from warm to cold, in cold surroundings from cold to warm. Per temperature: cooling time, run-on of compressor and heater, actual swing (max. hysteresis), run and pause times, humidity change while cooling and run-on of the humidifier. 1–4 hours per temperature.",
 "Nur einschalten, wenn eine Wägezelle angeschlossen ist.": "Only switch on if a load cell is connected.",
 "Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 (steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx) oder „atc1441“. Sensoren in Reichweite zeigt: sudo /opt/piager/venv/bin/python -m piager.core.mithermometer --suchen": "Only for “Xiaomi MiThermometer (BLE)”: name of the sensor as in the original, e.g. ATC_C4C134 (shown on the display or in the app), or the MAC A4:C1:38:… The sensor needs the ATC/pvvx firmware with advertising format “custom” (pvvx) or “atc1441”. Sensors in range are shown by: sudo /opt/piager/venv/bin/python -m piager.core.mithermometer --suchen",
 "Nur für „Xiaomi MiThermometer (BLE)“: Name des Sensors wie im Original, z. B. ATC_C4C134 (steht im Display bzw. in der App), oder die MAC A4:C1:38:… Der Sensor braucht die ATC-/pvvx-Firmware mit Werbeformat „custom“ (pvvx), „atc1441“ oder „BTHome“ ohne Verschlüsselung. Schritt-für-Schritt-Anleitung zum Flashen weiter unten auf dieser Seite. Sensoren in Reichweite zeigt „Geräte suchen“ weiter unten, dort lässt sich der Sensor auch direkt übernehmen.": "Only for “Xiaomi MiThermometer (BLE)”: name of the sensor as in the original, e.g. ATC_C4C134 (shown on the display or in the app), or the MAC A4:C1:38:… The sensor needs the ATC/pvvx firmware with advertising format “custom” (pvvx), “atc1441” or unencrypted “BTHome”. Step-by-step flashing guide further down on this page. Sensors in range are shown by “Search devices” further down, where the sensor can also be taken over directly.",
@@ -1411,6 +1411,10 @@
 "Zum Löschen mehrerer Zeilen „Von“ und „Bis“ angeben.": "To delete several rows, enter “From” and “To”."
 },
 "muster": [
+[
+"Außen (?P<a>[\\d.,-]+) °C: gemessen wird von kalt nach warm",
+"Outside {a} °C: measuring from cold to warm"
+],
 [
 "Nachlauf vom Anfahren: (?P<a>[\\d.,]+) °C, nicht gewertet \\(langer Lauf\\)",
 "Run-on from approaching: {a} °C, not counted (long run)"

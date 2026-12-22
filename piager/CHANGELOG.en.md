@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.10 (22.12.2026)
+- Cabinet calibration: the order depends on the outside temperature. If it is colder outside than most of the temperatures, it measures from cold to warm. The temperatures close to normal operation come first, and what the heater cannot reach is at the end instead of the beginning. If it is warm outside or there is no outside sensor, it stays warm to cold
+- Cabinet calibration: from cold to warm the heating test at the end is skipped if the heater run-on was already measured while holding
+
 ## 4.1.3-mod 1.8.9 (22.12.2026)
 - Cabinet calibration: the run-on from approaching no longer counts for the start values. Compressor or heater run for a long time without a break there, so the run-on is larger than in normal operation. It is still shown in the log and table, and one more normal cycle is measured instead. If there are not yet two counted cycles at the maximum duration, the step runs up to twice as long
 - Cabinet calibration: if the compressor cools down to a temperature that the heater then holds (or vice versa), the first cycle no longer counts because it still contains the run-on of the other device

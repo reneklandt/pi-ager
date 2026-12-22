@@ -132,6 +132,36 @@ class StillstandTest(unittest.TestCase):
         self.assertLess(max(s['nach_ein']) - min(s['nach_ein']), 0.2)    # kein Ausreisser vom Kompressor
         self.assertLess(max(s['nach_aus']) - min(s['nach_aus']), 0.2)
 
+    def test_reihenfolge_nach_aussentemperatur(self):
+        st = [22.0, 18.0, 14.0, 10.0, 6.0, 2.0]
+        self.assertTrue(self.sk.aufwaerts(st, 7.5))              # Garage im Winter
+        self.assertFalse(self.sk.aufwaerts(st, 20.0))            # Sommer, Zimmer
+        self.assertFalse(self.sk.aufwaerts(st, None))            # kein Aussensensor
+        self.assertFalse(self.sk.aufwaerts([10.0], 0.0))
+
+    def test_von_kalt_nach_warm(self):
+        """Winter: erst 2 °C, Unerreichbares am Ende, kein ueberfluessiger Heiztest"""
+        k = self.sk.SchrankKalibrierung()
+        t, ta, g, z = 6.0, 7.5, 6.0, 0
+        k.starten(0, {'stufen': '22, 18, 14, 10, 6, 2', 'zyklen': 2, 'hysterese': 1.6, 'hoechstdauer': 480,
+                      'heiztest': True, 'befeuchter': False}, t, ta=ta)
+        self.assertEqual(k.stufen, [2, 6, 10, 14, 18, 22])
+        while k.aktiv and z < 60 * 3600:
+            an_k, an_h, _ = k.schritt(z, t, 60.0, ta, PT, 95)
+            self.assertFalse(an_k and an_h)
+            g += ((-15 if an_k else 20 if an_h else t) - g) * (1 - math.exp(-20 / 600))
+            t += (g - t) * (1 - math.exp(-20 / 2500)) + (ta - t) * (1 - math.exp(-20 / 6000))
+            z += 20
+        self.assertFalse(k.aktiv)
+        erg = {s['soll']: s for s in k.ergebnis['stufen']}
+        self.assertEqual((erg[2]['geraet'], erg[2]['status']), ('kuehlen', 'fertig'))
+        self.assertEqual((erg[10]['geraet'], erg[10]['status']), ('heizen', 'fertig'))
+        self.assertEqual([erg[x]['status'] for x in (18, 22)], ['nicht erreichbar'] * 2)
+        self.assertIsNone(k.ergebnis['heiztest'])
+        self.assertIn('von kalt nach warm', ' '.join(p['text'] for p in k.ergebnis['protokoll']))
+        werte = k.startwerte(1.6, 5)[0]
+        self.assertTrue(any('kuehlen_aus' in w for w in werte.values()) and any('heizen_aus' in w for w in werte.values()))
+
     def test_neustart_danach(self):
         k = self.sk.SchrankKalibrierung()
         k.starten(0, {'stufen': '22, 18, 10', 'zyklen': 2, 'hysterese': 1.6, 'hoechstdauer': 240, 'heiztest': False,

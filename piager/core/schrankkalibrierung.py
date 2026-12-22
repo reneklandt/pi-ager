@@ -3,7 +3,9 @@
 Schrank-Kalibrierung: misst einmal das Verhalten des Schranks und legt daraus die Startwerte der Automatik fest.
 
 Temperaturstufen wie die Kennlinie (Tabelle des Originals, Standard 22, 18, 14, 10, 6, 2 °C) oder eine eigene Liste,
-von warm nach kalt. Ablauf je Temperaturstufe:
+von warm nach kalt. Liegen die meisten Stufen ueber der Aussentemperatur, geht es von kalt nach warm: Die Stufen
+nahe am Betrieb kommen zuerst, der Kompressor muss nur einmal herunterkuehlen, und was die Heizung nicht schafft,
+steht am Ende. Ablauf je Temperaturstufe:
 1. Anfahren: Kuehlen bzw. Heizen, bis die Stufe erreicht ist. Gemessen werden Dauer und Rate (°C/min).
 2. Halten: einfache Zweipunktregelung im Band Stufe +/- primaere Hysterese/2, ohne Gelerntes und ohne Kennlinie,
    mit dem Geraet der Hauptrichtung: Kompressor, wenn es aussen waermer ist, sonst Heizung (wie die Regelung).
@@ -13,7 +15,8 @@ von warm nach kalt. Ablauf je Temperaturstufe:
    und die Feuchteaenderung je Takt. Der Nachlauf vom Anfahren (langer Dauerlauf, groesser als beim Takten) und der
    erste Nachlauf nach einem Geraetewechsel stehen im Protokoll, zaehlen aber nicht fuer die Startwerte.
 3. Befeuchter (optional): in einer Pause kurz befeuchten (+3 %), danach den Nachlauf (Spitze) messen.
-Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, Nachlauf der Heizung messen.
+Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, Nachlauf der Heizung messen. Von kalt
+nach warm entfaellt er, wenn die Heizung schon beim Halten gemessen wurde.
 Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
 Kommt der Schrank beim Anfahren nicht mehr weiter (Heizung oder Kompressor schaffen die Temperatur nicht), geht es
 von selbst mit der naechsten erreichbaren Temperatur weiter; die Stufe steht als "nicht erreichbar" im Ergebnis.
@@ -64,6 +67,11 @@ AUTO_WEITER = ('Sensor ausgefallen', 'Neustart', 'Netzausfall')    # Pausen, nac
 def stufen_aus_kennlinie(kennlinie):
     """Temperaturen der Kennlinie (Spalte Solltemperatur) als Stufenliste wie im Original"""
     return ', '.join(f"{float(z['soll']):g}" for z in kennlinie or [])
+
+
+def aufwaerts(stufen, ta):
+    """True, wenn von kalt nach warm gemessen wird: die meisten Stufen muessen gegen eine kaeltere Umgebung geheizt werden"""
+    return ta is not None and len(stufen) > 1 and sum(z > ta + RICHTUNG_ABSTAND for z in stufen) * 2 > len(stufen)
 
 
 def stufen_lesen(text, hoechstens=8):
@@ -215,6 +223,7 @@ class SchrankKalibrierung:
         self.protokoll = []
         self.k = self.h = self.b = False
         self._k_seit = self._k_aus_seit = -1e9
+        self._heiz_ziel = None
         self.hinweise = []                # Texte fuer die Meldungen, holt der Dienst ab
         self._lauf_laden()
 
@@ -261,8 +270,11 @@ class SchrankKalibrierung:
         self.pause_seit = None            # Uhrzeit des Dienstes ist hier noch unbekannt
 
     # ------------------------------------------------------------ Steuerung
-    def starten(self, jetzt, p, t, ausloeser='Knopf'):
+    def starten(self, jetzt, p, t, ausloeser='Knopf', ta=None):
         self.stufen = stufen_lesen(p['stufen'], 12)
+        kalt_zuerst = aufwaerts(self.stufen, ta)
+        if kalt_zuerst:
+            self.stufen.reverse()
         self.p = dict(p)
         self.aktiv, self.start, self.ausloeser = True, jetzt, ausloeser
         self.pausiert, self.pause_grund, self.pause_seit, self.pause_summe = False, '', None, 0
@@ -271,6 +283,8 @@ class SchrankKalibrierung:
         self.k = self.h = self.b = False
         self._log(jetzt, f"Start ({ausloeser}): {', '.join(f'{z:g}' for z in self.stufen)} °C, je {p['zyklen']} Takte, "
                          f"Hysterese {p['hysterese']:g} °C, Schrank {t:.1f} °C")
+        if kalt_zuerst:
+            self._log(jetzt, f'Außen {ta:.1f} °C: gemessen wird von kalt nach warm')
         self._neue_stufe(jetzt, t)
         self._lauf_speichern()
 
@@ -712,15 +726,21 @@ class SchrankKalibrierung:
         if self.idx < len(self.stufen):
             self._lauf_speichern()
             self._neue_stufe(jetzt, t)
-        elif self.p['heiztest']:
+        elif self.p['heiztest'] and not self._heizung_gemessen():
             self.phase = 'heiztest'
             self._lauf_speichern()
             self._heiztest_starten(jetzt, t)
         else:
             self._fertig(jetzt)
 
+    def _heizung_gemessen(self):
+        """von kalt nach warm hat die Heizung schon beim Halten getaktet, dann ist der Heiztest ueberfluessig"""
+        return self.stufen[0] < self.stufen[-1] and any(s.get('geraet') == 'heizen' and s.get('nach_aus')
+                                                        for s in self.stufen_erg)
+
     def _heiztest_starten(self, jetzt, t):
-        self._heiz_ziel = self.stufen[-1] + HEIZ_ANSTIEG
+        # von kalt nach warm waere die letzte Stufe + 3 °C oft nicht erreichbar: vom jetzigen Stand aus
+        self._heiz_ziel = (round(t, 1) if self.stufen[0] < self.stufen[-1] else self.stufen[-1]) + HEIZ_ANSTIEG
         self.heiz = {'ziel': self._heiz_ziel, 'start_t': round(t, 2), 'dauer_min': None, 'rate': None,
                      'nachlauf': None, 'status': 'läuft'}
         self.phase = 'heiztest'
@@ -831,7 +851,7 @@ class SchrankKalibrierung:
         if not self.aktiv:
             return {'aktiv': False, 'ergebnis': self._ergebnis_kurz()}
         namen = {'anfahren': 'Anfahren', 'halten': 'Halten', 'befeuchten': 'Befeuchtertest', 'heiztest': 'Heiztest'}
-        z = self.stufen[-1] + HEIZ_ANSTIEG if self.phase == 'heiztest' else self.stufen[self.idx]
+        z = (self._heiz_ziel or self.stufen[-1] + HEIZ_ANSTIEG) if self.phase == 'heiztest' else self.stufen[self.idx]
         d = {'aktiv': True, 'seit_min': round((jetzt - self.start) / 60), 'phase': self.phase,
              'phase_name': namen.get(self.phase, self.phase), 'stufe': self.idx + 1, 'stufen': len(self.stufen),
              'ziel': z, 'ergebnis': self._ergebnis_kurz(), 'pausiert': self.pausiert, 'pause_grund': self.pause_grund,

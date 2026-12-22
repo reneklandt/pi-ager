@@ -582,7 +582,7 @@ GRUPPEN = (
                           'Temperaturen aus dem nächsten Feld, z. B. die, bei denen gereift wird.'),
                Feld('stufen', 'temperaturliste', '16, 12, 8, 4', 'Eigene Temperaturen',
                     hilfe='Nur bei „eigene Liste“. Durch Komma getrennt, Nachkommastellen mit Punkt (z. B. 16, 12.5, 8). '
-                          'Gemessen wird von warm nach kalt. Je Temperatur: Abkühlzeit, '
+                          'Gemessen wird von warm nach kalt, bei kalter Umgebung von kalt nach warm. Je Temperatur: Abkühlzeit, '
                           'Nachlauf von Kompressor und Heizung, tatsächliche Schwankung (max. Hysterese), Lauf- und '
                           'Pausenzeiten, Feuchteänderung beim Kühlen und Nachlauf des Befeuchters. Je Temperatur 1–4 Stunden.'),
                Feld('zyklen', 'int', 3, 'Kühltakte je Temperatur', min=2, max=6,

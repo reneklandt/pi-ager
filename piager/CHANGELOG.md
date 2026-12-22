@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.10 (22.12.2026)
+- Schrank-Kalibrierung: Die Reihenfolge richtet sich nach der Außentemperatur. Ist es außen kälter als bei den meisten Temperaturen, wird von kalt nach warm gemessen. Die Temperaturen nahe am Betrieb kommen so zuerst, und was die Heizung nicht schafft, steht am Ende statt am Anfang. Ist es außen warm oder gibt es keinen Außensensor, bleibt es bei warm nach kalt
+- Schrank-Kalibrierung: Von kalt nach warm entfällt der Heiztest am Schluss, wenn der Nachlauf der Heizung schon beim Halten gemessen wurde
+
 ## 4.1.3-mod 1.8.9 (22.12.2026)
 - Schrank-Kalibrierung: Der Nachlauf vom Anfahren zählt nicht mehr für die Startwerte. Kompressor oder Heizung laufen dabei lange am Stück, der Nachlauf ist deshalb größer als im normalen Betrieb. Er steht weiter im Protokoll und in der Tabelle, dafür wird ein normaler Takt mehr gemessen. Sind bei der Höchstdauer noch keine zwei gewerteten Takte da, läuft die Stufe bis zu doppelt so lang
 - Schrank-Kalibrierung: Kühlt der Kompressor auf eine Temperatur herunter, die danach die Heizung hält (oder umgekehrt), zählt der erste Takt nicht mehr, weil darin noch der Nachlauf des anderen Geräts steckt

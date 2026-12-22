@@ -304,7 +304,7 @@ class Dienst:
             p = dict(e['kalibrierung'], hysterese=e['temperatur']['hysterese_primaer'])
             if p.get('temperaturen', 'kennlinie') == 'kennlinie':
                 p['stufen'] = schrankkalibrierung.stufen_aus_kennlinie(e['temperatur']['kennlinie'])
-            self.skal.starten(jetzt, p, t, ausloeser=ausloeser)
+            self.skal.starten(jetzt, p, t, ausloeser=ausloeser, ta=(self._letzter_stand or {}).get('t_aussen'))
         except ValueError as fehler:
             self._meldung({'zeit': jetzt, 'art': 'kalibrierung', 'aktiv': False,
                                    'text': f'Kalibrierung nicht gestartet: {fehler}'})
