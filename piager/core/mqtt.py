@@ -8,6 +8,9 @@ Ist eine Webcam eingeschaltet, geht jedes neue Bild (webcam.jpg) nach <name>/web
 Home-Assistant-Erkennung (MQTT Discovery, homeassistant/<art>/<name>_<schluessel>/config): alle vorhandenen Werte
 und das Bild erscheinen dort von selbst als ein Geraet. Einstellung mqtt_erkennung: alles, bild oder aus.
 
+Einziger Befehl in der Gegenrichtung: <name>/webcam/neu nimmt ein neues Webcam-Bild auf (Knopf in Home Assistant).
+Weil der Pi-Ager nur alle 5 s kurz verbunden ist, hebt der Broker den Befehl solange auf (dauerhafte Sitzung, QoS 1).
+
 Laeuft in einem eigenen Faden des Regeldienstes; ein nicht erreichbarer Broker stoert die Regelung nie.
 """
 import json
@@ -84,7 +87,18 @@ def erkennung(praefix, werte, einst):
     aus[f'homeassistant/image/{kennung}_webcam/config'] = json.dumps(
         {'name': 'Webcam', 'unique_id': f'{kennung}_webcam', 'image_topic': f'{praefix}/webcam/bild',
          'content_type': 'image/jpeg', 'icon': 'mdi:webcam', 'device': geraet}, ensure_ascii=False) if bild else ''
+    aus[f'homeassistant/button/{kennung}_webcam_neu/config'] = json.dumps(
+        {'name': 'Neues Webcam-Bild', 'unique_id': f'{kennung}_webcam_neu', 'command_topic': f'{praefix}/webcam/neu',
+         'payload_press': 'neu', 'qos': 1, 'icon': 'mdi:camera', 'device': geraet}, ensure_ascii=False) if bild else ''
     return aus
+
+
+def webcam_anfordern():
+    """Weboberflaeche (hat Zugriff auf die Kamera) bitten, ein neues Bild aufzunehmen"""
+    pfad = pfade.datei(pfade.run(), 'webcam_neu')
+    with open(pfad + '.tmp', 'w') as f:
+        f.write(str(time.time()))
+    os.replace(pfad + '.tmp', pfad)
 
 
 def nachrichten(z):
@@ -158,28 +172,46 @@ class Mqtt:
 
     def senden(self, werte, client_fabrik=None):
         e = self.einst
+        praefix = (e.get('praefix') or socket.gethostname()).strip('/')
+        befehle = bool(e.get('webcam')) and e.get('erkennung') in ('alles', 'bild')
         if client_fabrik is None:
             import paho.mqtt.client as paho
+            sitzung = {'client_id': 'piager-' + re.sub(r'[^A-Za-z0-9_-]', '_', praefix), 'clean_session': False} if befehle else {}
             try:
-                client = paho.Client(paho.CallbackAPIVersion.VERSION2)
+                client = paho.Client(paho.CallbackAPIVersion.VERSION2, **sitzung)
             except AttributeError:                  # paho < 2
-                client = paho.Client()
+                client = paho.Client(**sitzung)
         else:
             client = client_fabrik()
         if e.get('benutzer'):
             client.username_pw_set(e['benutzer'], e.get('passwort') or None)
+        if befehle:
+            client.on_message = lambda _c, _d, n: self._empfangen(f'{praefix}/webcam/neu', n)
         client.connect(e['broker'], int(e.get('port') or 1883), keepalive=30)
-        praefix = (e.get('praefix') or socket.gethostname()).strip('/')
         for k, v in werte.items():
             if v is None:                    # wie im Original: fehlende Werte nicht senden
                 continue
             client.publish(f'{praefix}/status/{k}', str(v), qos=0, retain=False)
         client.loop(timeout=1.0)
         try:
+            if befehle:
+                client.subscribe(f'{praefix}/webcam/neu', qos=1)
+                for _ in range(4):                  # aufgehobene Befehle abholen
+                    client.loop(timeout=0.2)
             self._erkennung_senden(client, praefix, werte)
             self._webcam_senden(client, praefix)
         finally:
             client.disconnect()
+
+    @staticmethod
+    def _empfangen(thema, nachricht):
+        if nachricht.topic != thema or nachricht.retain:     # gespeicherte Nachrichten wuerden dauernd ausloesen
+            return
+        try:
+            webcam_anfordern()
+            log.info('MQTT: neues Webcam-Bild angefordert')
+        except OSError as e:
+            log.warning('MQTT: Webcam-Bild nicht angefordert: %s', e)
 
     @staticmethod
     def _abwarten(client, offen, was):

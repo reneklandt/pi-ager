@@ -2,6 +2,10 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.4 (22.12.2026)
+- Home Assistant: button “Neues Webcam-Bild” (new webcam picture). It sends a command to `<Name>/webcam/neu` via MQTT; the Pi-Ager briefly switches on the light, takes a picture and sends it back. Only with the webcam enabled and Home Assistant being set up automatically
+- Locked buttons are visibly greyed out in every layout. Previously “Start calibration” and “Start measurement” were locked but looked as usual. A page that is already open now follows within 5 seconds
+
 ## 4.1.3-mod 1.8.3 (22.12.2026)
 - MiThermometer inside as well: separate field for name or MAC directly below “Sensor in the cabinet” and below “Outside sensor”. Two MiThermometers (inside and outside) work at the same time; the device search offers “As outside sensor” and “As inside sensor”. An existing setting is carried over
 - Flashing the MiThermometer: the Pi first asks the vendor (pvvx on GitHub) for the latest firmware, checks it and transfers it. Without internet it uses the included 5.9

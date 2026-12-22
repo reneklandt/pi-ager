@@ -88,6 +88,46 @@ class MqttBildTest(Basis):
         self.bild_ablegen(b'\xff\xd8neu', 2000)
         self.assertEqual(self.senden(m)['pi-ager/webcam/bild'].args[1], b'\xff\xd8neu')
 
+    def test_befehl_neues_bild(self):
+        """HA-Knopf -> MQTT -> Auftrag -> Aufnahme durch die Weboberflaeche"""
+        try:
+            from piager.web import webcam
+        except ImportError:
+            self.skipTest('flask fehlt')
+        from types import SimpleNamespace as N
+        from piager.core.mqtt import Mqtt
+        from piager.settings import store
+        store.aendern({'anbindung': {'webcam_aktiv': True, 'webcam_licht': False}})
+        m = Mqtt()
+        m.einst = {'broker': 'x', 'praefix': 'pi-ager', 'webcam': True, 'erkennung': 'bild'}
+        client = mock.MagicMock()
+        m.senden({}, client_fabrik=lambda: client)
+        client.subscribe.assert_called_once_with('pi-ager/webcam/neu', qos=1)
+        knopf = {a.args[0]: a for a in client.publish.call_args_list}['homeassistant/button/pi-ager_webcam_neu/config']
+        self.assertEqual(json.loads(knopf.args[1])['command_topic'], 'pi-ager/webcam/neu')
+
+        def aufnehmen(einst, ziel):
+            with open(ziel, 'wb') as f:
+                f.write(b'\xff\xd8neu')
+        self.bild_ablegen()
+        with mock.patch.dict(webcam.ARTEN, {'usb': aufnehmen}):
+            client.on_message(client, None, N(topic='pi-ager/webcam/neu', retain=True))
+            self.assertFalse(webcam.auftrag_ausfuehren(self.bild))             # gespeicherte Nachricht zaehlt nicht
+            client.on_message(client, None, N(topic='pi-ager/webcam/neu', retain=False))
+            self.assertTrue(webcam.auftrag_ausfuehren(self.bild))
+            self.assertFalse(webcam.auftrag_ausfuehren(self.bild))             # nur einmal
+        with open(self.bild, 'rb') as f:
+            self.assertEqual(f.read(), b'\xff\xd8neu')
+        self.assertIn('pi-ager/webcam/bild', self.senden(m))
+
+    def test_ohne_erkennung_kein_befehl(self):
+        from piager.core.mqtt import Mqtt
+        m = Mqtt()
+        m.einst = {'broker': 'x', 'praefix': 'pi-ager', 'webcam': True, 'erkennung': 'aus'}
+        client = mock.MagicMock()
+        m.senden({}, client_fabrik=lambda: client)
+        client.subscribe.assert_not_called()
+
     def test_webcam_aus(self):
         from piager.core.mqtt import Mqtt
         self.bild_ablegen()

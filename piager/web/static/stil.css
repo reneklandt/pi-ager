@@ -70,6 +70,9 @@ button, .knopf { font: inherit; border: 1px solid var(--linie); background: var(
                  padding: .55rem 1.1rem; border-radius: 12px; cursor: pointer; text-decoration: none;
                  display: inline-block; }
 button:hover, .knopf:hover { border-color: var(--akzent); }
+/* gesperrte Knöpfe sichtbar ausgegraut, in jedem Layout (Meldung 22.12.2026) */
+button:disabled, button:disabled:hover { background: var(--linie) !important; color: var(--leise) !important; border-color: var(--linie) !important;
+  opacity: .6; cursor: not-allowed; box-shadow: none; }
 .haupt { background: var(--akzent); border-color: var(--akzent); color: #fff; font-weight: 600; }
 .haupt:hover { filter: brightness(1.07); }
 .gefahr { color: var(--rot); border-color: var(--rot-hell); }

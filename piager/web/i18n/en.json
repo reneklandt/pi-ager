@@ -1944,6 +1944,10 @@
 ]
 ],
 "js": {
+"Messung läuft bereits": "Measurement already running",
+"Während der Schrank-Kalibrierung nicht möglich": "Not possible during cabinet calibration",
+"Die Regelung muss laufen": "Control must be running",
+"Erst wenn die Messung der maximalen Feuchte fertig ist": "Only after the maximum humidity measurement has finished",
 "Kalibrierung läuft (maximale Feuchte)": "Calibration running (maximum humidity)",
 "Messung der maximalen Feuchte läuft: Der Befeuchter läuft durchgehend, bis die Feuchte nicht mehr steigt (30 bis 180 min). Sollwerte ruhen solange; Kompressor und Heizung greifen nur ein, wenn die Temperatur mehr als 2 °C vom Soll abweicht.": "Maximum humidity measurement running: the humidifier runs continuously until the humidity stops rising (30 to 180 min). Setpoints rest meanwhile; compressor and heater only step in if the temperature deviates from the setpoint by more than 2 °C.",
 "Als Sensor außen": "As outside sensor",

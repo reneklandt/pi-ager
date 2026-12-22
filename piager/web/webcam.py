@@ -14,6 +14,7 @@ Mit „Webcam: Licht beim Bild“ geht das Licht vor jedem Bild kurz an, egal in
 """
 import glob
 import html
+import logging
 import os
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ from flask import Response, send_file
 
 from piager.core.benachrichtigung import kennung
 
+log = logging.getLogger('piager.webcam')
 _lock = threading.Lock()
 PLATZHALTER = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#333"/>'
                '<text x="320" y="170" fill="#ddd" font-family="sans-serif" font-size="26" text-anchor="middle">{}</text>'
@@ -160,6 +162,64 @@ def bild_zeit(ziel):
         return None
 
 
+def neues_bild(einst, ziel, licht=None):
+    """nimmt ein Bild auf und legt es nach ziel (hoechstens alle 5 s); Rueckgabe: None oder (Fehler, Einzelheit)"""
+    art = einst.get('webcam_art') or 'usb'
+    if art not in ARTEN:
+        return 'Art unbekannt', art[:40]
+    with _lock:
+        alt = bild_zeit(ziel)
+        if alt and time.time() - alt < 5:
+            return None
+        if licht:
+            try:
+                licht()
+            except Exception:
+                pass                     # ohne Licht trotzdem ein Bild
+        tmp = ziel + '.tmp.jpg'
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        try:
+            fehler = ARTEN[art](einst, tmp)
+        except subprocess.TimeoutExpired:
+            fehler = ('Kamera antwortet nicht', 'Zeitüberschreitung')
+        if not fehler:
+            os.replace(tmp, ziel)
+        return fehler
+
+
+def auftrag_ausfuehren(ziel):
+    """Aufnahmewunsch aus dem Regeldienst (MQTT, /run/pi-ager/webcam_neu) erledigen; True, wenn einer da war"""
+    from ..core import austausch, pfade
+    from ..settings import store
+    pfad = os.path.join(pfade.run(), 'webcam_neu')
+    try:
+        alter = time.time() - os.path.getmtime(pfad)
+        os.remove(pfad)
+    except OSError:
+        return False
+    e = store.laden()
+    an = e['anbindung']
+    if alter > 60 or not an.get('webcam_aktiv'):
+        return False
+    fehler = neues_bild(an, ziel, lambda: licht_fuer_bild(e['licht'], an, austausch.zustand_lesen, austausch.befehl_senden))
+    if fehler:
+        log.warning('Webcam-Bild über MQTT: %s', ': '.join(x for x in fehler if x))
+    return True
+
+
+def auftraege_starten(ziel):
+    """Faden der Weboberflaeche: Aufnahmewuensche jede Sekunde abholen"""
+    def lauf():
+        while True:
+            try:
+                auftrag_ausfuehren(ziel)
+            except Exception:
+                log.exception('Webcam-Auftrag')
+            time.sleep(1)
+    threading.Thread(target=lauf, name='webcam', daemon=True).start()
+
+
 def bild(einst, ziel, licht=None, neu=False, aufnehmen=True):
     """einst: Einstellungen „anbindung“; licht: Funktion ohne Argumente, die bei Bedarf das Licht einschaltet;
     neu: neues Bild aufnehmen (sonst das zuletzt gespeicherte zeigen);
@@ -169,30 +229,14 @@ def bild(einst, ziel, licht=None, neu=False, aufnehmen=True):
     art = einst.get('webcam_art') or 'usb'
     if art not in ARTEN:
         return _platzhalter('Art unbekannt', art[:40])
-    with _lock:
-        alt = bild_zeit(ziel)
-        if alt and not neu:
-            return _senden(ziel)              # letztes Bild bleibt stehen
-        if not aufnehmen:
-            return _senden(ziel) if alt else _platzhalter('Noch kein Bild', 'Aufnehmen nach dem Anmelden')
-        if not alt or time.time() - alt >= 5:
-            if licht:
-                try:
-                    licht()
-                except Exception:
-                    pass                     # ohne Licht trotzdem ein Bild
-            tmp = ziel + '.tmp.jpg'
-            if os.path.exists(tmp):
-                os.remove(tmp)
-            try:
-                fehler = ARTEN[art](einst, tmp)
-            except subprocess.TimeoutExpired:
-                fehler = ('Kamera antwortet nicht', 'Zeitüberschreitung')
-            if fehler:
-                if alt:
-                    return _senden(ziel, fehler)   # altes Bild weiter zeigen, Grund im Kopf
-                return _platzhalter(*fehler)
-            os.replace(tmp, ziel)
+    alt = bild_zeit(ziel)
+    if alt and not neu:
+        return _senden(ziel)              # letztes Bild bleibt stehen
+    if not aufnehmen:
+        return _senden(ziel) if alt else _platzhalter('Noch kein Bild', 'Aufnehmen nach dem Anmelden')
+    fehler = neues_bild(einst, ziel, licht)
+    if fehler:
+        return _senden(ziel, fehler) if alt else _platzhalter(*fehler)   # altes Bild weiter zeigen, Grund im Kopf
     return _senden(ziel)
 
 

@@ -227,6 +227,8 @@ def erzeugen():
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                       PERMANENT_SESSION_LIFETIME=30 * 86400, MAX_CONTENT_LENGTH=32 * 1024 * 1024)
 
+    if os.environ.get('PIAGER_PORT') and os.environ.get('PIAGER_HARDWARE') != 'sim':     # nur im echten Dienst
+        webcam.auftraege_starten(os.path.join(store_var(), 'webcam.jpg'))   # neues Bild per MQTT
     systemlast.sammler()          # Messfaden fuer System → Gerät → Systemlast (misst alle 30 s)
 
     # ------------------------------------------------------------ Hilfen

@@ -2,6 +2,10 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.4 (22.12.2026)
+- Home Assistant: Knopf „Neues Webcam-Bild“. Er schickt per MQTT einen Befehl an `<Name>/webcam/neu`, der Pi-Ager schaltet kurz das Licht ein, nimmt ein Bild auf und sendet es zurück. Nur mit eingeschalteter Webcam und wenn Home Assistant automatisch eingerichtet wird
+- Gesperrte Knöpfe sind sichtbar ausgegraut, in jedem Layout. Bisher waren „Kalibrierung starten“ und „Messung starten“ zwar gesperrt, sahen aber aus wie immer. Eine schon geöffnete Seite zieht jetzt innerhalb von 5 Sekunden mit
+
 ## 4.1.3-mod 1.8.3 (22.12.2026)
 - MiThermometer auch innen: eigenes Feld für Name oder MAC direkt unter „Sensor im Schrank“ und unter „Außensensor“. Zwei MiThermometer (innen und außen) laufen gleichzeitig, die Gerätesuche hat dafür „Als Sensor außen“ und „Als Sensor innen“. Eine bestehende Einstellung wird übernommen
 - MiThermometer flashen: Der Pi fragt vorher beim Hersteller (pvvx auf GitHub) nach der neuesten Firmware, prüft sie und überträgt diese. Ohne Internet nimmt er die mitgelieferte 5.9

@@ -31,10 +31,26 @@ document.addEventListener('click', async ev => {
   const r = await sende('/aktion/' + b.dataset.aktion, b.dataset.werte ? JSON.parse(b.dataset.werte) : {});
   if (r) meldung(r.ok ? T('Befehl gesendet: {was}', {was: b.textContent.trim()}) : T('Fehler'), !r.ok);
   // Start/Abbruch von Messungen: Knopf bleibt gesperrt, die Seite zeigt nach dem naechsten Regeltakt den neuen Stand
-  if (r && r.ok && b.dataset.neuLaden) { setTimeout(() => location.reload(), 6000); return; }
+  if (r && r.ok && b.dataset.neuLaden) { b.dataset.gesendet = '1'; setTimeout(() => location.reload(), 6000); return; }
   b.disabled = false;
   if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => waageNeu(b.dataset.werte ? JSON.parse(b.dataset.werte).waage : 0), 2500);
 });
+
+// Kalibrierseite: startet oder endet eine Messung, während die Seite offen ist, die Knöpfe mitziehen
+if (document.querySelector('[data-aktion=kalibrierung_start]')) {
+  const knopf = n => document.querySelector('[data-aktion=' + n + ']');
+  const sperre = (b, grund) => { if (!b || b.dataset.gesendet) return; b.disabled = !!grund; b.title = grund || ''; };
+  setInterval(async () => {
+    if (document.hidden) return;
+    let z; try { z = await (await fetch('/api/zustand', {cache: 'no-store'})).json(); } catch (e) { return; }
+    if (!z || !z.zeit) return;
+    const mf = !!(z.kalibrierung || {}).aktiv, sk = !!(z.schrankkalibrierung || {}).aktiv;
+    sperre(knopf('kalibrierung_start'), mf ? T('Messung läuft bereits') : sk ? T('Während der Schrank-Kalibrierung nicht möglich')
+      : !z.laeuft ? T('Die Regelung muss laufen') : '');
+    sperre(knopf('schrankkalibrierung_start'), mf ? T('Erst wenn die Messung der maximalen Feuchte fertig ist') : sk ? T('Kalibrierung läuft') : '');
+    sperre(knopf('kalibrierung_abbruch'), mf ? '' : ' ');
+  }, 5000);
+}
 
 // im Waagen-Wizard bei der gewaehlten Waage bleiben
 function waageNeu(nr) {
