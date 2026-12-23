@@ -107,7 +107,14 @@ class TemperaturRegler:
         return str(int(round((t_aussen - soll) / 5.0)) * 5)
 
     def _lern(self, stufe, schluessel):
-        return self.gelernt.get(stufe, {}).get(schluessel, 0.0)
+        """Gelerntes der Stufe; fehlt es noch, das der naechstgelegenen. Der Nachlauf aendert sich mit der Aussentemperatur
+        nur wenig, ohne Wert schaltete der Kompressor an einer Stufengrenze ploetzlich viel zu spaet (23.12.2026)."""
+        wert = self.gelernt.get(stufe, {}).get(schluessel)
+        if wert is not None or stufe == 'ohne':
+            return wert or 0.0
+        nachbarn = [(abs(int(s) - int(stufe)), int(s), w[schluessel]) for s, w in self.gelernt.items()
+                    if s != 'ohne' and schluessel in w]
+        return min(nachbarn)[2] if nachbarn else 0.0
 
     def _richtung_bestimmen(self, jetzt, t, t_aussen, soll, p):
         if p['richtung'] in (KUEHLEN, HEIZEN):
@@ -202,7 +209,8 @@ class TemperaturRegler:
             # sonst haette das Ausgleichen rund 12 Zyklen gedauert. Kleine Fehler weiter fein in 0,1-K-Schritten.
             hoechstens = LERN_SCHRITT_GROSS if abs(mittel) >= LERN_GROSS_AB else LERN_SCHRITT
             schritt = max(-hoechstens, min(hoechstens, LERN_VERSTAERKUNG * mittel))
-            wert = self.gelernt.setdefault(st, {}).get(schl, 0.0)
+            wert = self._lern(st, schl)          # neue Stufe: beim Wert der Nachbarstufe anfangen
+            self.gelernt.setdefault(st, {})
             # negativ = Schaltpunkt nach aussen (wenn der Versatz der Kennlinie mehr ausgleicht als noetig)
             self.gelernt[st][schl] = round(max(-grenze, min(grenze, wert + schritt)), 3)
         self._fehler = {}

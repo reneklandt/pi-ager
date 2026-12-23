@@ -180,6 +180,23 @@ class StillstandTest(unittest.TestCase):
         self.assertAlmostEqual(r.schwellen(3.0, 5.8, p, 3)['kuehlen_ein'], 3.8, delta=0.1)      # Soll + halbe Hysterese
         self.assertGreater(r.schwellen(3.0, 5.8, p, 3)['kuehlen_ein'], 3.6)
 
+    def test_neue_aussenstufe_nimmt_nachbarwerte(self):
+        """Garage faellt von 5,6 auf 5,4 °C: Schaltpunkte duerfen nicht springen"""
+        from piager.control.temperatur import TemperaturRegler
+        r = TemperaturRegler()
+        r.gelernt = {'5': {'kuehlen_aus': 0.92, 'kuehlen_ein': 0.813}, '-5': {'heizen_aus': 0.4}, 'ohne': {'kuehlen_aus': 1.7}}
+        r.richtung = 'kuehlen'
+        p = {'hysterese_primaer': 2.2, 'hysterese_sekundaer': 7.0, 'lernen': True, 'offset_kuehlen': 0.725,
+             'offset_heizen': -0.5}
+        self.assertNotEqual(r.stufe(5.6, 3.0), r.stufe(5.4, 3.0))
+        self.assertEqual(r.schwellen(3.0, 5.6, p, 3), r.schwellen(3.0, 5.4, p, 3))
+        self.assertEqual(r._lern('0', 'heizen_aus'), 0.4)
+        self.assertEqual(TemperaturRegler()._lern('0', 'kuehlen_aus'), 0.0)
+        r._fehler = {('0', 'kuehlen_aus'): [0.2]}                        # Lernen setzt beim Nachbarwert an
+        r._anpassen(2.2)
+        self.assertGreater(r.gelernt['0']['kuehlen_aus'], 0.92)
+        self.assertEqual(r.gelernt['5']['kuehlen_aus'], 0.92)
+
     def test_befeuchtertest_wartet_auf_ruhige_feuchte(self):
         """nach dem Kompressor steigt die Feuchte von selbst: kein Nachlauf des Befeuchters"""
         k = self.sk.SchrankKalibrierung()

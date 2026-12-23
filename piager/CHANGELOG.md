@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.13 (23.12.2026)
+- Regelung: Wechselt die Außentemperatur in einen Bereich, für den noch nichts gelernt ist, gelten die Werte des nächstgelegenen Bereichs. Bisher fing die Regelung dort bei null an, der Kompressor schaltete zu spät ein und aus, und die Temperatur schwankte stärker
+
 ## 4.1.3-mod 1.8.12 (23.12.2026)
 - Schrank-Kalibrierung: Die Startwerte berücksichtigen jetzt den „Versatz nach Solltemperatur“ (Kennlinie). Er verschiebt die Schaltpunkte schon um einen festen Betrag, das wurde bisher nicht abgezogen. Nach einer Kalibrierung schaltete der Kompressor deshalb zunächst zu spät ein, bis die Regelung das wieder herausgelernt hatte
 - Schrank-Kalibrierung: Der Befeuchtertest wartet, bis die Feuchte ruhig ist, und zieht einen restlichen Anstieg ab. Der Kompressor trocknet den Schrank stark, danach steigt die Feuchte von selbst wieder; das zählte bisher als Nachlauf des Befeuchters

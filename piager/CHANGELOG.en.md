@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.13 (23.12.2026)
+- Control: if the outside temperature moves into a range for which nothing has been learned yet, the values of the nearest range apply. Previously the control started from zero there, the compressor switched on and off too late and the temperature swung more
+
 ## 4.1.3-mod 1.8.12 (23.12.2026)
 - Cabinet calibration: the start values now take the “Offset by target temperature” (curve) into account. It already shifts the switching points by a fixed amount, which was not subtracted before. After a calibration the compressor therefore switched on too late at first until the control had unlearned it
 - Cabinet calibration: the humidifier test waits until the humidity is steady and subtracts any remaining rise. The compressor dries the cabinet strongly, afterwards the humidity rises again by itself; this used to count as humidifier run-on
