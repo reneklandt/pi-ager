@@ -32,8 +32,8 @@
         · Reifetabelle: <b data-z="tabelle">keine</b></p>
       {{ hilfe('Starten, Stoppen und Reifetabellen liegen absichtlich nur hier und nicht auf der Übersicht, damit während einer Reifung nichts aus Versehen umgeschaltet wird. Jede Aktion fragt vorher nach.') }}
       <div class="knopfreihe">
-        <button class="haupt" data-aktion="start" data-bestaetigen="Regelung starten?">Regelung starten</button>
-        <button class="gefahr" data-aktion="stop" data-bestaetigen="Regelung wirklich stoppen? Kühlung, Heizung und Befeuchtung schalten dann ab.">Regelung stoppen</button>
+        <button class="haupt" data-aktion="start"{% if zustand.laeuft %} disabled title="Die Regelung läuft bereits"{% endif %} data-bestaetigen="Regelung starten?">Regelung starten</button>
+        <button class="gefahr" data-aktion="stop"{% if zustand.zeit and not zustand.laeuft %} disabled title="Die Regelung ist aus"{% endif %} data-bestaetigen="Regelung wirklich stoppen? Kühlung, Heizung und Befeuchtung schalten dann ab.">Regelung stoppen</button>
       </div>
       <p class="leise klein">Licht und UV von Hand schalten: <a href="{{ url_for('einstellungen', gruppe='licht') }}">Licht und UV</a>.</p>
       <form class="knopfreihe" method="post" action="{{ url_for('aktion', name='reifetabelle_start') }}" data-bestaetigen="Reifetabelle starten? Sie gibt ab sofort Betriebsart und Sollwerte vor.">

@@ -150,6 +150,13 @@ async function laden() {
   const alt = z.alter > 30;
   setze('laeuft', T(alt ? 'keine aktuellen Daten' : (z.laeuft ? 'Regelung läuft' : 'Regelung aus')));
   document.querySelectorAll('[data-z="laeuft-punkt"]').forEach(e => e.className = 'status-punkt ' + (z.laeuft && !alt ? 'an' : 'aus'));
+  // Betrieb steuern: nur der sinnvolle Knopf ist frei; ohne aktuelle Daten bleiben beide bedienbar
+  const sperre = (aktion, grund) => document.querySelectorAll(`button[data-aktion="${aktion}"]`).forEach(b => {
+    if (b.dataset.gesendet && Date.now() - b.dataset.gesendet < 8000) return;
+    b.disabled = !!grund; b.title = grund;
+  });
+  sperre('start', z.laeuft && !alt ? T('Die Regelung läuft bereits') : '');
+  sperre('stop', !z.laeuft && !alt ? T('Die Regelung ist aus') : '');
   const sk = z.schrankkalibrierung || {};
   if (sk.aktiv && sk.pausiert && !alt) {
     setze('modus', (MODI[z.modus] || '') + ' · ' + T('Kalibrierung unterbrochen'));

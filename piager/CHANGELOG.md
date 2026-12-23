@@ -2,6 +2,9 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.14 (23.12.2026)
+- Betrieb steuern: Läuft die Regelung, ist „Regelung starten“ ausgegraut. Ist sie aus, ist „Regelung stoppen“ ausgegraut. Bisher waren immer beide Knöpfe anklickbar. Meldet sich der Regeldienst nicht, bleiben beide bedienbar
+
 ## 4.1.3-mod 1.8.13 (23.12.2026)
 - Regelung: Wechselt die Außentemperatur in einen Bereich, für den noch nichts gelernt ist, gelten die Werte des nächstgelegenen Bereichs. Bisher fing die Regelung dort bei null an, der Kompressor schaltete zu spät ein und aus, und die Temperatur schwankte stärker
 

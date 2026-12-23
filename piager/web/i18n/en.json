@@ -1,5 +1,7 @@
 {
 "texte": {
+"Die Regelung läuft bereits": "Control is already running",
+"Die Regelung ist aus": "Control is off",
 "Zeitlimit beim Halten verlängert: noch keine zwei gewerteten Takte": "Time limit for holding extended: not yet two counted cycles",
 "Gemessen am": "Measured on",
 "Höchster Wert": "Highest value",
@@ -2018,6 +2020,8 @@
 ]
 ],
 "js": {
+"Die Regelung läuft bereits": "Control is already running",
+"Die Regelung ist aus": "Control is off",
 "Firmware ist aktuell ({v})": "Firmware is up to date ({v})",
 "Messung läuft bereits": "Measurement already running",
 "Während der Schrank-Kalibrierung nicht möglich": "Not possible during cabinet calibration",

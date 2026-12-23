@@ -32,6 +32,8 @@ document.addEventListener('click', async ev => {
   if (r) meldung(r.ok ? T('Befehl gesendet: {was}', {was: b.textContent.trim()}) : T('Fehler'), !r.ok);
   // Start/Abbruch von Messungen: Knopf bleibt gesperrt, die Seite zeigt nach dem naechsten Regeltakt den neuen Stand
   if (r && r.ok && b.dataset.neuLaden) { b.dataset.gesendet = '1'; setTimeout(() => location.reload(), 6000); return; }
+  // Regelung starten/stoppen: gesperrt lassen, bis die Anzeige (uebersicht.js) den neuen Stand kennt
+  if (r && r.ok && (b.dataset.aktion === 'start' || b.dataset.aktion === 'stop')) { b.dataset.gesendet = Date.now(); return; }
   b.disabled = false;
   if (r && r.ok && b.dataset.aktion.startsWith('waage_')) setTimeout(() => waageNeu(b.dataset.werte ? JSON.parse(b.dataset.werte).waage : 0), 2500);
 });

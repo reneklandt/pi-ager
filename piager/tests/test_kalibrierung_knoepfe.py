@@ -61,6 +61,16 @@ class KnoepfeSeiteTest(unittest.TestCase):
         z = {'laeuft': False, 'kalibrierung': {'aktiv': False}, 'schrankkalibrierung': {'aktiv': False}}
         self.assertIn('disabled', self.knopf(z, 'kalibrierung_start'))
 
+    def test_regelung_starten_stoppen_gesperrt(self):
+        # Wunsch 23.12.2026: läuft die Regelung, ist „Regelung starten“ ausgegraut, sonst „Regelung stoppen“
+        from piager.core import austausch
+        for laeuft, zu, frei in ((True, 'start', 'stop'), (False, 'stop', 'start')):
+            austausch.zustand_schreiben({'zeit': 1, 'laeuft': laeuft})
+            seite = self.c.get('/einstellungen/betrieb').get_data(as_text=True)
+            k = {a: re.search(r'<button[^>]*data-aktion="%s"[^>]*>' % a, seite).group(0) for a in ('start', 'stop')}
+            self.assertIn(' disabled', k[zu])
+            self.assertNotIn(' disabled', k[frei])
+
     def test_gelerntes_zwei_rueckfragen(self):
         k = self.knopf({}, 'gelerntes_vergessen')
         self.assertIn('data-bestaetigen=', k)

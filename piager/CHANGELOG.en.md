@@ -2,6 +2,9 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.14 (23.12.2026)
+- Operation: while control is running, “Start control” is greyed out. While it is off, “Stop control” is greyed out. Previously both buttons could always be clicked. If the control service does not respond, both remain usable
+
 ## 4.1.3-mod 1.8.13 (23.12.2026)
 - Control: if the outside temperature moves into a range for which nothing has been learned yet, the values of the nearest range apply. Previously the control started from zero there, the compressor switched on and off too late and the temperature swung more
 
