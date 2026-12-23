@@ -14,7 +14,8 @@ steht am Ende. Ablauf je Temperaturstufe:
    Aenderungsrate mit laufendem Geraet und in der Pause, groesste tatsaechliche Schwankung (max. Hysterese)
    und die Feuchteaenderung je Takt. Der Nachlauf vom Anfahren (langer Dauerlauf, groesser als beim Takten) und der
    erste Nachlauf nach einem Geraetewechsel stehen im Protokoll, zaehlen aber nicht fuer die Startwerte.
-3. Befeuchter (optional): in einer Pause kurz befeuchten (+3 %), danach den Nachlauf (Spitze) messen.
+3. Befeuchter (optional): in einer Pause warten, bis die Feuchte ruhig ist, kurz befeuchten (+3 %), danach den
+   Nachlauf (Spitze) messen, abzueglich des Anstiegs, der auch ohne Befeuchter lief.
 Zum Schluss (optional) ein Heiztest: von der letzten Stufe um 3 °C aufheizen, Nachlauf der Heizung messen. Von kalt
 nach warm entfaellt er, wenn die Heizung schon beim Halten gemessen wurde.
 Zeitgrenze (hoechstdauer) gilt getrennt fuers Anfahren und fuers Halten.
@@ -37,6 +38,7 @@ import os
 import re
 import time
 
+from ..control import kennlinie as kl
 from ..control.feuchte import LERN_GRENZE, stufe_von
 from ..control.temperatur import RICHTUNG_ABSTAND, TemperaturRegler
 from . import pfade
@@ -45,6 +47,8 @@ UMKEHR_T = 0.1        # °C: Nachlauf gilt als beendet, wenn die Temperatur so w
 UMKEHR_RH = 0.5       # %
 BEF_ANSTIEG = 3.0     # %: so weit wird beim Befeuchtertest befeuchtet
 BEF_HOECHST = 600     # s Befeuchter hoechstens
+BEF_RUHE = 600        # s: vor dem Befeuchtertest muss die Feuchte so lange ruhig sein (der Kompressor trocknet, danach
+BEF_RUHE_RH = 1.0     # %  steigt sie von selbst wieder - das ist kein Nachlauf des Befeuchters)
 NACHLAUF_HOECHST = 1800   # s: laenger wird kein Nachlauf verfolgt
 HEIZ_ANSTIEG = 3.0    # °C beim Heiztest
 WECHSEL = 0.5         # °C ausserhalb des Bands: Haltegeraet wechseln (Schrank laeuft von selbst in die Gegenrichtung)
@@ -353,6 +357,7 @@ class SchrankKalibrierung:
         self._anf_verlauf = []            # (zeit, t) der letzten ANFAHR_TREND Sekunden beim Anfahren
         self._ruhe = []                   # (zeit, t) beim Halten, seit alles aus ist (hoechstens RUHE_FENSTER)
         self._nach_wechsel = 0            # so viele Nachlaeufe zaehlen noch nicht (Geraetewechsel)
+        self._schwankung_neu = False
         self._vom_anfahren = False        # laufende Nachlaufmessung gehoert noch zum Anfahren
         self._verlaengert = self._halten_laenger = False
 
@@ -595,6 +600,8 @@ class SchrankKalibrierung:
         ende = self._beobachten(jetzt, t)
         if ende:
             art, wert, extrem = ende
+            if self._vom_anfahren or self._nach_wechsel:
+                self._schwankung_neu = True          # Schwankung erst ab dem ersten gewerteten Takt
             if self._vom_anfahren:
                 s['nach_anfahren'] = wert
                 self._log(jetzt, f'Nachlauf vom Anfahren: {wert:.2f} °C, nicht gewertet (langer Lauf)')
@@ -623,6 +630,9 @@ class SchrankKalibrierung:
             self._setze(jetzt, g, False)
         jetzt_an = self._laeuft(g)
         if jetzt_an and not war:                      # eingeschaltet
+            if self._schwankung_neu:
+                s['t_min'] = s['t_max'] = t
+                self._schwankung_neu = False
             if self._aus_zeit is not None:
                 s['pause_min'].append(round((jetzt - self._aus_zeit) / 60, 1))
                 self._log(jetzt, f"{'Kompressor' if g == 'kuehlen' else 'Heizung'} ein bei {t:.1f} °C "
@@ -655,8 +665,7 @@ class SchrankKalibrierung:
         if fertig:
             if self.p['befeuchter'] and rh is not None:
                 self.phase = 'befeuchten'
-                self._bef = {'start': jetzt, 'rh0': rh, 'aus': None, 'rh_aus': None, 'spitze': rh}
-                self._log(jetzt, f'Befeuchtertest ab {rh:.0f} %')
+                self._bef = {'start': None, 'rh0': rh, 'aus': None, 'rh_aus': None, 'spitze': rh, 'vor': [], 'drift': 0.0}
             else:
                 self._stufe_fertig(jetzt, t)
 
@@ -691,6 +700,13 @@ class SchrankKalibrierung:
             s['status'] = 'fertig (Befeuchtertest abgebrochen)'
             self._stufe_fertig(jetzt, t)
             return
+        if b['start'] is None:                       # warten, bis die Feuchte von selbst zur Ruhe kommt
+            b['vor'] = [v for v in b['vor'] if v[0] >= jetzt - BEF_RUHE] + [(jetzt, rh)]
+            dt = jetzt - b['vor'][0][0]
+            if rh < saettigung - 2 * BEF_ANSTIEG and (dt < BEF_RUHE * 0.95 or abs(rh - b['vor'][0][1]) > BEF_RUHE_RH):
+                return
+            b.update(start=jetzt, rh0=rh, drift=(rh - b['vor'][0][1]) / dt if dt else 0.0)
+            self._log(jetzt, f'Befeuchtertest ab {rh:.0f} %')
         if b['aus'] is None:
             if b['rh0'] >= saettigung - 2 * BEF_ANSTIEG:
                 s['status'] = 'fertig (zu feucht für Befeuchtertest)'
@@ -699,14 +715,16 @@ class SchrankKalibrierung:
             self.b = not self.k
             if rh >= b['rh0'] + BEF_ANSTIEG or jetzt - b['start'] >= BEF_HOECHST:
                 self.b = False
-                b['aus'], b['rh_aus'], b['spitze'] = jetzt, rh, rh
+                b['aus'], b['rh_aus'], b['spitze'], b['spitze_zeit'] = jetzt, rh, rh, jetzt
                 dauer = (jetzt - b['start']) / 60
                 if dauer > 0:
                     s['bef_rate'] = round((rh - b['rh0']) / dauer, 2)
         else:
-            b['spitze'] = max(b['spitze'], rh)
+            if rh > b['spitze']:
+                b['spitze'], b['spitze_zeit'] = rh, jetzt
             if rh < b['spitze'] - UMKEHR_RH or jetzt - b['aus'] > NACHLAUF_HOECHST:
-                s['bef_nachlauf'] = round(max(0.0, b['spitze'] - b['rh_aus']), 1)
+                s['bef_nachlauf'] = round(max(0.0, b['spitze'] - b['rh_aus']
+                                                  - max(0.0, b['drift']) * (b['spitze_zeit'] - b['aus'])), 1)
                 self._log(jetzt, f"Befeuchter-Nachlauf {s['bef_nachlauf']:.1f} %")
                 self._stufe_fertig(jetzt, t)
 
@@ -789,34 +807,44 @@ class SchrankKalibrierung:
         self._lauf_loeschen()
 
     # ------------------------------------------------------------ Uebernahme
-    def startwerte(self, h1, h_bef):
-        """aus dem Ergebnis die Startwerte fuer die Regler: ({stufe: {...}}, {'bef_aus@x': y})"""
+    def startwerte(self, h1, h_bef, kennlinie=None):
+        """aus dem Ergebnis die Startwerte fuer die Regler: ({stufe: {...}}, {'bef_aus@x': y}).
+        kennlinie: Versatz nach Solltemperatur. Sie verschiebt Ein- und Ausschaltpunkt schon um einen festen Betrag;
+        das Gelernte kommt obendrauf und darf deshalb nur den Rest ausgleichen."""
         erg = self.ergebnis or {}
         grenze_t, grenze_f = 0.8 * h1, LERN_GRENZE * h_bef
         temp, sammel, feuchte = {}, {}, {}
         begrenzt = lambda x, g: round(max(-g, min(g, x)), 3)
+
+        def rest(schluessel, nachlauf, soll):
+            geraet, art = schluessel.split('_')
+            v = kl.wert(kennlinie, soll, geraet) if kennlinie else 0.0
+            # kuehlen: ein = oben - x + v, aus = unten + x + v; heizen: ein = unten + x + v, aus = oben - x + v
+            return nachlauf + v if (geraet, art) in (('kuehlen', 'ein'), ('heizen', 'aus')) else nachlauf - v
         for s in erg.get('stufen', []):
             st = TemperaturRegler.stufe(s.get('ta_mittel'), s['soll'])
             g = s.get('geraet') or 'kuehlen'
             for art in ('aus', 'ein'):
                 liste = s.get(f'nach_{art}') or []
                 if liste:
-                    sammel.setdefault((st, f'{g}_{art}'), []).append(sum(liste) / len(liste))
+                    sammel.setdefault((st, f'{g}_{art}'), []).append(
+                        rest(f'{g}_{art}', sum(liste) / len(liste), s['soll']))
             if s.get('bef_nachlauf') is not None:
                 schl = f"bef_aus@{stufe_von(s['soll'])}"
                 feuchte[schl] = begrenzt(max(feuchte.get(schl, 0), s['bef_nachlauf']), grenze_f)
         hz = erg.get('heiztest')
         if hz and hz.get('nachlauf') is not None:
             ta = (erg.get('stufen') or [{}])[-1].get('ta_mittel')
-            sammel.setdefault((TemperaturRegler.stufe(ta, hz['ziel']), 'heizen_aus'), []).append(hz['nachlauf'])
+            sammel.setdefault((TemperaturRegler.stufe(ta, hz['ziel']), 'heizen_aus'), []).append(
+                rest('heizen_aus', hz['nachlauf'], hz['ziel']))
         for (st, schl), werte in sammel.items():
             temp.setdefault(st, {})[schl] = begrenzt(sum(werte) / len(werte), grenze_t)
         return temp, feuchte
 
-    def uebernehmen(self, temp_regler, feuchte_regler, h1, h_bef):
+    def uebernehmen(self, temp_regler, feuchte_regler, h1, h_bef, kennlinie=None):
         if not self.ergebnis or self.ergebnis.get('status') != 'fertig' or self.ergebnis.get('uebernommen'):
             return False
-        temp, feuchte = self.startwerte(h1, h_bef)
+        temp, feuchte = self.startwerte(h1, h_bef, kennlinie)
         self.ergebnis['vorher'] = {'temperatur': json.loads(json.dumps(temp_regler.gelernt)),
                                    'feuchte': dict(feuchte_regler.gelernt)}
         for st, werte in temp.items():

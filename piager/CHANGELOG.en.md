@@ -2,6 +2,11 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.12 (23.12.2026)
+- Cabinet calibration: the start values now take the “Offset by target temperature” (curve) into account. It already shifts the switching points by a fixed amount, which was not subtracted before. After a calibration the compressor therefore switched on too late at first until the control had unlearned it
+- Cabinet calibration: the humidifier test waits until the humidity is steady and subtracts any remaining rise. The compressor dries the cabinet strongly, afterwards the humidity rises again by itself; this used to count as humidifier run-on
+- Cabinet calibration: the swing in the table only counts from the first counted cycle, the drop after approaching is no longer included
+
 ## 4.1.3-mod 1.8.11 (22.12.2026)
 - Sensors: in the list of Bluetooth devices found, the button “Firmware and settings” was cut off on the right since 1.8.3. The buttons are now below the respective MiThermometer, also on the phone
 - MiThermometer: if the firmware is already up to date, the flash button stays visible, greyed out with “Firmware is up to date”, instead of disappearing

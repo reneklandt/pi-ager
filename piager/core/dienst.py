@@ -355,7 +355,8 @@ class Dienst:
         erg = self.skal.ergebnis or {}
         if erg.get('status') == 'fertig':
             if e['kalibrierung']['uebernehmen']:
-                self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'], pf['hysterese_befeuchten'])
+                self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'],
+                                      pf['hysterese_befeuchten'], pt.get('kennlinie'))
                 self.gelerntes_sichern()
             dauer = (erg['ende'] - erg['start']) / 3600
             text = (f"Kalibrierung abgeschlossen nach {dauer:.1f} h"
@@ -454,7 +455,8 @@ class Dienst:
             elif n == 'schrankkalibrierung_uebernehmen':
                 e = self.einst or store.laden()
                 pt, pf = kennlinie.anwenden(e['temperatur'], e['feuchte'], e['betrieb']['soll_temperatur'])
-                if self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'], pf['hysterese_befeuchten']):
+                if self.skal.uebernehmen(self.temp, self.feuchte, pt['hysterese_primaer'],
+                                      pf['hysterese_befeuchten'], pt.get('kennlinie')):
                     self.gelerntes_sichern()
                     self._ereignis(jetzt, 'kalibrierung', 'Kalibrierergebnis als Startwerte übernommen')
             elif n == 'schrankkalibrierung_rueckgaengig':

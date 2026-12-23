@@ -162,6 +162,46 @@ class StillstandTest(unittest.TestCase):
         werte = k.startwerte(1.6, 5)[0]
         self.assertTrue(any('kuehlen_aus' in w for w in werte.values()) and any('heizen_aus' in w for w in werte.values()))
 
+    def test_startwerte_mit_kennlinie(self):
+        """Werte vom echten Schrank (23.12.2026): Schaltpunkte muessen trotz Versatz der Kennlinie stimmen"""
+        from piager.control import kennlinie as kl
+        from piager.control.temperatur import TemperaturRegler
+        k = self.sk.SchrankKalibrierung()
+        k.ergebnis = {'status': 'fertig', 'heiztest': None, 'stufen': [
+            {'soll': 2.0, 'geraet': 'kuehlen', 'ta_mittel': 5.7, 'status': 'fertig',
+             'nach_aus': [1.66, 1.73, 1.77], 'nach_ein': [0.03, 0.01, 0.0]}]}
+        kenn = [{'soll': 2.0, 'kuehlen': 0.8, 'heizen': -0.5}, {'soll': 6.0, 'kuehlen': 0.5, 'heizen': -0.5}]
+        temp, _ = k.startwerte(1.6, 5, kenn)
+        self.assertEqual(temp, {'5': {'kuehlen_aus': 0.92, 'kuehlen_ein': 0.813}})
+        r = TemperaturRegler()
+        r.gelernt, r.richtung = temp, 'kuehlen'
+        p = {'hysterese_primaer': 1.6, 'hysterese_sekundaer': 7.0, 'lernen': True,
+             'offset_kuehlen': kl.wert(kenn, 3.0, 'kuehlen'), 'offset_heizen': -0.5}
+        self.assertAlmostEqual(r.schwellen(3.0, 5.8, p, 3)['kuehlen_ein'], 3.8, delta=0.1)      # Soll + halbe Hysterese
+        self.assertGreater(r.schwellen(3.0, 5.8, p, 3)['kuehlen_ein'], 3.6)
+
+    def test_befeuchtertest_wartet_auf_ruhige_feuchte(self):
+        """nach dem Kompressor steigt die Feuchte von selbst: kein Nachlauf des Befeuchters"""
+        k = self.sk.SchrankKalibrierung()
+        k.starten(0, {'stufen': '2', 'zyklen': 1, 'hysterese': 1.6, 'hoechstdauer': 720, 'heiztest': False,
+                      'befeuchter': True}, 5.0)
+        t, rh, zus, z, an = 5.0, 85.0, 0.0, 0, []
+        while k.aktiv and z < 12 * 3600:
+            kk, _, b = k.schritt(z, t, rh + zus, 6.6, PT, 97)
+            t += ((-8 if kk else 6.6) - t) * (1 - math.exp(-20 / (14400 if not kk else 1500)))
+            rh += ((40 if kk else 85) - rh) * (1 - math.exp(-20 / 500))        # trocknet, steigt von selbst wieder
+            zus = max(0.0, zus + (0.6 if b else -0.02))
+            an += [z] if b else []
+            z += 20
+        s = k.ergebnis['stufen'][0]
+        self.assertTrue(an)
+        self.assertLess(s['bef_nachlauf'], 2.0)
+
+    def test_schwankung_ohne_anfahren(self):
+        k, _ = self.traeger_lauf('2', 18, 9)
+        s = k.ergebnis['stufen'][0]
+        self.assertLess(s['hysterese_ist'], 1.6 + max(s['nach_aus']) + 0.3)
+
     def test_neustart_danach(self):
         k = self.sk.SchrankKalibrierung()
         k.starten(0, {'stufen': '22, 18, 10', 'zyklen': 2, 'hysterese': 1.6, 'hoechstdauer': 240, 'heiztest': False,
