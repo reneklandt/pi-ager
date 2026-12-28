@@ -2,7 +2,7 @@
 
 Neufassung „MOD“ von René Klandt auf Basis von Pi-Ager 4.1.3 (Pi-Ager-Team, GPL v3).
 
-> **Versionsstand: 4.1.3-mod 1.8.14** (technisch `4.1.3-mod-1.8.14`)
+> **Versionsstand: 4.1.3-mod 1.8.15** (technisch `4.1.3-mod-1.8.15`)
 > - Inoffizielle Neufassung von Regelung und Weboberfläche des Pi-Agers. Sie beruht auf Pi-Ager 4.1.3 (GPL v3) und kann alles, was das Original kann, auch Fleischfühler, Stromsensor, Waagen, MQTT, NFS-Sicherung, Webcam und Nextion-Display.
 > - Getestet im Emulator, im Schrankmodell und **seit 18.12.2026 am echten Pi-Ager** (Raspberry Pi Zero 2 W, Raspberry Pi OS Lite 64 Bit Trixie, frische Installation mit Übernahme der alten Datenbank): Klimasensor SHT3x, MiThermometer, alle Relais, Kühlung über die Regelung, Webcam mit Licht, MQTT, Display-Verbindung, Update und Weboberfläche. Noch offen am echten Gerät: Fleischfühler und Waagen unter Last, Display-Firmware übertragen, NFS-Sicherung (Netzweg), mehrere Tage Regelbetrieb.
 > - Neu in 1.4: Anzeige der Batterie des MiThermometers (Übersicht, Meldung bei schwacher Knopfzelle), System → Protokoll mit Zeitspannen und dauerhaftem Meldungsprotokoll, Übersicht mit höchstens 10 Meldungen. Behoben nach dem Test am echten Gerät: Sensorbus fehlte auf frischem Raspberry Pi OS (Modul `i2c-dev`), Speichern der Einstellungen schlug nach der Installation fehl (Rechte der Sperrdatei), Regeldienst stürzte ohne Sensorbus in jedem Zyklus ab, NFS versucht jetzt zuerst NFS 4.
@@ -95,6 +95,19 @@ Die Neufassung nutzt die Platine des Originals unverändert, Pins nach BCM:
   - Die Regelung läuft dabei weiter. Eigene Firmware: .tft oder, wie im Original, eine .zip mit pi-ager.tft.
   - Ohne Pi: Die .tft auf eine microSD (FAT32) kopieren und ins Display stecken.
 - **Meldung „Schaltzustand geändert“** (Original GPIO_status_changed): Einstellungen → MQTT (Expertenansicht).
+
+## Fertiges SD-Karten-Image
+
+Für Raspberry Pi Zero 2 W und 3 (64 Bit), auch 4. Nicht für den ersten Pi Zero/Zero W und den Pi 5. Das System ist verkleinert (kein Übersetzer, kein Fernzugriff, kein cloud-init) und schreibt möglichst wenig auf die SD-Karte.
+
+1. Die ZIP-Datei entpacken und das Image (`.img`) mit **Win32 Disk Imager** auf eine SD-Karte ab 8 GB schreiben: Image-Datei und Laufwerk der Karte wählen, „Write“. Die Karte wird dabei vollständig gelöscht. Raspberry Pi Imager („Eigenes Image“, ohne Anpassungen) und balenaEtcher gehen auch.
+2. Wer möchte, trägt auf der Partition `bootfs` in der Datei `pi-ager.txt` Heimnetz, Kennwörter und SSH ein. Nötig ist das nicht.
+3. Display anstecken, Karte einsetzen, einschalten. Der erste Start dauert einige Minuten, weil die Karte vergrößert wird.
+4. Mit dem WLAN **pi-ager** verbinden (Kennwort 1234567890) und http://10.0.0.1 öffnen. Dort das Kennwort der Weboberfläche festlegen und unter Einstellungen → WLAN das Kennwort des Hotspots ändern.
+5. Das Nextion-Display wird erkannt und bekommt die passende Firmware (3–10 min, den Fortschritt zeigt das Display). **Solange nicht ausschalten.** Bricht es doch ab: Pi-Ager ganz stromlos machen und wieder einschalten, dann beginnt es von vorn. Ohne Display sucht der Pi-Ager bei jedem Einschalten erneut.
+6. Die Regelung ist aus, bis sie unter Einstellungen → Betrieb gestartet wird.
+
+Selbst bauen: `piager/paket/image/bauen.sh` im Quellcode.
 
 ## Installation auf einem frischen Raspberry Pi
 

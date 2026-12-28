@@ -1,0 +1,36 @@
+# Pi-Ager: Einstellungen für den ersten Start
+#
+# Alles hier ist freiwillig. Ohne Änderung startet der Pi-Ager mit dem eigenen WLAN
+#   Name pi-ager, Kennwort 1234567890, Weboberfläche http://10.0.0.1
+# Nur ausgefüllte Zeilen gelten. Sie werden beim ersten Start einmal übernommen.
+# Kennwörter löscht der Pi-Ager danach aus dieser Datei.
+# Was übernommen wurde, steht anschließend in pi-ager-ergebnis.txt auf dieser Partition.
+
+# Heimnetz (WLAN). Geht auch später in der Weboberfläche unter Einstellungen, WLAN.
+wlan_name=
+wlan_kennwort=
+# Ländercode für das WLAN: DE, AT, CH ...
+land=DE
+
+# Eigenes WLAN des Pi-Agers (Accesspoint)
+#   dauerhaft = immer an, auch neben dem Heimnetz
+#   ersatz    = nur, wenn kein Heimnetz verbunden ist
+#   aus
+hotspot=dauerhaft
+hotspot_name=pi-ager
+# leer = 1234567890, sonst 8 bis 63 Zeichen
+hotspot_kennwort=
+
+# Kennwort der Weboberfläche, mindestens 8 Zeichen.
+# Leer: Du legst es beim ersten Aufruf im Browser fest.
+web_kennwort=
+
+# SSH-Zugang für den Benutzer pi, mindestens 8 Zeichen. Leer = kein SSH.
+ssh_kennwort=
+
+# Name im Netzwerk und Zeitzone
+rechnername=pi-ager
+zeitzone=Europe/Berlin
+
+# Nextion-Display: auto = erkennen und Firmware übertragen, aus = nicht
+display=auto

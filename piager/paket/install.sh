@@ -50,6 +50,8 @@ while [ $# -gt 0 ]; do
 done
 
 schritt() { echo; echo "==> $*"; }
+# getrennt statt „disable --now“: das verweigert systemctl beim Bau des SD-Karten-Images (chroot)
+abschalten() { systemctl disable "$1" >/dev/null 2>&1 && systemctl stop "$1" >/dev/null 2>&1; }
 warnung() { echo "    ACHTUNG: $*"; }
 [ "$(id -u)" = 0 ] || { echo "Bitte mit sudo starten: sudo $0 $*"; exit 1; }
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3.9 oder neuer noetig."; exit 1; }
@@ -140,7 +142,7 @@ dtoverlay=miniuart-bt"
   fi
   modprobe i2c-dev 2>/dev/null || true
   for g in serial-getty@ttyAMA0.service serial-getty@ttyS0.service serial-getty@serial0.service; do
-    systemctl disable --now "$g" >/dev/null 2>&1 || true
+    abschalten "$g" || true
   done
   # Webcam (video) und Display (dialout) fuer die Dienste unter www-data
   for gr in video dialout; do getent group $gr >/dev/null && usermod -aG $gr www-data 2>/dev/null || true; done
@@ -154,7 +156,7 @@ if [ $SCHLANK = 1 ] && [ $SIM = 0 ] && [ $SYSTEMD = 1 ]; then
   merken() { grep -qx "$1" $MERKER || echo "$1" >> $MERKER; }
   aus() {   # Timer/Dienst abschalten, nur wenn er eingeschaltet ist
     if systemctl is-enabled "$1" >/dev/null 2>&1; then
-      systemctl disable --now "$1" >/dev/null 2>&1 && merken "$1" && echo "    aus: $1"
+      if abschalten "$1"; then merken "$1"; echo "    aus: $1"; fi
     fi
   }
   # apt-daily laedt jeden Tag ~150 MB Paketlisten (minutenlang Volllast) - nur sinnvoll mit unattended-upgrades
@@ -237,6 +239,11 @@ if [ $PIP = 1 ] && [ $SIM = 0 ]; then
   # nur fuer DHT11/22 und SHT75 noetig - ohne Internet nicht schlimm
   "$BASIS/venv/bin/pip" install -q --disable-pip-version-check adafruit-circuitpython-dht pi-sht1x \
     || warnung "DHT-/SHT75-Bibliotheken nicht installiert (nur für diese Sensoren nötig)"
+  # Bringt die DHT-Bibliothek das alte RPi.GPIO mit, würde es python3-rpi-lgpio verdecken
+  if dpkg-query -W -f='${Status}' python3-rpi-lgpio 2>/dev/null | grep -q 'install ok installed' \
+      && [ -d "$BASIS"/venv/lib/python3*/site-packages/RPi ]; then
+    "$BASIS/venv/bin/pip" uninstall -q -y RPi.GPIO || true
+  fi
   # Display-Firmware: eigener Uploader (piager/werkzeuge/nextion_flash.py) mit python3-serial, kein pip-Paket
 fi
 "$BASIS/venv/bin/python" -m compileall -q "$ZIEL/piager" >/dev/null || true
@@ -290,7 +297,7 @@ if [ $SYSTEMD = 1 ]; then
   for d in $DIENSTE; do
     if systemctl is-enabled "$d" >/dev/null 2>&1 || systemctl is-active "$d" >/dev/null 2>&1; then
       grep -qx "$d" "$BASIS/vorher-aktiv" || echo "$d" >> "$BASIS/vorher-aktiv"
-      systemctl disable --now "$d" >/dev/null 2>&1 || true
+      abschalten "$d" || true
       echo "    $d gestoppt und deaktiviert"
     fi
   done

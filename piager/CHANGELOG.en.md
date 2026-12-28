@@ -2,6 +2,12 @@
 
 Newest version first. The version number is based on Pi-Ager 4.1.3 by the Pi-Ager team, “mod” stands for this rewrite.
 
+## 4.1.3-mod 1.8.15 (28.12.2026)
+- New: groundwork for a ready-made SD card image. With it the Pi-Ager starts without installation and opens its own Wi-Fi right away
+- New: the image detects a connected Nextion display by itself, transfers the matching firmware and switches the display on. Without a display it tries again at every power-on. Other displays are not written to
+- New: home network, passwords, host name and SSH can be entered in the file `pi-ager.txt` on the SD card before the first start. The Pi-Ager then removes the passwords from the file
+- Existing installations do not change
+
 ## 4.1.3-mod 1.8.14 (23.12.2026)
 - Operation: while control is running, “Start control” is greyed out. While it is off, “Stop control” is greyed out. Previously both buttons could always be clicked. If the control service does not respond, both remain usable
 

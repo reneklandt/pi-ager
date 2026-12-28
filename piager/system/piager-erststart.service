@@ -1,0 +1,18 @@
+[Unit]
+Description=Pi-Ager erster Start: pi-ager.txt von der Boot-Partition übernehmen (nur SD-Karten-Image)
+ConditionPathExists=/var/lib/pi-ager/erststart-offen
+After=local-fs.target NetworkManager.service regenerate_ssh_host_keys.service
+Before=piager-regelung.service piager-web.service piager-wlan.service piager-nextion.service piager-mi.service piager-display.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.erststart einrichten
+# root: Rechnername, WLAN-Profil, Benutzer
+Group=www-data
+UMask=0002
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

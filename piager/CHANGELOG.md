@@ -2,6 +2,12 @@
 
 Neueste Version zuerst. Die Versionsnummer beruht auf Pi-Ager 4.1.3 des Pi-Ager-Teams, „mod“ steht für diese Neufassung.
 
+## 4.1.3-mod 1.8.15 (28.12.2026)
+- Neu: Vorbereitung für ein fertiges SD-Karten-Image. Der Pi-Ager startet damit ohne Installation und öffnet sofort sein eigenes WLAN
+- Neu: Das Image erkennt ein angeschlossenes Nextion-Display selbst, überträgt die passende Firmware und schaltet das Display ein. Ohne Display versucht es das bei jedem Einschalten erneut. Andere Displays werden nicht beschrieben
+- Neu: Heimnetz, Kennwörter, Rechnername und SSH lassen sich vor dem ersten Start in der Datei `pi-ager.txt` auf der SD-Karte eintragen. Kennwörter löscht der Pi-Ager danach aus der Datei
+- Bestehende Installationen ändern sich nicht
+
 ## 4.1.3-mod 1.8.14 (23.12.2026)
 - Betrieb steuern: Läuft die Regelung, ist „Regelung starten“ ausgegraut. Ist sie aus, ist „Regelung stoppen“ ausgegraut. Bisher waren immer beide Knöpfe anklickbar. Meldet sich der Regeldienst nicht, bleiben beide bedienbar
 

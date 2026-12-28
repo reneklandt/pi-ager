@@ -1,0 +1,16 @@
+[Unit]
+Description=Pi-Ager Display erkennen und Firmware übertragen (nur SD-Karten-Image, bis es geklappt hat)
+ConditionPathExists=/var/lib/pi-ager/display-offen
+After=piager-erststart.service piager-regelung.service
+
+[Service]
+# simple: das Übertragen dauert Minuten und soll den Start nicht aufhalten
+Type=simple
+EnvironmentFile=-/opt/piager/umgebung
+WorkingDirectory=/opt/piager/aktuell
+ExecStart=/opt/piager/venv/bin/python -m piager.werkzeuge.erststart display
+Group=www-data
+UMask=0002
+
+[Install]
+WantedBy=multi-user.target
